@@ -54,6 +54,15 @@ export function pageDirection(from: string, to: string): Direction | undefined {
 
 const PHONE = '(max-width: 900px)'
 
+/** The top bar takes its mica over this much scroll, a little at a time, so it grows in instead of switching on. */
+export const BAR_FADE_PX = 56
+
+/** 0 at the top of the page, 1 once it has scrolled `BAR_FADE_PX`; eased so the start is gentle. */
+export function barProgress(y: number): number {
+  const t = Math.min(1, Math.max(0, y / BAR_FADE_PX))
+  return t * t * (3 - 2 * t)
+}
+
 /** Phone bars that answer the scroll: the top bar's mica and settled title, and the dock stepping aside. */
 export function useScrollBars(): void {
   useEffect(() => {
@@ -62,11 +71,21 @@ export function useScrollBars(): void {
     let frame = 0
     let lastY = window.scrollY
     let tucked = false
+    let shown = -1
     const update = () => {
       frame = 0
       const y = window.scrollY
       const room = document.documentElement.scrollHeight - window.innerHeight
       root.classList.toggle('nx-scrolled', y > 24)
+      // Written on the bar itself, and only when it changed enough to see: on the root it would restyle the whole page.
+      const progress = Math.round(barProgress(y) * 50) / 50
+      if (progress !== shown) {
+        const bar = document.querySelector<HTMLElement>('.topbar')
+        if (bar) {
+          bar.style.setProperty('--nx-bar', String(progress))
+          shown = progress
+        }
+      }
       if (!phone?.matches || y < 80 || y > room - 40) tucked = false
       else if (y - lastY > 8) tucked = true
       else if (lastY - y > 8) tucked = false
@@ -84,6 +103,7 @@ export function useScrollBars(): void {
       window.removeEventListener('scroll', soon)
       window.removeEventListener('resize', soon)
       root.classList.remove('nx-scrolled', 'nx-tucked')
+      document.querySelector<HTMLElement>('.topbar')?.style.removeProperty('--nx-bar')
     }
   }, [])
 }

@@ -239,23 +239,57 @@
     padding: env(safe-area-inset-top) 16px 0;
   }
 
+  /*
+   * The bar's glass: solid behind the status area, then fading away below the bar with no line and no hard edge. It grows
+   * in with the scroll (glide.ts writes --nx-bar, 0 to 1 over the first 56px) instead of switching on. The one blur here.
+   */
   :root .topbar::before {
     content: '';
     position: absolute;
     z-index: -1;
-    inset: 0;
-    background: var(--ll-mica-surface, var(--ll-page));
-    box-shadow:
-      inset 0 -1px 0 var(--ll-hair),
-      0 12px 16px -6px var(--ll-mica, #0c1622);
-    opacity: 0;
-    transition: opacity var(--ll-calm) var(--ll-ease-out);
+    inset: 0 0 -22px;
+    background:
+      linear-gradient(to bottom, rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.07), transparent 70%),
+      color-mix(in srgb, var(--ll-mica, #0c1622) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+    opacity: var(--nx-bar, 0);
     will-change: opacity;
     pointer-events: none;
   }
 
-  :root.nx-scrolled .topbar::before {
-    opacity: 1;
+  /* The tools share one pill, as in the family's bars. */
+  :root .topbar-actions {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin-inline-start: auto;
+    padding: 3px;
+    border: 1px solid color-mix(in srgb, var(--ll-hair, rgba(255, 255, 255, 0.12)) 100%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ll-mica, #0c1622) 90%, transparent);
+  }
+
+  :root .topbar-actions .icon-button {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  :root .topbar-actions .icon-button:active {
+    background: rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.16);
+  }
+
+  :root .topbar-actions .account-top-button {
+    width: 36px;
+    height: 36px;
+    margin: 0 2px 0 0;
   }
 
   /* The app's mark sits before the title, as in the family's bars. */

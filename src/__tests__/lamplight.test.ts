@@ -25,3 +25,24 @@ describe('Noesis in Lamplight', () => {
     expect(midnight.hair).toMatch(/0\.06\)$/)
   })
 })
+
+import { barProgress, BAR_FADE_PX } from '../lamplight/glide'
+
+describe('the top bar fade', () => {
+  it('starts at nothing, grows smoothly with the scroll and is whole after BAR_FADE_PX', () => {
+    expect(barProgress(0)).toBe(0)
+    expect(barProgress(-20)).toBe(0)
+    expect(barProgress(BAR_FADE_PX)).toBe(1)
+    expect(barProgress(BAR_FADE_PX * 3)).toBe(1)
+    let last = 0
+    for (let y = 0; y <= BAR_FADE_PX; y += 4) {
+      const now = barProgress(y)
+      expect(now).toBeGreaterThanOrEqual(last)
+      last = now
+    }
+    // Gentle at the start: not a switch at 24px.
+    expect(barProgress(8)).toBeLessThan(0.1)
+    expect(barProgress(24)).toBeGreaterThan(0.3)
+    expect(barProgress(24)).toBeLessThan(0.6)
+  })
+})

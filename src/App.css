@@ -254,6 +254,10 @@
   gap: 18px;
   min-height: 80px;
 }
+/* The tools sit in the bar as they always did; on a phone they share one pill (glide.css). */
+.topbar-actions {
+  display: contents;
+}
 .greeting {
   min-width: 0;
   flex: 1;
@@ -2857,7 +2861,7 @@ select:focus-visible {
   .mobile-bottom-nav {
     position: fixed;
     right: 16px;
-    bottom: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
     left: 16px;
     z-index: 30;
     display: grid;

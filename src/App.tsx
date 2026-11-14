@@ -3751,33 +3751,35 @@ function App() {
               {activeNav === 'Home' ? 'Noesis' : (navItems.find((item) => item.label === activeNav)?.text ?? activeNav)}
             </h1>
           </div>
-          <button
-            className="icon-button compact-tool-button"
-            onClick={() => setOverlay('brain')}
-            aria-label="Open Second Brain"
-            title="Second Brain"
-          >
-            <Brain size={17} />
-          </button>
-          <button
-            className="icon-button compact-tool-button"
-            onClick={() => openNoemaPanel()}
-            aria-label="Ask Noema"
-            title="Ask Noema"
-          >
-            <NoemaIcon size={17} />
-          </button>
-          <button
-            className="icon-button compact-tool-button"
-            onClick={() => setCommandOpen(true)}
-            aria-label="Search everything"
-            title="Search everything (Ctrl+K)"
-          >
-            <Search size={17} />
-          </button>
-          <button className="account-top-button" onClick={() => openSettings('account')} aria-label="Open account">
-            {displayName?.slice(0, 1).toUpperCase() || <UserRound size={16} />}
-          </button>
+          <div className="topbar-actions">
+            <button
+              className="icon-button compact-tool-button"
+              onClick={() => setOverlay('brain')}
+              aria-label="Open Second Brain"
+              title="Second Brain"
+            >
+              <Brain size={17} />
+            </button>
+            <button
+              className="icon-button compact-tool-button"
+              onClick={() => openNoemaPanel()}
+              aria-label="Ask Noema"
+              title="Ask Noema"
+            >
+              <NoemaIcon size={17} />
+            </button>
+            <button
+              className="icon-button compact-tool-button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Search everything"
+              title="Search everything (Ctrl+K)"
+            >
+              <Search size={17} />
+            </button>
+            <button className="account-top-button" onClick={() => openSettings('account')} aria-label="Open account">
+              {displayName?.slice(0, 1).toUpperCase() || <UserRound size={16} />}
+            </button>
+          </div>
         </header>
         {showKeepBanner ? (
           <div className="keep-banner" role="status">
