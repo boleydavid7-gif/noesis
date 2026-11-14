@@ -46,3 +46,17 @@ describe('the top bar fade', () => {
     expect(barProgress(24)).toBeLessThan(0.6)
   })
 })
+
+import { mixColor, parseColor } from '../lamplight/glide'
+
+describe('the strip color', () => {
+  it('reads hex and rgb colors and mixes between them', () => {
+    expect(parseColor('#060d14')).toEqual([6, 13, 20])
+    expect(parseColor('#abc')).toEqual([170, 187, 204])
+    expect(parseColor('rgb(12, 22, 34)')).toEqual([12, 22, 34])
+    expect(parseColor('transparent')).toBeUndefined()
+    expect(mixColor([0, 0, 0], [100, 200, 50], 0)).toBe('#000000')
+    expect(mixColor([0, 0, 0], [100, 200, 50], 1)).toBe('#64c832')
+    expect(mixColor([0, 0, 0], [100, 200, 50], 0.5)).toBe('#326419')
+  })
+})

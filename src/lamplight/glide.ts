@@ -57,6 +57,27 @@ const PHONE = '(max-width: 900px)'
 /** The top bar takes its mica over this much scroll, a little at a time, so it grows in instead of switching on. */
 export const BAR_FADE_PX = 56
 
+/** `#rgb`, `#rrggbb` or `rgb(r, g, b)` as three numbers; anything else is left alone. */
+export function parseColor(value: string): [number, number, number] | undefined {
+  const text = value.trim()
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text)
+  if (hex) {
+    const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1]
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
+  }
+  const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(text)
+  return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : undefined
+}
+
+/** A color between two others, as `#rrggbb`: the browser's own bar takes it, so the status area blends with the page. */
+export function mixColor(a: [number, number, number], b: [number, number, number], t: number): string {
+  const part = (i: number) =>
+    Math.round(a[i] + (b[i] - a[i]) * Math.min(1, Math.max(0, t)))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${part(0)}${part(1)}${part(2)}`
+}
+
 /** 0 at the top of the page, 1 once it has scrolled `BAR_FADE_PX`; eased so the start is gentle. */
 export function barProgress(y: number): number {
   const t = Math.min(1, Math.max(0, y / BAR_FADE_PX))
@@ -84,6 +105,11 @@ export function useScrollBars(): void {
         if (bar) {
           bar.style.setProperty('--nx-bar', String(progress))
           shown = progress
+          // The strip behind the status area is the browser's own: it takes the page's color at the top and the bar's once scrolled.
+          const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+          const page = parseColor(getComputedStyle(document.body).backgroundColor)
+          const mica = parseColor(getComputedStyle(root).getPropertyValue('--ll-mica')) ?? page
+          if (meta && page && mica) meta.content = mixColor(page, mica, progress)
         }
       }
       if (!phone?.matches || y < 80 || y > room - 40) tucked = false
@@ -104,6 +130,8 @@ export function useScrollBars(): void {
       window.removeEventListener('resize', soon)
       root.classList.remove('nx-scrolled', 'nx-tucked')
       document.querySelector<HTMLElement>('.topbar')?.style.removeProperty('--nx-bar')
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+      if (meta) meta.content = '#060d14'
     }
   }, [])
 }

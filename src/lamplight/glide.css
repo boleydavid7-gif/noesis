@@ -234,30 +234,40 @@
     position: sticky;
     z-index: 20;
     top: 0;
-    min-height: calc(env(safe-area-inset-top) + 64px);
+    /* A few points more under the status edge, as in the family's bars, only where the page draws under it. */
+    --nx-safe-top: calc(env(safe-area-inset-top) + clamp(0px, env(safe-area-inset-top) * 100, 18px));
+    min-height: calc(var(--nx-safe-top) + 64px);
     margin-inline: -20px;
-    padding: env(safe-area-inset-top) 16px 0;
+    padding: var(--nx-safe-top) 16px 0;
   }
 
   /*
-   * The bar's glass: solid behind the status area, then fading away below the bar with no line and no hard edge. It grows
-   * in with the scroll (glide.ts writes --nx-bar, 0 to 1 over the first 56px) instead of switching on. The one blur here.
+   * The bar's glass, as in the family's bars: the room's mica over a blur of whatever passes beneath, on a layer of
+   * its own whose opacity follows the scroll (glide.ts writes --nx-bar, 0 to 1 over the first 56px), so the bar grows
+   * in rather than switching on. It is nearly solid, so nothing reads through it sharp, and it covers the status area
+   * too. Only its opacity changes while scrolling, which the compositor carries without repainting.
    */
   :root .topbar::before {
     content: '';
     position: absolute;
-    z-index: -1;
-    inset: 0 0 -22px;
-    background:
-      linear-gradient(to bottom, rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.07), transparent 70%),
-      color-mix(in srgb, var(--ll-mica, #0c1622) 82%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    backdrop-filter: blur(18px) saturate(1.4);
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+    z-index: 0;
+    inset: 0;
+    background: var(--ll-mica-surface, var(--ll-page));
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
+    box-shadow:
+      0 8px 20px -14px rgba(0, 0, 0, 0.72),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.07);
     opacity: var(--nx-bar, 0);
+    transition: opacity 120ms var(--ll-ease-out, ease);
     will-change: opacity;
     pointer-events: none;
+  }
+
+  /* The controls stay above the glass while the page remains the backdrop being blurred. */
+  :root .topbar > * {
+    position: relative;
+    z-index: 1;
   }
 
   /* The tools share one pill, as in the family's bars. */
@@ -336,6 +346,14 @@
 }
 
 /* ---------- Motion turned down: every change, none of the travel ---------- */
+/* Asked for less transparency, the glass is the solid mica. */
+@media (prefers-reduced-transparency: reduce) {
+  :root .topbar::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root .nx-glide-ready > .nx-glide,
   :root .sidebar,
