@@ -367,6 +367,37 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
           ))}
         </div>
       </Row>
+      <Row title="Your own color">
+        <input
+          type="range"
+          min={0}
+          max={359}
+          value={appearance.ownHue}
+          aria-label="Your own color"
+          className="hue-strip"
+          style={{ accentColor: `hsl(${appearance.ownHue} 70% 60%)` }}
+          onChange={(event) => {
+            set('appearance', 'ownHue', Number(event.target.value))
+            set('appearance', 'accent', 'own')
+          }}
+        />
+      </Row>
+      <Row title="Color strength">
+        <div className="segmented" role="radiogroup" aria-label="Color strength">
+          {(['subtle', 'medium', 'strong'] as const).map((level) => (
+            <button
+              key={level}
+              type="button"
+              role="radio"
+              aria-checked={appearance.strength === level}
+              className={appearance.strength === level ? 'image-option image-option-on' : 'image-option'}
+              onClick={() => set('appearance', 'strength', level)}
+            >
+              {level.charAt(0).toUpperCase() + level.slice(1)}
+            </button>
+          ))}
+        </div>
+      </Row>
       <Row title="Background">
         <div className="swatches" role="radiogroup" aria-label="App colors">
           {(Object.keys(SURFACES) as SurfaceName[]).map((name) => (

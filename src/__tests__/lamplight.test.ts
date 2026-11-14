@@ -60,3 +60,12 @@ describe('the strip color', () => {
     expect(mixColor([0, 0, 0], [100, 200, 50], 0.5)).toBe('#326419')
   })
 })
+
+describe('appearance strength and own color', () => {
+  it('builds schemes for every strength and a custom hue', async () => {
+    const { noesisScheme } = await import('../lamplight/noesis')
+    const subtle = noesisScheme('own', 'midnight', undefined, { ownHue: 150, strength: 'subtle' })
+    const strong = noesisScheme('own', 'midnight', undefined, { ownHue: 150, strength: 'strong' })
+    expect(subtle.page).not.toBe(strong.page)
+  })
+})

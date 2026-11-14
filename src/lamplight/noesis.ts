@@ -1,7 +1,7 @@
 // Noesis in Lamplight: each background is a room and each color a lamp, made by the scheme in its deep (premium)
 // cut, so every color Noesis shows is checked for contrast and the whole app moves together when either changes.
 import { rgba, toOklch, triple } from './color'
-import { LAMP_SEEDS, makeScheme, schemeVars, type LampSeed, type RoomSeed, type Scheme } from './scheme'
+import { LAMP_SEEDS, makeScheme, ownLamp, schemeVars, type LampSeed, type RoomSeed, type Scheme } from './scheme'
 
 /** Each background's page color, the room's hue and depth taken from it. Midnight is Noesis's own night blue. */
 const BACKGROUNDS: Record<string, string> = {
@@ -23,12 +23,19 @@ const BACKGROUNDS: Record<string, string> = {
 /** Noesis's gold is its own: a little warmer and softer than Lamplight's Amber. */
 const GOLD: LampSeed = { hue: 80, chroma: 0.1 }
 
-export function noesisRoom(background: string, shell?: string): RoomSeed {
-  const { h, C } = toOklch(shell ?? BACKGROUNDS[background] ?? BACKGROUNDS.midnight)
+export const STRENGTH_SCALE = { subtle: 0.45, medium: 1, strong: 1.8 } as const
+
+export function noesisRoom(
+  background: string,
+  shell?: string,
+  strength: keyof typeof STRENGTH_SCALE = 'medium',
+): RoomSeed {
+  const { h, C: base } = toOklch(shell ?? BACKGROUNDS[background] ?? BACKGROUNDS.midnight)
+  const C = base * STRENGTH_SCALE[strength]
   const hue = Math.round(h)
   return {
     hue,
-    chroma: { dark: Math.min(C, 0.04), light: Math.min(C, 0.02) },
+    chroma: { dark: Math.min(C, 0.075), light: Math.min(C, 0.02) },
     glows: [
       [80, 0.1],
       [hue, 0.06],
@@ -37,14 +44,20 @@ export function noesisRoom(background: string, shell?: string): RoomSeed {
   }
 }
 
-export function noesisLamp(accent: string): LampSeed {
+export function noesisLamp(accent: string, ownHue = 250): LampSeed {
+  if (accent === 'own') return ownLamp(ownHue)
   if (accent === 'gold') return GOLD
   const name = (accent.charAt(0).toUpperCase() + accent.slice(1)) as keyof typeof LAMP_SEEDS
   return LAMP_SEEDS[name] ?? GOLD
 }
 
-export function noesisScheme(accent: string, background: string, shell?: string): Scheme {
-  return makeScheme(noesisRoom(background, shell), noesisLamp(accent), 'dark', 'deep')
+export function noesisScheme(
+  accent: string,
+  background: string,
+  shell?: string,
+  look: { ownHue?: number; strength?: keyof typeof STRENGTH_SCALE } = {},
+): Scheme {
+  return makeScheme(noesisRoom(background, shell, look.strength), noesisLamp(accent, look.ownHue), 'dark', 'deep')
 }
 
 /** Noesis's own color names (design.css, App.css), set from the scheme, plus Lamplight's --ll-* roles. */

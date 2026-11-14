@@ -44,7 +44,15 @@ export type Settings = {
     autoScrollSpeed: number // 1 to 10
     keepAwake: boolean // the screen stays on while a book is open
   }
-  appearance: { accent: AccentName; surface: SurfaceName; scenery: boolean; reduceMotion: boolean; compact: boolean }
+  appearance: {
+    accent: AccentName | 'own'
+    ownHue: number
+    surface: SurfaceName
+    strength: Strength
+    scenery: boolean
+    reduceMotion: boolean
+    compact: boolean
+  }
   library: {
     defaultSort: LibrarySortSetting
     indexText: boolean
@@ -84,7 +92,15 @@ export const DEFAULT_SETTINGS: Settings = {
     autoScrollSpeed: 3,
     keepAwake: true,
   },
-  appearance: { accent: 'gold', surface: 'midnight', scenery: true, reduceMotion: false, compact: false },
+  appearance: {
+    accent: 'gold',
+    ownHue: 250,
+    surface: 'midnight',
+    strength: 'medium',
+    scenery: true,
+    reduceMotion: false,
+    compact: false,
+  },
   library: {
     defaultSort: 'recent',
     indexText: true,
@@ -262,9 +278,11 @@ export function sanitizeSettings(input: unknown): Settings {
     appearance: {
       accent: pick(
         OLD_ACCENTS[String(appearance.accent)] ?? appearance.accent,
-        Object.keys(ACCENTS) as AccentName[],
+        [...(Object.keys(ACCENTS) as AccentName[]), 'own' as const],
         d.appearance.accent,
       ),
+      ownHue: Math.round(num(appearance.ownHue, 0, 359, d.appearance.ownHue)),
+      strength: pick(appearance.strength, ['subtle', 'medium', 'strong'] as Strength[], d.appearance.strength),
       surface: pick(appearance.surface, Object.keys(SURFACES) as SurfaceName[], d.appearance.surface),
       scenery: bool(appearance.scenery, d.appearance.scenery),
       reduceMotion: bool(appearance.reduceMotion, d.appearance.reduceMotion),
@@ -496,9 +514,11 @@ export function updateSetting<S extends keyof Settings, K extends keyof Settings
 }
 
 // The scheme (Lamplight, deep cut) for the chosen color and background.
+export type Strength = 'subtle' | 'medium' | 'strong'
+
 export function appearanceScheme(settings: Settings) {
-  const { accent, surface } = settings.appearance
-  return noesisScheme(accent, surface, SURFACES[surface].vars['--surface-shell'])
+  const { accent, surface, ownHue, strength } = settings.appearance
+  return noesisScheme(accent, surface, SURFACES[surface].vars['--surface-shell'], { ownHue, strength })
 }
 
 // What the document root needs so appearance settings take effect everywhere: every color is made by Lamplight's
