@@ -599,3 +599,235 @@
     outline-offset: -2px;
   }
 }
+
+/* Knowledge workspace: one command bar and a list/editor pair, not a dashboard of cards. */
+:root .fluent-reader-shell .brain-page-bar {
+  padding-block: 8px 14px;
+  border-bottom: 1px solid var(--ll-hair);
+  justify-content: flex-start;
+  gap: 12px;
+}
+:root .fluent-reader-shell .brain-page-bar-actions {
+  align-items: center;
+  flex: 1 1 100%;
+}
+:root .fluent-reader-shell .brain-page-bar-actions .brain-notes-link {
+  margin-left: auto;
+  padding: 8px;
+  background: transparent;
+  font-size: 13px;
+}
+:root .fluent-reader-shell .brain-page-bar-actions button {
+  min-height: 38px;
+  border-radius: var(--ll-radius-xs);
+}
+:root .fluent-reader-shell .brain-page-body {
+  grid-template-columns: minmax(220px, 32%) minmax(0, 1fr);
+  gap: 0;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-page);
+  overflow: clip;
+}
+:root .fluent-reader-shell .brain-page-body :is(.brain-page-list, .brain-page-editor) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--ll-page);
+}
+:root .fluent-reader-shell .brain-page-body .brain-page-list {
+  border-right: 1px solid var(--ll-hair);
+  background: var(--ll-mica-surface);
+  max-height: min(80vh, 1000px);
+  padding: 12px;
+}
+:root .fluent-reader-shell .brain-page-item strong {
+  font: 600 15px/1.4 var(--ll-sans);
+}
+:root .fluent-reader-shell .brain-page-body .brain-page-editor {
+  padding: clamp(16px, 3vw, 28px);
+}
+:root .fluent-reader-shell .brain-page-editor .brain-editor-title input {
+  font: 600 clamp(22px, 3vw, 28px)/1.3 var(--ll-sans);
+  border-color: transparent;
+  background: transparent;
+}
+:root .fluent-reader-shell .brain-page-editor .brain-editor-content textarea {
+  font-family: var(--ll-serif);
+  line-height: 1.65;
+  background: var(--ll-page);
+  border: 1px solid var(--ll-hair);
+}
+:root .brain-back-to-list {
+  display: none;
+}
+@media (max-width: 1000px) {
+  :root .fluent-reader-shell .brain-page-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .fluent-reader-shell .brain-page-body .brain-page-list {
+    max-height: none;
+    border-right: 0;
+  }
+  :root .fluent-reader-shell .brain-page:not(.brain-editor-open) .brain-page-editor,
+  :root .fluent-reader-shell .brain-editor-open :is(.brain-page-list, .brain-page-bar, .brain-capture) {
+    display: none;
+  }
+  :root .fluent-reader-shell .brain-back-to-list {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    gap: 6px;
+    margin-right: auto;
+  }
+}
+/* Explore: use a searchable publication catalog, with the book cover or document glyph as the only art. */
+:root .fluent-reader-shell .explore-search.panel-card {
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-xs);
+  padding: 8px 12px;
+  background: var(--ll-inset);
+  box-shadow: none;
+}
+:root .fluent-reader-shell .explore-search input {
+  font-size: 15px;
+  background: transparent;
+}
+:root .fluent-reader-shell .resource-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  overflow: hidden;
+}
+:root .fluent-reader-shell .resource-grid .resource-card {
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: start;
+  padding: 16px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--ll-page);
+}
+:root .fluent-reader-shell .resource-grid .resource-card + .resource-card {
+  border-top: 1px solid var(--ll-hair);
+}
+:root .fluent-reader-shell .resource-grid .resource-cover {
+  width: 64px;
+  height: 96px;
+  border-radius: 4px;
+  background: var(--ll-card);
+}
+:root .fluent-reader-shell .resource-grid .resource-cover img {
+  object-fit: contain;
+}
+:root .fluent-reader-shell .resource-card h3 {
+  font: 500 21px/1.25 var(--ll-serif);
+  overflow-wrap: anywhere;
+}
+:root .fluent-reader-shell .resource-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+:root .fluent-reader-shell .resource-actions button {
+  min-height: 36px;
+  border-radius: var(--ll-radius-xs);
+}
+:root .fluent-reader-shell :is(.review-page, .path-section, .hole-start) h3 {
+  font-family: var(--ll-sans);
+  font-weight: 600;
+}
+:root .fluent-reader-shell .hole-question .question-head h3 {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+}
+:root .fluent-reader-shell .review-page .review-study {
+  background: var(--ll-card);
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+}
+:root .fluent-reader-shell .review-page .review-question {
+  max-width: 66ch;
+}
+/* Noema is a working dialog, not a hero or floating assistant mascot. */
+:root .noema-panel {
+  border-radius: var(--ll-radius-sm);
+}
+:root .noema-panel .noema-head {
+  min-height: 40px;
+  padding: 0 40px 0 0;
+}
+:root .noema-panel .noema-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ll-lamp);
+}
+:root .noema-panel .noema-title-row h2 {
+  font: 600 22px/1.3 var(--ll-sans);
+  margin: 0;
+}
+:root .noema-panel .noema-actions {
+  border-radius: var(--ll-radius-xs);
+}
+:root .noema-panel .noema-action-text strong {
+  font: 600 14px/1.35 var(--ll-sans);
+}
+:root .noema-panel .noema-ask {
+  border-radius: var(--ll-radius-xs);
+}
+/* Settings: the same compact system-style rows as the application command surfaces. */
+:root .fluent-reader-shell .settings-menu.panel-card {
+  border: 0;
+  background: transparent;
+}
+:root .fluent-reader-shell .settings-panel-head h2 {
+  font-size: 26px;
+}
+:root .fluent-reader-shell .settings-subhead {
+  font: 600 18px/1.4 var(--ll-sans);
+}
+:root .fluent-reader-shell .setting-group.panel-card {
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-xs);
+}
+:root .fluent-reader-shell .setting-group > h3 {
+  font-size: 16px;
+}
+:root .fluent-reader-shell .setting-row strong {
+  font-weight: 600;
+}
+:root .fluent-reader-shell .setting-row {
+  min-height: 56px;
+}
+:root .fluent-reader-shell .settings-panel :is(.auth-form, .account-signed, .profile-settings, .backup-hero, .cloud-provider-card) {
+  border-radius: var(--ll-radius-xs);
+}
+@media (min-width: 1100px) {
+  :root .fluent-reader-shell .settings-layout {
+    grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@media (max-width: 620px) {
+  :root .fluent-reader-shell .resource-grid .resource-card {
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: 12px;
+    gap: 12px;
+  }
+  :root .fluent-reader-shell .resource-grid .resource-cover {
+    width: 48px;
+    height: 72px;
+  }
+  :root .fluent-reader-shell .resource-card h3 {
+    font-size: 18px;
+  }
+  :root .fluent-reader-shell .brain-page-bar-actions .brain-notes-link {
+    margin-left: 0;
+  }
+}
+@media (pointer: coarse) {
+  :root .fluent-reader-shell :is(.brain-page-bar-actions button, .brain-back-to-list, .resource-actions button) {
+    min-height: 44px;
+  }
+}

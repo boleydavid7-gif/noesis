@@ -3034,6 +3034,7 @@ function App() {
             value={resourceQuery}
             onChange={(event) => setResourceQuery(event.target.value)}
             placeholder="Search books, articles and papers"
+            aria-label="Search books, articles and papers"
           />
           <button className="primary-button" type="submit" disabled={searching}>
             {searching ? 'Searching…' : 'Search'}
@@ -3041,19 +3042,15 @@ function App() {
         </form>
         {localMatches.length > 0 ? (
           <section className="resource-section">
-            <div className="section-heading">
-              <div>
-                <h2>In your library</h2>
-              </div>
-            </div>
-            <BookSection books={localMatches} onOpen={openSavedBook} />
+            <BookSection title="In your library" books={localMatches} onOpen={openSavedBook} />
           </section>
         ) : null}
         {resources.length === 0 && !searching ? null : (
           <section className="resource-section">
             <div className="section-heading">
               <div>
-                <h2>Results</h2>
+                <h2>Search results</h2>
+                <p role="status">{searching ? 'Searching…' : `${resources.length} ${resources.length === 1 ? 'result' : 'results'}`}</p>
               </div>
             </div>
             <div className="resource-grid">
@@ -5631,17 +5628,14 @@ function NoemaOverlay({
   ]
   return (
     <div className="brain-backdrop" data-overlay onMouseDown={onClose}>
-      <section className="noema-panel" onMouseDown={(event) => event.stopPropagation()}>
+      <section className="noema-panel" role="dialog" aria-label="Noema" onMouseDown={(event) => event.stopPropagation()}>
         <button className="icon-button noema-close" onClick={onClose} aria-label="Close Noema">
           <X size={18} />
         </button>
         <div className="noema-head">
-          <div>
-            <p className="eyebrow">Noema</p>
-            <h2>Ask about your book or notes</h2>
-          </div>
-          <div className="noema-orb">
-            <NoemaIcon size={26} />
+          <div className="noema-title-row">
+            <NoemaIcon size={22} aria-hidden="true" />
+            <h2>Noema</h2>
           </div>
         </div>
         <div className="noema-actions">
@@ -5666,7 +5660,7 @@ function NoemaOverlay({
                 onAsk(prompt)
               }
             }}
-            placeholder="Ask about this page, a passage, or your notes…"
+            placeholder="Ask about your book or notes…"
             rows={3}
             aria-label="Ask Noema"
           />

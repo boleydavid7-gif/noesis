@@ -857,3 +857,28 @@ body {
     outline-offset: -1px;
   }
 }
+
+/* Shared Fluent typography for standalone Noesis Notes; prose remains editorial. */
+.notes-app :is(h1, .notes-section h2, .notes-book strong, .notes-row-text strong) {
+  font-family: var(--ll-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.notes-app .notes-section h2 {
+  font-size: 18px;
+}
+.notes-app .notes-row-text strong {
+  font-size: 15px;
+}
+.notes-app .notes-fields .notes-title-field {
+  font-family: var(--ll-sans);
+  font-weight: 600;
+}
+.notes-app .notes-fab {
+  border-radius: var(--ll-radius-xs);
+  box-shadow: none;
+}
+.notes-app .notes-fields .notes-body-field {
+  background: var(--ll-page);
+  border: 1px solid var(--ll-hair);
+}
