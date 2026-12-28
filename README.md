@@ -18,8 +18,9 @@ The product centers on four things:
 - The icon is the owner's artwork, `scripts/icons/noesis-artwork.png` (a blue tile with an open book and sprout in
   white). `python3 scripts/icons/from-artwork.py` cuts the tile out and writes `public/favicon.svg`,
   `public/noesis-mark.svg` and every PNG in `public/icons/` (the maskable one with the book smaller, inside the circle a
-  launcher keeps). After changing it, bump `CACHE` in `public/sw.js`. `build.mjs` drew the earlier icon and stays only
-  because Noesis Notes's icon (`notes.mjs`) is drawn from it.
+  launcher keeps). After changing it, bump `CACHE` in `public/sw.js`. `build.mjs` drew the earlier icon and is no longer
+  run. Noesis Notes's icon (`node scripts/icons/notes.mjs`) matches it: the same tile in green, a page with Noesis's
+  sprout growing from its top.
 - Inside the app `NoesisMark` shows the same icon in the manner of a Fluent app icon: the blue tile with a light along
   its top edge and a hairline, and the glyph traced from the artwork (`src/lib/markGlyph.ts`, written by
   `python3 -I scripts/icons/trace-glyph.py`, which needs `pip install potracer`). No "by Proairetos" in Noesis's own
