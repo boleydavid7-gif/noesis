@@ -1,7 +1,7 @@
 // Brings books in other formats into the app by turning them into EPUB first, so every
 // reading tool works the same way on all of them.
 
-import JSZip from 'jszip'
+import { BOOK_LIMITS, UnsafeFileError, openZip, readPart } from '../safeZip'
 import { buildEpub } from './build'
 import { cbzToDraft } from './comics'
 import { docxToDraft, fb2ToDraft, odtToDraft, rtfToDraft } from './documents'
@@ -38,9 +38,14 @@ export const IMPORT_ACCEPT = [
 ].join(',')
 export const isImportable = (name: string) => /\.(epub|pdf)$/i.test(name) || isConvertible(name)
 
+/** Text is read whole into memory; no real book comes near this. */
+const TEXT_LIMIT = 100 * 1024 * 1024
+
 export async function convertToEpub(file: File): Promise<ArrayBuffer> {
   const kind = kindOf(file.name)
   if (!kind) throw new Error('Noesis cannot read that kind of file.')
+  const plain = ['text', 'markdown', 'html', 'fb2', 'rtf'].includes(kind)
+  if (file.size > (plain ? TEXT_LIMIT : BOOK_LIMITS.file)) throw new UnsafeFileError('This file is too large to open.')
   const buffer = await file.arrayBuffer()
   const draft = await (async () => {
     switch (kind) {
@@ -52,10 +57,10 @@ export async function convertToEpub(file: File): Promise<ArrayBuffer> {
         return htmlToDraft(decodeText(new Uint8Array(buffer)), file.name)
       case 'fb2': {
         if (/\.(zip|fbz)$/i.test(file.name)) {
-          const zip = await JSZip.loadAsync(buffer)
+          const zip = await openZip(buffer)
           const entry = Object.values(zip.files).find((item) => /\.fb2$/i.test(item.name))
           if (!entry) throw new Error('No FictionBook file was found inside.')
-          return fb2ToDraft(decodeText(await entry.async('uint8array')), file.name)
+          return fb2ToDraft(decodeText(await readPart(entry, TEXT_LIMIT)), file.name)
         }
         return fb2ToDraft(decodeText(new Uint8Array(buffer)), file.name)
       }

@@ -1,5 +1,7 @@
 // Background sound made in the browser, so there are no audio files to download.
 
+import { store } from './profile'
+
 export type AmbientKind = 'rain' | 'fire' | 'wind' | 'room'
 export const AMBIENT_OPTIONS: Array<{ id: AmbientKind; label: string }> = [
   { id: 'rain', label: 'Rain' },
@@ -11,7 +13,7 @@ export const AMBIENT_OPTIONS: Array<{ id: AmbientKind; label: string }> = [
 const KEY = 'noesis:ambient:v1'
 export function readAmbient(): { kind: AmbientKind | null; volume: number } {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { kind?: string; volume?: number } | null
+    const parsed = JSON.parse(store.getItem(KEY) ?? 'null') as { kind?: string; volume?: number } | null
     const kind = AMBIENT_OPTIONS.some((item) => item.id === parsed?.kind) ? (parsed?.kind as AmbientKind) : null
     const volume = typeof parsed?.volume === 'number' ? Math.max(0, Math.min(1, parsed.volume)) : 0.4
     return { kind, volume }
@@ -21,7 +23,7 @@ export function readAmbient(): { kind: AmbientKind | null; volume: number } {
 }
 export function writeAmbient(value: { kind: AmbientKind | null; volume: number }): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(value))
+    store.setItem(KEY, JSON.stringify(value))
   } catch {
     // The choice just isn't remembered.
   }

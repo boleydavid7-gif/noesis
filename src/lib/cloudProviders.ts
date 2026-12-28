@@ -1,3 +1,6 @@
+import { authHeaders } from './auth'
+import { GUEST, ownsPage, plainOwner, signedInProfile, store, storeFor, type Store } from './profile'
+
 export type CloudProviderId = 'google-drive' | 'onedrive' | 'dropbox'
 
 export type CloudConnection = {
@@ -7,16 +10,12 @@ export type CloudConnection = {
   /** Lets the connection renew itself when the hour-long access token ends. */
   refreshToken?: string
   connectedAt: string
-  /**
-   * The Noesis account that authorized this browser connection. Older
-   * connections do not have this field and are claimed by the first account
-   * that signs in after the migration.
-   */
+  /** The Noesis account that made this connection. Only that account uses it. */
   ownerUserId?: string
   fileIds?: Record<string, string>
   /**
-   * Connected with leave to read the person's own folders (read only), so a library folder can be chosen and a book
-   * found wherever it is. Connections made before this ask once more, from Settings.
+   * Connected with leave to read the person's own files (read only), asked for when they choose a library folder.
+   * Without it a connection reaches only the Noesis folder.
    */
   readsFolders?: boolean
   /** Renewed through the Worker, which holds the client secret (Google Drive, and OneDrive when its secret is set). */
@@ -31,29 +30,34 @@ export type CloudProviderInfo = {
   configured: boolean
 }
 
+const PROVIDER_IDS: CloudProviderId[] = ['google-drive', 'onedrive', 'dropbox']
 const CONNECTIONS_KEY = 'noesis:cloud-connections:v1'
 
 function env(name: string): string {
   return (import.meta.env[name] as string | undefined)?.trim() ?? ''
 }
 
-const configs: Record<CloudProviderId, { clientId: string; scopes: string; authUrl: string; tokenUrl: string }> = {
+const configs: Record<CloudProviderId, { clientId: string; scopes: string; readScopes: string; authUrl: string; tokenUrl: string }> = {
   'google-drive': {
     clientId: env('VITE_GOOGLE_DRIVE_CLIENT_ID'),
-    // drive.file for the Noesis folder; drive.readonly to find books in the person's own folders.
-    scopes: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly',
+    // Only files Noesis itself made. Reading the rest of the Drive is asked for with a library folder.
+    scopes: 'https://www.googleapis.com/auth/drive.file',
+    readScopes: 'https://www.googleapis.com/auth/drive.readonly',
     authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     tokenUrl: 'https://oauth2.googleapis.com/token',
   },
   onedrive: {
     clientId: env('VITE_ONEDRIVE_CLIENT_ID'),
-    scopes: 'Files.ReadWrite.AppFolder Files.Read User.Read offline_access',
+    scopes: 'Files.ReadWrite.AppFolder offline_access',
+    readScopes: 'Files.Read',
     authUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
   },
   dropbox: {
     clientId: env('VITE_DROPBOX_APP_KEY'),
+    // The Dropbox app is an "app folder" app: Dropbox itself keeps it to its own folder.
     scopes: 'files.content.write files.content.read files.metadata.read',
+    readScopes: '',
     authUrl: 'https://www.dropbox.com/oauth2/authorize',
     tokenUrl: 'https://api.dropboxapi.com/oauth2/token',
   },
@@ -130,15 +134,22 @@ export function listCloudProviders(): CloudProviderInfo[] {
   }))
 }
 
-export function readCloudConnections(): CloudConnection[] {
+/** Whether the connection can list the person's folders. Dropbox's app folder is all Noesis ever sees there. */
+export const seesFolders = (connection: CloudConnection) =>
+  Boolean(connection.readsFolders) || connection.provider === 'dropbox'
+
+type StoredConnections = Pick<Store, 'getItem' | 'setItem'>
+
+/** Every connection kept under this profile, whoever made it. Only for keeping the list whole when writing it. */
+function storedConnections(area: StoredConnections = store): CloudConnection[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(CONNECTIONS_KEY) ?? '[]') as unknown
+    const parsed = JSON.parse(area.getItem(CONNECTIONS_KEY) ?? '[]') as unknown
     if (!Array.isArray(parsed)) return []
     return parsed.filter((item): item is CloudConnection => {
       if (!item || typeof item !== 'object') return false
       const value = item as Record<string, unknown>
       return (
-        typeof value.provider === 'string' &&
+        PROVIDER_IDS.includes(value.provider as CloudProviderId) &&
         typeof value.accessToken === 'string' &&
         typeof value.expiresAt === 'number'
       )
@@ -148,37 +159,96 @@ export function readCloudConnections(): CloudConnection[] {
   }
 }
 
+/** The connections this page's account made. A guest has none, and no one ever gets someone else's. */
+export function readCloudConnections(): CloudConnection[] {
+  return storedConnections().filter((connection) => ownsPage(connection.ownerUserId))
+}
+
+/** Replaces this account's connections, leaving any other owner's as they are. */
 function writeCloudConnections(connections: CloudConnection[]): void {
-  localStorage.setItem(CONNECTIONS_KEY, JSON.stringify(connections))
-}
-
-export function disconnectCloudProvider(provider: CloudProviderId): CloudConnection[] {
-  const next = readCloudConnections().filter((connection) => connection.provider !== provider)
-  writeCloudConnections(next)
-  return next
-}
-
-export function clearCloudConnections(): void {
-  localStorage.removeItem(CONNECTIONS_KEY)
+  const others = storedConnections().filter((connection) => !ownsPage(connection.ownerUserId))
+  store.setItem(CONNECTIONS_KEY, JSON.stringify([...others, ...connections]))
 }
 
 /**
- * Keep a provider connection available after logout so the same account can
- * restore its local book files when it signs back in. The connection is bound
- * to the account id before it is used; another account on the same browser
- * cannot accidentally sync against it.
+ * Forgets the connection here. Dropbox ends this device's access there too. Google can only end Noesis's access on
+ * every device at once, so that waits for the person to ask (`withdrawEverywhere`, with the connection returned).
+ */
+export async function disconnectCloudProvider(
+  provider: CloudProviderId,
+): Promise<{ connections: CloudConnection[]; gone?: CloudConnection }> {
+  const gone = readCloudConnections().find((connection) => connection.provider === provider)
+  writeCloudConnections(readCloudConnections().filter((connection) => connection.provider !== provider))
+  store.removeItem(`noesis:cloud-uploaded:${provider}`)
+  if (gone?.provider === 'dropbox') await withdrawEverywhere(gone)
+  return { connections: readCloudConnections(), gone }
+}
+
+/**
+ * Tells the provider the tokens are finished with. Microsoft has no such request: its own page is where access is
+ * removed (`accessPage`).
+ */
+export async function withdrawEverywhere(connection: CloudConnection): Promise<boolean> {
+  try {
+    if (connection.provider === 'dropbox') {
+      const response = await fetch('https://api.dropboxapi.com/2/auth/token/revoke', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${connection.accessToken}` },
+      })
+      return response.ok
+    }
+    if (connection.provider === 'google-drive') {
+      const response = await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: connection.refreshToken ?? connection.accessToken }),
+      })
+      return response.ok
+    }
+  } catch {
+    // Not reachable: the tokens are gone from this device all the same.
+  }
+  return false
+}
+
+/** Where a person sees and removes Noesis's access at the provider. */
+export const accessPage: Record<CloudProviderId, string> = {
+  'google-drive': 'https://myaccount.google.com/connections',
+  onedrive: 'https://account.live.com/consent/Manage',
+  dropbox: 'https://www.dropbox.com/account/connected_apps',
+}
+
+/**
+ * Settles whose connections are whose after profiles arrived. Connections this account made itself while the device
+ * had only one set of data come with it. One made before connections named an owner is this account's only if it was
+ * the one signed in at that time (`plainOwner`); nobody else can take it.
  */
 export function bindCloudConnectionsToUser(userId: string): CloudConnection[] {
-  if (typeof window === 'undefined' || !userId) return []
-  const current = readCloudConnections()
-  let changed = false
-  const next = current.map((connection) => {
-    if (connection.ownerUserId || !connection.accessToken) return connection
-    changed = true
-    return { ...connection, ownerUserId: userId }
-  })
-  if (changed) writeCloudConnections(next)
-  return next
+  if (typeof window === 'undefined' || !ownsPage(userId)) return []
+  const plain = plainOwner()
+  if (plain === userId) {
+    const stored = storedConnections()
+    if (stored.some((connection) => !connection.ownerUserId))
+      store.setItem(
+        CONNECTIONS_KEY,
+        JSON.stringify(
+          stored.map((connection) => (connection.ownerUserId ? connection : { ...connection, ownerUserId: userId })),
+        ),
+      )
+  } else if (plain === GUEST) {
+    const left = storeFor(GUEST)
+    const theirs = storedConnections(left)
+    const mine = theirs.filter((connection) => connection.ownerUserId === userId)
+    if (mine.length) {
+      const held = readCloudConnections()
+      writeCloudConnections([
+        ...held,
+        ...mine.filter((connection) => !held.some((each) => each.provider === connection.provider)),
+      ])
+      left.setItem(CONNECTIONS_KEY, JSON.stringify(theirs.filter((connection) => connection.ownerUserId !== userId)))
+    }
+  }
+  return readCloudConnections()
 }
 
 export function cloudConnectionForUser(
@@ -188,8 +258,6 @@ export function cloudConnectionForUser(
   if (!userId) return undefined
   return connections.find((connection) => connection.ownerUserId === userId)
 }
-
-const PROVIDER_IDS: CloudProviderId[] = ['google-drive', 'onedrive', 'dropbox']
 
 // Microsoft rejects redirect URIs with query strings for apps that allow
 // personal accounts, so every provider uses a clean path: /oauth/<provider>.
@@ -218,7 +286,8 @@ type PendingConnection = {
   provider: CloudProviderId
   state: string
   verifier: string
-  ownerUserId?: string
+  ownerUserId: string
+  readsFolders: boolean
   at: number
 }
 
@@ -232,8 +301,8 @@ function installedApp(): boolean {
 
 function readPending(): PendingConnection | null {
   try {
-    const value = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as PendingConnection | null
-    localStorage.removeItem(PENDING_KEY)
+    const value = JSON.parse(store.getItem(PENDING_KEY) ?? 'null') as PendingConnection | null
+    store.removeItem(PENDING_KEY)
     return value && Date.now() - value.at < 30 * 60 * 1000 ? value : null
   } catch {
     return null
@@ -254,6 +323,8 @@ async function finishInThisWindow(
 ): Promise<string | null> {
   const pending = readPending()
   if (!pending || pending.provider !== provider || pending.state !== state) return null
+  // Someone else signed in meanwhile: the connection was not theirs to make.
+  if (!ownsPage(pending.ownerUserId)) return null
   const label = providerDetails[provider].label
   if (error || !(code || accessToken)) return `${label} was not connected.`
   try {
@@ -270,7 +341,7 @@ async function finishInThisWindow(
         expiresAt: Date.now() + Math.max(60, tokens.expiresIn) * 1000,
         connectedAt: new Date().toISOString(),
         ownerUserId: pending.ownerUserId,
-        readsFolders: true,
+        readsFolders: pending.readsFolders,
         viaServer: Boolean(code) && viaServerNow(provider),
       },
     ])
@@ -323,8 +394,14 @@ export async function consumeCloudOAuthRedirect(): Promise<string | null> {
   return null
 }
 
-export async function connectCloudProvider(provider: CloudProviderId, ownerUserId?: string): Promise<CloudConnection> {
+export async function connectCloudProvider(
+  provider: CloudProviderId,
+  ownerUserId: string,
+  options: { readsFolders?: boolean } = {},
+): Promise<CloudConnection> {
   if (typeof window === 'undefined') throw new Error('Cloud connections are only available in a browser.')
+  if (!ownsPage(ownerUserId)) throw new Error('Sign in to connect cloud storage.')
+  const readsFolders = Boolean(options.readsFolders)
   const config = configs[provider]
   if (!config.clientId)
     throw new Error(
@@ -338,7 +415,10 @@ export async function connectCloudProvider(provider: CloudProviderId, ownerUserI
     response_type: renewable ? 'code' : 'token',
     redirect_uri: redirectUri(provider),
     state,
-    scope: provider === 'onedrive' && !renewable ? config.scopes.replace(' offline_access', '') : config.scopes,
+    scope: [
+      renewable ? config.scopes : config.scopes.replace(' offline_access', ''),
+      ...(readsFolders && config.readScopes ? [config.readScopes] : []),
+    ].join(' '),
   })
   if (renewable) {
     params.set('code_challenge', await challengeFor(verifier))
@@ -348,13 +428,13 @@ export async function connectCloudProvider(provider: CloudProviderId, ownerUserI
   if (provider === 'google-drive') {
     params.set('access_type', renewable ? 'offline' : 'online')
     if (renewable) params.set('prompt', 'consent')
-    params.set('include_granted_scopes', 'true')
+    // Not `include_granted_scopes`: a connection gets what it asks for, not everything ever allowed.
   }
   const address = `${config.authUrl}?${params.toString()}`
   const sameWindow = () => {
     // The page leaves for the provider and comes back to /oauth/<provider>, which finishes the connection.
-    const pending: PendingConnection = { provider, state, verifier, ownerUserId, at: Date.now() }
-    localStorage.setItem(PENDING_KEY, JSON.stringify(pending))
+    const pending: PendingConnection = { provider, state, verifier, ownerUserId, readsFolders, at: Date.now() }
+    store.setItem(PENDING_KEY, JSON.stringify(pending))
     window.location.assign(address)
     return new Promise<CloudConnection>(() => undefined)
   }
@@ -375,6 +455,8 @@ export async function connectCloudProvider(provider: CloudProviderId, ownerUserI
       callback()
     }
     const keep = (connection: CloudConnection) => {
+      if (!ownsPage(ownerUserId) || signedInProfile() !== ownerUserId)
+        return finish(() => reject(new Error('Sign in again to connect cloud storage.')))
       const next = [...readCloudConnections().filter((item) => item.provider !== provider), connection]
       writeCloudConnections(next)
       finish(() => resolve(connection))
@@ -402,7 +484,7 @@ export async function connectCloudProvider(provider: CloudProviderId, ownerUserI
               expiresAt: Date.now() + tokens.expiresIn * 1000,
               connectedAt: new Date().toISOString(),
               ownerUserId,
-              readsFolders: true,
+              readsFolders,
               viaServer: viaServerNow(provider),
             })
           },
@@ -426,7 +508,7 @@ export async function connectCloudProvider(provider: CloudProviderId, ownerUserI
         expiresAt: Date.now() + Math.max(60, Number(event.data.expiresIn) || 3600) * 1000,
         connectedAt: new Date().toISOString(),
         ownerUserId,
-        readsFolders: true,
+        readsFolders,
       })
     }
     const timer = window.setInterval(() => {
@@ -448,8 +530,8 @@ const BROKE_FOR = 3 * 24 * 60 * 60 * 1000
 
 function brokeTimes(): Record<string, number> {
   try {
-    localStorage.removeItem('noesis:cloud-renewal-broke:v1')
-    const value = JSON.parse(localStorage.getItem(BROKE_KEY) ?? '{}') as unknown
+    store.removeItem('noesis:cloud-renewal-broke:v1')
+    const value = JSON.parse(store.getItem(BROKE_KEY) ?? '{}') as unknown
     return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, number>) : {}
   } catch {
     return {}
@@ -464,7 +546,7 @@ function renewalBroke(provider: CloudProviderId): boolean {
 function rememberRenewalBroke(provider: CloudProviderId, reason: unknown): void {
   if (!(reason as { rejected?: boolean } | null)?.rejected) return
   try {
-    localStorage.setItem(BROKE_KEY, JSON.stringify({ ...brokeTimes(), [provider]: Date.now() }))
+    store.setItem(BROKE_KEY, JSON.stringify({ ...brokeTimes(), [provider]: Date.now() }))
   } catch {
     // Nothing to remember it with; the renewing way is tried again.
   }
@@ -474,7 +556,7 @@ function rememberRenewalWorked(provider: CloudProviderId): void {
   try {
     const times = brokeTimes()
     delete times[provider]
-    localStorage.setItem(BROKE_KEY, JSON.stringify(times))
+    store.setItem(BROKE_KEY, JSON.stringify(times))
   } catch {
     // Same as above.
   }
@@ -507,7 +589,7 @@ async function tokenRequest(
   const response = viaServer
     ? await fetch('/api/cloud-token', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({ provider, ...fields }),
       })
     : await fetch(config.tokenUrl, {
@@ -520,7 +602,7 @@ async function tokenRequest(
   if (!response.ok || !accessToken) {
     const error = new Error(String(body.error ?? `Token request failed (${response.status}).`))
     // Only a plain refusal (a used-up or withdrawn grant) counts; a busy or rate-limited provider is tried again later.
-    ;(error as Error & { rejected?: boolean }).rejected = response.status === 400 || response.status === 401
+    ;(error as Error & { rejected?: boolean }).rejected = !body.signIn && (response.status === 400 || response.status === 401)
     throw error
   }
   const refreshToken = (body.refresh_token ?? body.refreshToken) as string | undefined
@@ -551,13 +633,15 @@ const renewing = new Map<string, Promise<CloudConnection>>()
 
 /** The connection with a working access token, renewed and kept if the old one ended. */
 export async function freshCloudConnection(connection: CloudConnection): Promise<CloudConnection> {
+  if (!ownsPage(connection.ownerUserId)) throw new Error('This cloud connection belongs to another account.')
   const stored = readCloudConnections().find(
     (item) => item.provider === connection.provider && item.ownerUserId === connection.ownerUserId,
   )
   const current = stored && stored.expiresAt >= connection.expiresAt ? stored : connection
   if (current.accessToken && current.expiresAt > Date.now() + 30_000) return current
   if (!current.refreshToken) throw new Error('Your cloud connection has expired. Reconnect it from Cloud Backup.')
-  const running = renewing.get(current.provider)
+  const renewal = `${current.ownerUserId}:${current.provider}`
+  const running = renewing.get(renewal)
   if (running) return running
   const job = (async () => {
     try {
@@ -592,10 +676,10 @@ export async function freshCloudConnection(connection: CloudConnection): Promise
       }
       throw new Error('Could not reach your cloud to renew the connection. It will try again.')
     } finally {
-      renewing.delete(current.provider)
+      renewing.delete(renewal)
     }
   })()
-  renewing.set(current.provider, job)
+  renewing.set(renewal, job)
   return job
 }
 

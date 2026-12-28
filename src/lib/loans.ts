@@ -1,6 +1,7 @@
 // Borrowed: due dates for library loans, digital or paper. Kept as a small synced preference, so every device
 // has the same list. Renewing happens at the library (its catalog, or a link the reader sets);
 // Noesis opens the right page and records the new date.
+import { profileKey, store, type Store } from './profile'
 import type { LibrarySystem } from './publicLibrary'
 import type { LibraryBook } from './library'
 
@@ -29,7 +30,7 @@ export type Loan = {
 export const LOANS_KEY = 'noesis:loans:v1'
 const CHANGED = 'noesis-loans-changed'
 
-export function readLoans(storage: Storage | null = typeof window === 'undefined' ? null : localStorage): Loan[] {
+export function readLoans(storage: Store | null = typeof window === 'undefined' ? null : store): Loan[] {
   try {
     const parsed = JSON.parse(storage?.getItem(LOANS_KEY) ?? '[]') as unknown
     return (Array.isArray(parsed) ? parsed : []).filter(
@@ -46,7 +47,7 @@ export function readLoans(storage: Storage | null = typeof window === 'undefined
 
 export function writeLoans(
   loans: Loan[],
-  storage: Storage | null = typeof window === 'undefined' ? null : localStorage,
+  storage: Store | null = typeof window === 'undefined' ? null : store,
 ) {
   try {
     storage?.setItem(LOANS_KEY, JSON.stringify(loans))
@@ -59,7 +60,7 @@ export function writeLoans(
 export function onLoansChanged(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined
   const storage = (event: StorageEvent) => {
-    if (event.key === LOANS_KEY) listener()
+    if (event.key === profileKey(LOANS_KEY)) listener()
   }
   window.addEventListener(CHANGED, listener)
   window.addEventListener('storage', storage)

@@ -3,6 +3,7 @@
 // most once a day, and the service worker shows "Review cards are ready." Nothing about the cards is sent.
 
 import { getAuthClient, getCurrentSession, isAnonymousUser } from './auth'
+import { ownsPage } from './profile'
 
 let vapid: Promise<string> | null = null
 const vapidKey = () =>
@@ -17,6 +18,20 @@ const toBytes = (base64url: string) => {
 }
 
 let last = ''
+
+/** Before signing out: this device stops being reminded, in the account and in the browser. */
+export async function stopReviewPush(): Promise<void> {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration('/')
+    const existing = await registration?.pushManager?.getSubscription()
+    if (!existing) return
+    await getAuthClient().from('noesis_review_push').delete().eq('endpoint', existing.endpoint)
+    await existing.unsubscribe()
+    last = ''
+  } catch {
+    // The push address dies with the browser's subscription; the Worker drops it when it no longer answers.
+  }
+}
 
 export async function syncReviewPush(on: boolean, nextDue: string | undefined): Promise<void> {
   try {
@@ -38,7 +53,7 @@ export async function syncReviewPush(on: boolean, nextDue: string | undefined): 
     if (!key) return
     const session = await getCurrentSession()
     const user = session?.user
-    if (!user || isAnonymousUser(user)) return
+    if (!user || isAnonymousUser(user) || !ownsPage(user.id)) return
     const subscription =
       existing ??
       (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) }))

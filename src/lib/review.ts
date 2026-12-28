@@ -2,6 +2,8 @@
 // created only after the learner approves a drafted question, and they link
 // back to the note or book they came from.
 
+import { store } from './profile'
+
 export type ReviewRating = 'again' | 'hard' | 'good' | 'easy'
 
 export type ReviewCard = {
@@ -23,7 +25,7 @@ export type ReviewCard = {
 
 export type DraftCard = { question: string; answer: string }
 
-const KEY = 'noesis:review:v1'
+export const CARDS_KEY = 'noesis:review:v1'
 const DAY = 86_400_000
 const MINIMUM_EASE = 1.3
 
@@ -99,7 +101,7 @@ function isCard(value: unknown): value is ReviewCard {
 
 export function readReviewCards(): ReviewCard[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown
+    const parsed = JSON.parse(store.getItem(CARDS_KEY) ?? '[]') as unknown
     return Array.isArray(parsed) ? parsed.filter(isCard) : []
   } catch {
     return []
@@ -108,7 +110,7 @@ export function readReviewCards(): ReviewCard[] {
 
 export function writeReviewCards(cards: ReviewCard[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(cards))
+    store.setItem(CARDS_KEY, JSON.stringify(cards))
   } catch {
     // Storage can be unavailable in private browsing.
   }

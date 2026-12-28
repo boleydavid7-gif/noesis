@@ -51,7 +51,7 @@ describe('shared settings layout', () => {
     expect(shell).toContain('@container (max-width: 540px)')
     expect(shell).toContain('.settings-panel .setting-row-wide')
     expect(settings).toContain('<Row wide title="Custom app color">')
-    expect(settings).toContain('<Row title="Download my data">')
+    expect(settings).toContain('<Row title="Privacy policy">')
     expect(app).toContain('<Row title="Automatic sync">')
   })
 })

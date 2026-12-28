@@ -118,7 +118,13 @@ export function PdfReader(props: Props) {
       try {
         const pdfjs = await import('pdfjs-dist')
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
-        loaded = await pdfjs.getDocument({ data: new Uint8Array(data.slice(0)) }).promise
+        loaded = await pdfjs.getDocument({
+          data: new Uint8Array(data.slice(0)),
+          // Nothing in the file becomes code, and its forms and scripts stay off.
+          isEvalSupported: false,
+          enableXfa: false,
+          maxImageSize: 100_000_000,
+        }).promise
         if (canceled) {
           void loaded.destroy()
           return

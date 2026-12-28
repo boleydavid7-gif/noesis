@@ -1,7 +1,7 @@
 import { downloadAccountBook, indexDownloadedBook } from './accountLibrary'
 import { downloadCloudBook } from './cloudSync'
 import { downloadById, findInStorage } from './cloudFind'
-import { readCloudConnections } from './cloudProviders'
+import { readCloudConnections, seesFolders } from './cloudProviders'
 import { loadEpubFile, readLibraryBooks, saveEpubFile, upsertLibraryBook, type LibraryBook } from './library'
 
 export class BookNotFoundError extends Error {
@@ -28,7 +28,7 @@ async function findInCloud(book: LibraryBook): Promise<ArrayBuffer | null> {
   }
   // Then anywhere in the person's own storage: where it was found before, else by its file name and size.
   if (!book.fileName) return null
-  const readers = readCloudConnections().filter((connection) => connection.readsFolders)
+  const readers = readCloudConnections().filter(seesFolders)
   const first = book.foundIn ? readers.filter((connection) => connection.provider === book.foundIn!.provider) : []
   for (const connection of [...first, ...readers.filter((each) => !first.includes(each))]) {
     try {
@@ -61,6 +61,8 @@ export async function openBookFile(book: LibraryBook): Promise<ArrayBuffer> {
   if (local) return local
   const remote = await findInCloud(book)
   if (!remote) throw new BookNotFoundError()
+  // A copy from a cloud folder is checked like any import before it is kept.
+  if (book.format === 'epub') await (await import('./safeZip')).checkArchive(remote)
   await saveEpubFile(book.id, remote).catch(() => undefined)
   void indexDownloadedBook(book, remote)
   return remote

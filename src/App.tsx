@@ -1,3 +1,5 @@
+import { noemaHeaders } from './lib/noemaAccess'
+import { followProfile, holdPage, profileDatabase, store, takeFlash } from './lib/profile'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { MARK_GLYPH } from './lib/markGlyph'
 import { createPortal } from 'react-dom'
@@ -22,7 +24,6 @@ import {
   CheckCircle2,
   CircleHelp,
   Cloud,
-  Download,
   FileText,
   Highlighter,
   Home,
@@ -63,7 +64,6 @@ import './fluent-reader.css'
 import './lamplight/elevation.css'
 import { pageDirection, useGlide, useScrollBars } from './lamplight/glide'
 import {
-  hydrateRemoteNotes,
   persistNote,
   updateNote,
   deleteNote,
@@ -122,7 +122,7 @@ import { dueNotes, revisitDate } from './lib/noteLinks'
 import { BOOKMARK_TAG, isBookmark } from './lib/bookmarks'
 import { IMPORT_ACCEPT, convertToEpub, isImportable } from './lib/convert'
 import { onIncoming } from './lib/incoming'
-import { syncReviewPush } from './lib/reviewPush'
+import { stopReviewPush, syncReviewPush } from './lib/reviewPush'
 import { PasskeySignIn, PasskeysPanel } from './Passkeys'
 import { notesToZip } from './lib/exportNotes'
 import { bookmarkletCode, decodeCollection, encodeCollection, readIncoming, type SharedCollection } from './lib/share'
@@ -168,7 +168,7 @@ import {
   type FocusState,
 } from './lib/focus'
 import { readEvents, toggleDone, writeEvents, type CalendarEvent } from './lib/calendar'
-import { applyFocusSync, focusToSync, sameItems, type SyncBundle } from './lib/syncData'
+import { applyFocusSync, focusToSync, mergeBundles, sameItems, type SyncBundle } from './lib/syncData'
 import { readWeatherSettings, writeWeatherSettings, type WeatherSettings } from './lib/weather'
 import { timeAgo } from './lib/time'
 import {
@@ -180,7 +180,7 @@ import {
   type Settings as AppSettings,
 } from './lib/settings'
 import { dueCards, readReviewCards, writeReviewCards } from './lib/review'
-import { markDeleted, markRemoved, markRestored } from './lib/tombstones'
+import { markDeleted, markRemoved, markRestored, readTombstones } from './lib/tombstones'
 import { retrievedContext } from './lib/retrieval'
 import {
   indexDownloadedBook,
@@ -192,9 +192,16 @@ import {
 import { backUpAssets } from './lib/assetFiles'
 import { CoverFinder } from './CoverFinder'
 import { openBookFile } from './lib/bookFiles'
-import { downloadBackup as downloadBackupFile, restoreBackup } from './lib/backup'
+import type { OpenedBackup } from './lib/backup'
+import { AccountSafety, BackupRows, GuestCopyRow, GuestOffer } from './DataPanels'
+import { PASSWORD_MIN, passwordProblem } from './lib/password'
+import { openOutside } from './lib/safeUrl'
+import { mergeById } from './lib/merge'
 import {
   bindCloudConnectionsToUser,
+  accessPage,
+  seesFolders,
+  withdrawEverywhere,
   cloudConnectionForUser,
   cloudConnectionUsable,
   connectCloudProvider,
@@ -208,10 +215,9 @@ import {
   type CloudProviderId,
   type CloudProviderInfo,
 } from './lib/cloudProviders'
-import { syncCloudState, type CloudSyncState } from './lib/cloudSync'
+import { OtherLibraryError, joinCloudLibrary, syncCloudState, type CloudSyncState } from './lib/cloudSync'
 import { writeLocalNotes } from './lib/knowledge'
 import {
-  authHeaders,
   getCurrentSession,
   isAnonymousUser,
   sendPasswordReset,
@@ -270,25 +276,25 @@ const navItems = [
 
 function readPaths(): LearningPath[] {
   try {
-    const value = JSON.parse(localStorage.getItem(PATHS_KEY) ?? '[]') as unknown
+    const value = JSON.parse(store.getItem(PATHS_KEY) ?? '[]') as unknown
     return Array.isArray(value) ? (value as LearningPath[]) : []
   } catch {
     return []
   }
 }
 function writePaths(paths: LearningPath[]) {
-  localStorage.setItem(PATHS_KEY, JSON.stringify(paths))
+  store.setItem(PATHS_KEY, JSON.stringify(paths))
 }
 function readProfileName(userId?: string): string {
   try {
-    return localStorage.getItem(userId ? `${PROFILE_NAME_KEY}:${userId}` : PROFILE_NAME_KEY)?.trim() ?? ''
+    return store.getItem(userId ? `${PROFILE_NAME_KEY}:${userId}` : PROFILE_NAME_KEY)?.trim() ?? ''
   } catch {
     return ''
   }
 }
 function writeProfileName(value: string, userId?: string) {
   try {
-    localStorage.setItem(userId ? `${PROFILE_NAME_KEY}:${userId}` : PROFILE_NAME_KEY, value.trim())
+    store.setItem(userId ? `${PROFILE_NAME_KEY}:${userId}` : PROFILE_NAME_KEY, value.trim())
   } catch {
     /* local storage can be unavailable in private browsing */
   }
@@ -394,7 +400,7 @@ function App() {
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('account')
   const [lastSyncedAt, setLastSyncedAt] = useState(() => {
     try {
-      return localStorage.getItem('noesis:last-sync') ?? ''
+      return store.getItem('noesis:last-sync') ?? ''
     } catch {
       return ''
     }
@@ -423,7 +429,7 @@ function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [contextOpen, setContextOpen] = useState(() => {
     try {
-      return localStorage.getItem('noesis:context-open') === 'true'
+      return store.getItem('noesis:context-open') === 'true'
     } catch {
       return false
     }
@@ -451,7 +457,11 @@ function App() {
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>(() =>
     readIntroStep() === 'done' ? 'sign-in' : 'sign-up',
   )
-  const [recovering, setRecovering] = useState(false)
+  const [recovering, setRecoveringState] = useState(() => sessionStorage.getItem('noesis-recovering') === '1')
+  const setRecovering = (on: boolean) => {
+    if (!on) sessionStorage.removeItem('noesis-recovering')
+    setRecoveringState(on)
+  }
   const [shelfFilter, setShelfFilter] = useState('')
   const [commandOpen, setCommandOpen] = useState(false)
   const [showDupes, setShowDupes] = useState(false)
@@ -484,7 +494,7 @@ function App() {
   const [signOutClear, setSignOutClear] = useState(false)
   const [keepDismissed, setKeepDismissed] = useState(() => {
     try {
-      return localStorage.getItem(KEEP_BANNER_KEY) === '1'
+      return store.getItem(KEEP_BANNER_KEY) === '1'
     } catch {
       return false
     }
@@ -502,7 +512,6 @@ function App() {
   const cloudReady = useRef(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
-  const backupInput = useRef<HTMLInputElement>(null)
   const [utilityOverlay, setUtilityOverlay] = useState<UtilityOverlay>(null)
   const [focusState, setFocusState] = useState<FocusState>(() => readFocusState())
   const [focusNow, setFocusNow] = useState(() => Date.now())
@@ -775,8 +784,8 @@ function App() {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
     const today = new Date().toDateString()
     try {
-      if (localStorage.getItem('noesis:review-notified') === today) return
-      localStorage.setItem('noesis:review-notified', today)
+      if (store.getItem('noesis:review-notified') === today) return
+      store.setItem('noesis:review-notified', today)
     } catch {
       return
     }
@@ -843,10 +852,14 @@ function App() {
     let canceled = false
     void getCurrentSession()
       .then((session) => {
-        if (!canceled) setAuthUser(session?.user ?? null)
+        if (!canceled && !followProfile()) setAuthUser(session?.user ?? null)
       })
       .catch(() => undefined)
+    const line = takeFlash()
+    if (line) showNotice(line)
+    // Someone else signed in (or out), here or in another tab: the page starts again with that person's things.
     const unsubscribe = subscribeToAuth((event, session) => {
+      if (followProfile()) return
       setAuthUser(session?.user ?? null)
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
     })
@@ -904,17 +917,15 @@ function App() {
   useEffect(() => {
     let canceled = false
     const hydrate = async () => {
-      const user = authUserRef.current
-      const currentNotes = notesRef.current
-      const value =
-        user && !isAnonymousUser(user) ? await syncPendingNotes(currentNotes) : await hydrateRemoteNotes(currentNotes)
+      // For a guest this sends nothing: their notes stay here (see knowledge.ts).
+      const value = await syncPendingNotes(notesRef.current)
       if (!canceled) setNotes(value)
     }
     void hydrate()
     return () => {
       canceled = true
     }
-  }, [authUserId, authUserRef, notesRef])
+  }, [authUserId, notesRef])
   useEffect(() => {
     const user = authUserRef.current
     const connection = cloudConnection
@@ -951,7 +962,9 @@ function App() {
         )
         markSynced()
       } catch (reason) {
-        if (!canceled)
+        if (!canceled && reason instanceof OtherLibraryError)
+          showNotice(reason.message, { label: 'Settings', run: () => openSettings('backup') })
+        else if (!canceled)
           showNotice(
             reason instanceof Error ? reason.message : 'Cloud sync failed. Reconnect the provider and try again.',
           )
@@ -1129,7 +1142,7 @@ function App() {
     const stamp = new Date().toISOString()
     setLastSyncedAt(stamp)
     try {
-      localStorage.setItem('noesis:last-sync', stamp)
+      store.setItem('noesis:last-sync', stamp)
     } catch {
       // Storage can be unavailable; the time then only lasts for this session.
     }
@@ -1341,6 +1354,10 @@ function App() {
       .slice(0, 6)
       .map((hit) => `From “${hit.title}” by ${hit.author}:\n${hit.text.slice(0, 900)}`)
       .join('\n\n')
+    if (!settings.ai.useReadingText) {
+      showNotice('Noema may not see your books. You can change that in Settings, Noema.')
+      return
+    }
     setNoemaUseContext(false)
     openNoemaPanel(question)
     await askNoema(question, undefined, {
@@ -1722,6 +1739,12 @@ function App() {
       bookText = (await loadBookText(activeBook.id).catch(() => '')) || ''
     const spoilerSafe = settings.ai.avoidSpoilers && activeBook?.format === 'epub' && activeBook.progress < 99
     if (spoilerSafe && activeBook) bookText = readSoFar(bookText, activeBook.progress)
+    if (options?.recap && !settings.ai.useReadingText) {
+      setTutorOk(false)
+      setTutorReply('Noema may not see your books. You can change that in Settings, Noema.')
+      setTutorBusy(false)
+      return
+    }
     if (options?.recap && !options.readText && !bookText.trim()) {
       setTutorOk(false)
       setTutorReply(
@@ -1751,7 +1774,7 @@ function App() {
       activeBook?.format === 'epub' && bookText
         ? `Additional book context:\n${
             options?.recap
-              ? options.readText || recapExcerpt(bookText)
+              ? (settings.ai.useReadingText && options.readText) || recapExcerpt(bookText)
               : retrievedContext(
                   bookText,
                   `${question} ${activeContext?.selectedText ?? ''}`,
@@ -1788,7 +1811,7 @@ function App() {
     try {
       const response = await fetch('/api/tutor', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...(await authHeaders()) },
+        headers: await noemaHeaders(),
         body: JSON.stringify({
           question,
           book: [bookContext, options?.extra].filter(Boolean).join('\n\n'),
@@ -1907,8 +1930,7 @@ function App() {
   function openSavedBook(book: LibraryBook) {
     // An external e-book is read where it lives: its cover opens the link.
     if (book.format === 'external') {
-      if (book.externalUrl) window.open(book.externalUrl, '_blank', 'noopener')
-      else {
+      if (!openOutside(book.externalUrl)) {
         setEditing({ book, title: book.title, author: book.author, cover: undefined, coverCleared: false, link: '' })
         showNotice('Add a link to where you read it.')
       }
@@ -1970,8 +1992,9 @@ function App() {
   }
   async function saveNewPassword(event: React.FormEvent) {
     event.preventDefault()
-    if (newPassword.length < 6) {
-      showNotice('Use at least six characters.')
+    const problem = await passwordProblem(newPassword)
+    if (problem) {
+      showNotice(problem)
       return
     }
     try {
@@ -2002,7 +2025,9 @@ function App() {
   function clearLocalData() {
     if (
       !window.confirm(
-        'Delete all Noesis data on this device? Books, notes, review cards, and settings will be removed from this browser. Anything synced to your account or a cloud provider is kept.',
+        authUserId && !isAnonymousUser(authUser)
+          ? 'Delete this account’s books, notes, review cards and settings from this device? What is synced to your account or your cloud storage is kept.'
+          : 'Delete the books, notes, review cards and settings on this device? They are nowhere else, unless you exported a backup.',
       )
     )
       return
@@ -2010,58 +2035,83 @@ function App() {
   }
   function wipeLocalData() {
     try {
-      for (const key of Object.keys(localStorage)) if (key.startsWith('noesis:')) localStorage.removeItem(key)
+      for (const key of store.keys()) store.removeItem(key)
     } catch {
       // Nothing more to clear if storage is unavailable.
     }
-    const request = indexedDB.deleteDatabase('noesis-library')
+    indexedDB.deleteDatabase(profileDatabase('noesis-vectors'))
+    const request = indexedDB.deleteDatabase(profileDatabase('noesis-library'))
     const reload = () => window.location.assign('/')
     request.onsuccess = reload
     request.onerror = reload
     request.onblocked = reload
   }
-  async function restorePayload(payload: Awaited<ReturnType<typeof restoreBackup>>) {
-    setBooks(payload.books)
-    setNotes(payload.notes)
-    const restoredPaths = payload.paths as LearningPath[]
-    // Restoring a backup re-adds items that may have been deleted earlier.
+  /** Adds a checked backup to what is here: the newer copy of each thing stays, and nothing is removed. */
+  async function restorePayload({ payload, saveFiles }: OpenedBackup): Promise<string> {
+    const files = await saveFiles()
     payload.books.forEach((book) => markRestored('book', book.id))
     payload.notes.forEach((note) => markRestored('note', note.id))
-    restoredPaths.forEach((path) => markRestored('path', path.id))
-    setPaths(restoredPaths)
-    writeLocalNotes(payload.notes)
-    writeLibraryBooks(payload.books)
-    writePaths(restoredPaths)
-    showNotice(`Restored ${payload.books.length} books and ${payload.notes.length} notes.`)
-  }
-  async function handleBackupImport(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    try {
-      await restorePayload(await restoreBackup(file))
-    } catch (reason) {
-      showNotice(reason instanceof Error ? reason.message : 'Could not restore that backup.')
+    payload.paths.forEach((path) => markRestored('path', path.id))
+    const nextBooks = mergeById(readLibraryBooks(), payload.books)
+    const had = new Set(readLocalNotes().map((note) => note.id))
+    const nextNotes = mergeById(
+      readLocalNotes(),
+      payload.notes.map((note) => (had.has(note.id) ? note : { ...note, synced: undefined })),
+    )
+    const nextPaths = mergeById(readPaths(), payload.paths as LearningPath[])
+    writeLibraryBooks(nextBooks)
+    writeLocalNotes(nextNotes)
+    writePaths(nextPaths)
+    setBooks(nextBooks)
+    setNotes(nextNotes)
+    setPaths(nextPaths)
+    if (payload.bundle) {
+      for (const event of payload.bundle.events) markRestored('event', event.id)
+      for (const card of payload.bundle.cards) markRestored('card', card.id)
+      applyBundle(
+        mergeBundles({ events, cards: readReviewCards(), focus: focusToSync(focusState) }, payload.bundle, readTombstones()),
+      )
     }
+    setDataVersion((value) => value + 1)
+    return `Restored ${payload.books.length} books, ${files} with their files, and ${payload.notes.length} notes.`
   }
-  async function connectCloud(id: CloudProviderId) {
+  async function connectCloud(id: CloudProviderId, readsFolders = false) {
     if (!authUser || isAnonymousUser(authUser)) {
       showNotice('Sign in to Noesis before connecting a personal cloud provider.')
       openSettings('account')
       return
     }
     try {
-      await connectCloudProvider(id, authUser.id)
+      // Connecting again keeps the reach the connection had; more is only asked for with a library folder.
+      const held = readCloudConnections().some((item) => item.provider === id && item.readsFolders)
+      await connectCloudProvider(id, authUser.id, { readsFolders: readsFolders || held })
       setCloudConnections(readCloudConnections())
       showNotice('Connected.')
     } catch (reason) {
       showNotice(reason instanceof Error ? reason.message : 'Cloud connection failed.')
     }
   }
-  function disconnectCloud(id: CloudProviderId) {
-    setCloudConnections(disconnectCloudProvider(id))
+  async function disconnectCloud(id: CloudProviderId) {
+    const { connections, gone } = await disconnectCloudProvider(id)
+    setCloudConnections(connections)
     cloudReady.current = false
-    showNotice('Cloud provider disconnected. Your local library is unchanged.')
+    const label = cloudLabel(id)
+    showNotice(
+      `${label} disconnected on this device. Your files stay there.`,
+      gone && id === 'google-drive'
+        ? {
+            label: 'Remove on all devices',
+            run: () =>
+              void withdrawEverywhere(gone).then((done) =>
+                done
+                  ? showNotice('Noesis no longer has access to your Google Drive.')
+                  : openOutside(accessPage['google-drive']),
+              ),
+          }
+        : id === 'onedrive'
+          ? { label: 'Manage access', run: () => void openOutside(accessPage.onedrive) }
+          : undefined,
+    )
   }
   /**
    * The library folder (Settings › Sync): new files come in once each, files the library already has are linked,
@@ -2076,7 +2126,7 @@ function App() {
     )
     const label = cloudLabel(folder.provider)
     if (!connection || !cloudConnectionUsable(connection)) return `Connect ${label} on this device to read the folder.`
-    if (!connection.readsFolders) return `Connect ${label} again so Noesis can read your folders.`
+    if (!seesFolders(connection)) return `Allow Noesis to read ${label} to use a folder in it.`
     const run = async (): Promise<string> => {
       const files = await filesInFolder(connection, folder)
       const known = folderBooks()
@@ -2255,30 +2305,30 @@ function App() {
   async function handleAuth(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const email = authEmail.trim()
-    if (!email || authPassword.length < 6) {
-      showNotice('Enter an email and a password with at least six characters.')
+    if (!email || !authPassword) {
+      showNotice('Enter your email and password.')
       return
     }
     setAuthBusy(true)
     try {
+      const problem = authMode === 'sign-up' ? await passwordProblem(authPassword) : null
+      if (problem) {
+        showNotice(problem)
+        return
+      }
       if (authMode === 'sign-up' && isAnonymousUser(authUser)) {
         const session = await upgradeAnonymousAccount(email, authPassword, authName)
+        if (followProfile('Your account is ready.')) return
         setAuthUser(session?.user ?? authUser)
-        showNotice('Your account is ready. Your current notes stay connected to it.')
+        showNotice('Check your email to confirm the account.')
       } else if (authMode === 'sign-up') {
         const result = await signUpWithPassword(email, authPassword, authName)
-        setAuthUser(result.user)
-        showNotice(
-          result.session ? 'Account created and signed in.' : 'Account created. Check your email to confirm it.',
-        )
+        if (result.session && followProfile('Account created.')) return
+        showNotice('Account created. Check your email to confirm it.')
       } else {
         const session = await signInWithPassword(email, authPassword)
+        if (followProfile('Signed in.')) return
         setAuthUser(session.user)
-        showNotice(
-          books.length + notes.length + paths.length > 0
-            ? 'Signed in. What’s on this device will be added to your account.'
-            : 'Signed in.',
-        )
       }
       setAuthPassword('')
     } catch (reason) {
@@ -2319,21 +2369,23 @@ function App() {
     if (
       signOutClear &&
       !window.confirm(
-        'Remove your books and notes from this device after signing out? Sync first if you want to keep them.',
+        'Remove this account’s books and notes from this device? Anything not synced or exported is lost.',
       )
     )
       return
-    try {
-      await signOut()
-      setAuthUser(null)
-      if (signOutClear) {
-        wipeLocalData()
-        return
-      }
-      showNotice('Signed out. Your books and notes are still on this device.')
-    } catch (reason) {
-      showNotice(reason instanceof Error ? reason.message : 'Could not sign out.')
+    holdPage(true)
+    await stopReviewPush()
+    const told = await signOut()
+    if (signOutClear) {
+      wipeLocalData()
+      return
     }
+    holdPage(false)
+    followProfile(
+      told
+        ? 'Signed out. Your books and notes are kept on this device for when you sign in again.'
+        : 'Signed out on this device. You are offline, so the server will hear of it later.',
+    )
   }
   function focusPage() {
     const completed = focusState.tasks.filter((task) => task.done).length
@@ -3101,7 +3153,7 @@ function App() {
                     <div className="resource-actions">
                       <button
                         className="secondary-button"
-                        onClick={() => window.open(resource.sourceUrl, '_blank', 'noopener,noreferrer')}
+                        onClick={() => openOutside(resource.sourceUrl)}
                       >
                         Open source
                       </button>
@@ -3187,7 +3239,21 @@ function App() {
       for (const connection of cloudConnections.filter(
         (item) => item.ownerUserId === authUserId && cloudConnectionUsable(item),
       )) {
-        state = await syncCloudState(await freshCloudConnection(connection), state)
+        const fresh = await freshCloudConnection(connection)
+        try {
+          state = await syncCloudState(fresh, state)
+        } catch (reason) {
+          if (!(reason instanceof OtherLibraryError)) throw reason
+          const label = cloudLabel(connection.provider)
+          if (
+            !window.confirm(
+              `${label} already holds a Noesis library that is not from this account.\n\nIs it yours too? Combine it with this one?`,
+            )
+          )
+            continue
+          joinCloudLibrary(connection)
+          state = await syncCloudState(fresh, state)
+        }
       }
       setBooks(state.books)
       setNotes(state.notes)
@@ -3204,25 +3270,31 @@ function App() {
       setCloudSyncing(false)
     }
   }
+  const backupData = () => ({
+    books,
+    notes,
+    paths,
+    bundle: { events, cards: readReviewCards(), focus: focusToSync(focusState) },
+  })
   function backupSection() {
     const signedIn = Boolean(authUser && !isAnonymousUser(authUser))
     const protectedNow = signedIn && Boolean(lastSyncedAt) && online
     const headline = !online
       ? 'You are offline'
       : !signedIn
-        ? 'Sign in to protect your library'
+        ? 'Sign in to sync your library'
         : cloudSyncing
           ? 'Syncing…'
           : protectedNow
-            ? 'Library synced'
+            ? 'Up to date'
             : 'Ready to sync'
     const detail = !online
       ? 'Changes stay on this device until you reconnect.'
       : !signedIn
-        ? 'Create an account or sign in so your books and notes can follow you to other devices.'
+        ? 'Your library list and notes then follow you to other devices.'
         : !cloudConnections.some((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item)) &&
             books.some((book) => (book.format === 'epub' || book.format === 'pdf') && !book.cloudAt && !book.fromFolder)
-          ? 'Your library and notes sync. Connect cloud storage to access book files on other devices.'
+          ? 'Your library list, notes and settings sync. Book files are only on this device until you connect cloud storage.'
           : lastSyncedAt
             ? `Last sync: ${timeAgo(lastSyncedAt)}${settings.backup.autoSync ? '' : ' · automatic sync is off'}`
             : settings.backup.autoSync
@@ -3286,7 +3358,7 @@ function App() {
                 {(() => {
                   const here = cloudConnections
                     .filter(
-                      (item) => item.ownerUserId === authUserId && cloudConnectionUsable(item) && item.readsFolders,
+                      (item) => item.ownerUserId === authUserId && cloudConnectionUsable(item) && seesFolders(item),
                     )
                     .map((item) => item.provider)
                   const target = here.includes(libraryFolder.provider) ? libraryFolder.provider : here[0]
@@ -3312,7 +3384,20 @@ function App() {
           ) : (
             <>
               {cloudConnections
-                .filter((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item) && item.readsFolders)
+                .filter((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item) && !seesFolders(item))
+                .map((connection) => (
+                  <Row
+                    key={connection.provider}
+                    title={`A folder in ${cloudLabel(connection.provider)}`}
+                    detail={`${cloudLabel(connection.provider)} will ask to let Noesis read all your files there. Noesis changes only its own folder.`}
+                  >
+                    <button className="secondary-button" onClick={() => void connectCloud(connection.provider, true)}>
+                      Allow
+                    </button>
+                  </Row>
+                ))}
+              {cloudConnections
+                .filter((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item) && seesFolders(item))
                 .map((connection) => (
                   <Row key={connection.provider} title={`A folder in ${cloudLabel(connection.provider)}`}>
                     <button className="primary-button" onClick={() => setPickingFolder(connection.provider)}>
@@ -3331,16 +3416,7 @@ function App() {
               label="Automatic sync"
             />
           </Row>
-          <Row title="Export a ZIP">
-            <button className="secondary-button" onClick={() => void downloadBackupFile(books, notes, paths)}>
-              <Download size={15} /> Export
-            </button>
-          </Row>
-          <Row title="Restore from a ZIP">
-            <button className="secondary-button" onClick={() => backupInput.current?.click()}>
-              <Upload size={15} /> Restore
-            </button>
-          </Row>
+          <BackupRows data={backupData} onRestore={restorePayload} onNotice={showNotice} />
           <Row title="Clear the library" detail="Notes are kept.">
             <button className="secondary-button setting-danger" onClick={clearLibrary} disabled={!books.length}>
               Clear
@@ -3368,12 +3444,12 @@ function App() {
               ? ''
               : !usable
                 ? 'Disconnected'
-                : connection.readsFolders
-                  ? 'Connected'
-                  : 'Connect again to use folders'
+                : connection.provider !== 'dropbox' && connection.readsFolders
+                  ? 'Connected. Noesis can read all your files and change only its own.'
+                  : 'Connected. Noesis sees only its own folder.'
           return (
             <Row key={provider.id} title={provider.label} detail={detail}>
-              {connection && usable && connection.readsFolders ? (
+              {connection && usable ? (
                 <span className="setting-buttons">
                   <button
                     className="primary-button"
@@ -3387,7 +3463,7 @@ function App() {
                   >
                     <RotateCcw size={14} /> {cloudSyncing || folderBusy ? 'Syncing…' : 'Sync'}
                   </button>
-                  <button className="text-button" onClick={() => disconnectCloud(provider.id)}>
+                  <button className="text-button" onClick={() => void disconnectCloud(provider.id)}>
                     Disconnect
                   </button>
                 </span>
@@ -3457,7 +3533,7 @@ function App() {
             autoComplete={authMode === 'sign-in' ? 'current-password' : 'new-password'}
             value={authPassword}
             onChange={(event) => setAuthPassword(event.target.value)}
-            placeholder="At least 6 characters"
+            placeholder={authMode === 'sign-up' ? `At least ${PASSWORD_MIN} characters` : ''}
           />
         </label>
         <button className="primary-button" type="submit" disabled={authBusy}>
@@ -3479,8 +3555,10 @@ function App() {
         ) : null}
         <p className="auth-footnote">
           {authMode === 'sign-in' && books.length + notes.length + paths.length > 0
-            ? 'What is on this device is added to your account.'
-            : ''}
+            ? 'What is on this device stays here. You choose whether to add it to your account.'
+            : authMode === 'sign-up'
+              ? 'New passwords are checked against known leaks. Only part of a scrambled code is sent, never the password.'
+              : ''}
         </p>
       </form>
     )
@@ -3527,12 +3605,24 @@ function App() {
                   checked={signOutClear}
                   onChange={(event) => setSignOutClear(event.target.checked)}
                 />
-                Also remove my books and notes from this device
+                Remove this account’s books and notes from this device
               </label>
             </div>
           </section>
         ) : null}
-        {authUser && !anonymous ? <PasskeysPanel onNotice={showNotice} /> : authForm()}
+        {authUser && !anonymous ? (
+          <>
+            <PasskeysPanel onNotice={showNotice} />
+            <AccountSafety
+              email={authUser.email}
+              plus={Boolean(plusStatus.plus)}
+              onDeleted={wipeLocalData}
+              onNotice={showNotice}
+            />
+          </>
+        ) : (
+          authForm()
+        )}
       </>
     )
   }
@@ -3662,7 +3752,7 @@ function App() {
         learner={learner}
         dueCount={dueCount}
         signedInEmail={authUser && !isAnonymousUser(authUser) ? (authUser.email ?? undefined) : undefined}
-        onExport={() => void downloadBackupFile(books, notes, paths)}
+        guestCopy={<GuestCopyRow onNotice={showNotice} />}
         onClearLocal={clearLocalData}
         onIntro={() => setIntroStep(0)}
         onNotice={showNotice}
@@ -3784,7 +3874,7 @@ function App() {
                   const next = !contextOpen
                   setContextOpen(next)
                   try {
-                    localStorage.setItem('noesis:context-open', String(next))
+                    store.setItem('noesis:context-open', String(next))
                   } catch {
                     // Keep the choice for this visit.
                   }
@@ -3822,9 +3912,10 @@ function App() {
             </button>
           </div>
         </header>
+        {authUser && !isAnonymousUser(authUser) ? <GuestOffer onNotice={showNotice} /> : null}
         {showKeepBanner ? (
           <div className="keep-banner" role="status">
-            <span>Your work is only on this device. Create an account to keep it and use it anywhere.</span>
+            <span>Your library is only on this device. Create an account to sync it, or export a backup.</span>
             <button className="secondary-button" onClick={() => goSignIn('sign-up')}>
               Create account
             </button>
@@ -3833,7 +3924,7 @@ function App() {
               onClick={() => {
                 setKeepDismissed(true)
                 try {
-                  localStorage.setItem(KEEP_BANNER_KEY, '1')
+                  store.setItem(KEEP_BANNER_KEY, '1')
                 } catch {
                   // The banner may come back next visit.
                 }
@@ -3892,15 +3983,6 @@ function App() {
           multiple
           onChange={handleImport}
           {...{ webkitdirectory: '', directory: '' }}
-        />
-        <input
-          ref={backupInput}
-          aria-label="Restore a backup"
-          tabIndex={-1}
-          className="visually-hidden"
-          type="file"
-          accept=".zip,application/zip"
-          onChange={handleBackupImport}
         />
         {selectionOffer && !overlay ? (
           <div
@@ -4213,7 +4295,7 @@ function App() {
                       autoComplete="new-password"
                       value={newPassword}
                       onChange={(event) => setNewPassword(event.target.value)}
-                      placeholder="At least 6 characters"
+                      placeholder={`At least ${PASSWORD_MIN} characters`}
                       autoFocus
                     />
                   </label>
@@ -4616,7 +4698,7 @@ const BOOK_VIEWS: Array<{ id: BookView; label: string; Icon: typeof LayoutGrid }
 ]
 function readBookView(): BookView {
   try {
-    const value = localStorage.getItem(BOOK_VIEW_KEY)
+    const value = store.getItem(BOOK_VIEW_KEY)
     return value === 'large' || value === 'list' ? value : 'grid'
   } catch {
     return 'grid'
@@ -4624,7 +4706,7 @@ function readBookView(): BookView {
 }
 function writeBookView(view: BookView) {
   try {
-    localStorage.setItem(BOOK_VIEW_KEY, view)
+    store.setItem(BOOK_VIEW_KEY, view)
   } catch {
     // Storage blocked: the choice lasts for this visit.
   }
@@ -4672,7 +4754,7 @@ function BookSection({
   const wide = useWideScreen()
   const [detailsOpen, setDetailsOpen] = useState(() => {
     try {
-      return localStorage.getItem('noesis:library-details') === 'true'
+      return store.getItem('noesis:library-details') === 'true'
     } catch {
       return false
     }
@@ -4758,7 +4840,7 @@ function BookSection({
                 const next = !detailsOpen
                 setDetailsOpen(next)
                 try {
-                  localStorage.setItem('noesis:library-details', String(next))
+                  store.setItem('noesis:library-details', String(next))
                 } catch {
                   // Keep the choice for this visit.
                 }
@@ -5162,7 +5244,7 @@ function ReadingShelfSection({
 }) {
   const [mode, setMode] = useState<ShelfMode>(() => {
     try {
-      return localStorage.getItem(SHELF_KEY) === 'reading' ? 'reading' : 'added'
+      return store.getItem(SHELF_KEY) === 'reading' ? 'reading' : 'added'
     } catch {
       return 'added'
     }
@@ -5170,7 +5252,7 @@ function ReadingShelfSection({
   const change = (next: ShelfMode) => {
     setMode(next)
     try {
-      localStorage.setItem(SHELF_KEY, next)
+      store.setItem(SHELF_KEY, next)
     } catch {
       // The choice just won't be remembered.
     }

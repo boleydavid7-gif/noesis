@@ -1,6 +1,6 @@
 // FictionBook, Word, OpenDocument and Rich Text files.
 
-import JSZip from 'jszip'
+import { openZip, readText } from '../safeZip'
 import { decodeEntities, escapeXml, mergeTiny, plainText, splitChapters, tidyHtml } from './html'
 import { pictureName } from './build'
 import type { Draft, Picture } from './types'
@@ -33,7 +33,7 @@ export function fb2ToDraft(xml: string, filename: string): Draft {
   for (const match of xml.matchAll(/<binary\b([^>]*)>([\s\S]*?)<\/binary>/g)) {
     const id = match[1].match(/id="([^"]+)"/)?.[1]
     const type = match[1].match(/content-type="([^"]+)"/)?.[1] ?? 'image/jpeg'
-    if (!id || !/^image\//.test(type)) continue
+    if (!id || !/^image\/(png|jpe?g|gif|webp)$/i.test(type)) continue
     const name = pictureName(pictures.length + 1, type)
     try {
       pictures.push({ name, type, data: base64ToBytes(match[2]) })
@@ -94,10 +94,10 @@ export function fb2ToDraft(xml: string, filename: string): Draft {
 // ---- Word (.docx) ----
 
 export async function docxToDraft(data: ArrayBuffer, filename: string): Promise<Draft> {
-  const zip = await JSZip.loadAsync(data)
-  const document = await zip.file('word/document.xml')?.async('string')
+  const zip = await openZip(data)
+  const document = await readText(zip.file('word/document.xml'))
   if (!document) throw new Error('This does not look like a Word document.')
-  const core = (await zip.file('docProps/core.xml')?.async('string')) ?? ''
+  const core = (await readText(zip.file('docProps/core.xml'))) ?? ''
   const html: string[] = []
   for (const match of document.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)) {
     const paragraph = match[0]
@@ -132,10 +132,10 @@ export async function docxToDraft(data: ArrayBuffer, filename: string): Promise<
 // ---- OpenDocument text (.odt) ----
 
 export async function odtToDraft(data: ArrayBuffer, filename: string): Promise<Draft> {
-  const zip = await JSZip.loadAsync(data)
-  const content = await zip.file('content.xml')?.async('string')
+  const zip = await openZip(data)
+  const content = await readText(zip.file('content.xml'))
   if (!content) throw new Error('This does not look like an OpenDocument file.')
-  const meta = (await zip.file('meta.xml')?.async('string')) ?? ''
+  const meta = (await readText(zip.file('meta.xml'))) ?? ''
   const html: string[] = []
   for (const match of content.matchAll(/<text:(h|p)\b([^>]*)>([\s\S]*?)<\/text:\1>/g)) {
     const inner = match[3]

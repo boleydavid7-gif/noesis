@@ -4807,6 +4807,28 @@ body {
   font-size: 12px;
   line-height: 1.5;
 }
+.data-form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 4px 0 14px;
+}
+.data-form label {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 340px);
+  font-size: 13px;
+}
+.data-form input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
 .setting-danger {
   border-color: rgba(255, 138, 138, 0.45) !important;
   color: #ffb4b4 !important;

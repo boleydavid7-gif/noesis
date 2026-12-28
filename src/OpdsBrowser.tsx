@@ -1,3 +1,5 @@
+import { store } from './lib/profile'
+import { sameServer } from './lib/safeUrl'
 import { useState } from 'react'
 import { ArrowLeft, BookOpen, ChevronRight, Download, Plus, Search, Trash2 } from 'lucide-react'
 import { OPDS_PRESETS, parseOpds, searchAddress, searchTemplateFrom, type OpdsEntry, type OpdsFeed } from './lib/opds'
@@ -7,7 +9,7 @@ const KEY = 'noesis:opds:v1'
 
 function readCatalogues(): Catalog[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Catalog[]
+    const parsed = JSON.parse(store.getItem(KEY) ?? '[]') as Catalog[]
     return Array.isArray(parsed) ? parsed.filter((item) => item?.id && item.url) : []
   } catch {
     return []
@@ -15,14 +17,18 @@ function readCatalogues(): Catalog[] {
 }
 const writeCatalogues = (list: Catalog[]) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list))
+    store.setItem(KEY, JSON.stringify(list))
   } catch {
     // The list just isn't remembered.
   }
 }
 
-const basic = (catalog: Catalog): Record<string, string> =>
-  catalog.user ? { authorization: `Basic ${btoa(`${catalog.user}:${catalog.pass ?? ''}`)}` } : {}
+/**
+ * The catalog's password, for the catalog's own server only. A feed can link anywhere, and the next server along must
+ * not be handed it; nor does it travel over plain http.
+ */
+const basic = (catalog: Catalog, address: string): Record<string, string> =>
+  catalog.user && sameServer(catalog.url, address) ? { authorization: `Basic ${btoa(`${catalog.user}:${catalog.pass ?? ''}`)}` } : {}
 
 // Reads a catalog page: straight from the server if it allows that, otherwise through our own
 // server for public catalogs.
@@ -31,7 +37,7 @@ async function loadFeed(address: string, catalog: Catalog): Promise<OpdsFeed> {
 }
 
 async function loadText(address: string, catalog: Catalog): Promise<string> {
-  const headers = { accept: 'application/atom+xml,application/xml;q=0.9', ...basic(catalog) }
+  const headers = { accept: 'application/atom+xml,application/xml;q=0.9', ...basic(catalog, address) }
   try {
     const response = await fetch(address, { headers })
     if (response.status === 401) throw new Error('The server asked for a username and password.')
@@ -54,7 +60,7 @@ async function loadText(address: string, catalog: Catalog): Promise<string> {
 
 async function loadFile(href: string, catalog: Catalog): Promise<Blob> {
   try {
-    const response = await fetch(href, { headers: basic(catalog) })
+    const response = await fetch(href, { headers: basic(catalog, href) })
     if (response.ok) return await response.blob()
   } catch {
     // Try our own server next.

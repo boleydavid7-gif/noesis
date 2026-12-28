@@ -1,3 +1,4 @@
+import { store, type Store } from './profile'
 import { isImportable } from './convert'
 import type { LibraryFolder } from './cloudFind'
 
@@ -14,7 +15,7 @@ export const FOLDER_BOOKS_KEY = 'noesis:folder-books:v1'
 
 export type FolderBooks = Record<string, { bookId: string; size: number }>
 
-function read<T>(key: string, fallback: T, area: Storage = localStorage): T {
+function read<T>(key: string, fallback: T, area: Store = store): T {
   try {
     const raw = area.getItem(key)
     return raw ? (JSON.parse(raw) as T) : fallback
@@ -22,7 +23,7 @@ function read<T>(key: string, fallback: T, area: Storage = localStorage): T {
     return fallback
   }
 }
-function write(key: string, value: unknown, area: Storage = localStorage): void {
+function write(key: string, value: unknown, area: Store = store): void {
   try {
     if (value === undefined) area.removeItem(key)
     else area.setItem(key, JSON.stringify(value))

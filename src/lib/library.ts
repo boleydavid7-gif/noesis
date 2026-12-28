@@ -1,3 +1,5 @@
+import { profileDatabase, store, storeFor, type Store } from './profile'
+import { webLink } from './safeUrl'
 import { markDeleted, markRestored } from './tombstones'
 // 'external': an e-book read in another app or store (Kindle, Kobo…); Noesis keeps its details and a link to it.
 export type BookFormat = 'epub' | 'pdf' | 'resource' | 'web' | 'external'
@@ -52,18 +54,38 @@ const TEXT_STORE = 'book-text'
 const LIST_STORE = 'library-list'
 const LIST_KEY = 'books'
 
-function storage(): Storage | null {
-  return typeof window === 'undefined' ? null : window.localStorage
+function storage(): Store | null {
+  return typeof window === 'undefined' ? null : store
 }
 
-function validBooks(value: unknown): LibraryBook[] {
+const LINKS = ['sourceUrl', 'readerUrl', 'externalUrl', 'coverUrl'] as const
+const PICTURE = /^data:image\//i
+const goodLink = (name: (typeof LINKS)[number], value: unknown) =>
+  Boolean(webLink(value)) ||
+  value === '' ||
+  (name === 'coverUrl' && typeof value === 'string' && (PICTURE.test(value) || /^(?:\/(?!\/)|blob:)/.test(value)))
+
+/**
+ * A list of books from anywhere: this device, another one, a cloud folder or a backup. Entries that are not books are
+ * left out, and an address that is not a web address (`javascript:` and the like) is dropped from the book.
+ */
+export function cleanBooks(value: unknown): LibraryBook[] {
   if (!Array.isArray(value)) return []
-  return value.filter((item): item is LibraryBook => {
-    if (!item || typeof item !== 'object') return false
-    const book = item as Record<string, unknown>
-    return typeof book.id === 'string' && typeof book.title === 'string' && typeof book.author === 'string'
+  return value.flatMap((item): LibraryBook[] => {
+    if (!item || typeof item !== 'object') return []
+    const book = item as LibraryBook
+    if (typeof book.id !== 'string' || !book.id || book.id.length > 500) return []
+    if (typeof book.title !== 'string' || typeof book.author !== 'string') return []
+    const badLinks = LINKS.filter((name) => book[name] != null && !goodLink(name, book[name]))
+    const badCover = Boolean(book.coverDataUrl) && !PICTURE.test(String(book.coverDataUrl))
+    if (!badLinks.length && !badCover) return [book]
+    const clean = { ...book }
+    for (const name of badLinks) delete clean[name]
+    if (badCover) delete clean.coverDataUrl
+    return [clean]
   })
 }
+const validBooks = cleanBooks
 
 // Once started, the list lives in memory and is saved to IndexedDB, which holds far more than the
 // few megabytes browser storage allows. Before that (and where IndexedDB is missing) the old storage is used.
@@ -87,8 +109,8 @@ export function readLibraryBooks(): LibraryBook[] {
   }
 }
 
-async function readSavedList(): Promise<unknown> {
-  const db = await openDatabase()
+async function readSavedList(profile?: string): Promise<unknown> {
+  const db = await openDatabase(profile)
   try {
     return await new Promise<unknown>((resolve, reject) => {
       const request = db.transaction(LIST_STORE, 'readonly').objectStore(LIST_STORE).get(LIST_KEY)
@@ -117,10 +139,10 @@ async function saveList(books: LibraryBook[]): Promise<void> {
 
 function listenForOtherTabs() {
   if (channel || typeof BroadcastChannel === 'undefined') return
-  channel = new BroadcastChannel('noesis-library')
+  channel = new BroadcastChannel(profileDatabase('noesis-library'))
   channel.onmessage = () => {
     void saving
-      .then(readSavedList)
+      .then(() => readSavedList())
       .then((saved) => {
         if (saved === undefined) return
         cache = validBooks(saved)
@@ -252,7 +274,8 @@ function createStores(db: IDBDatabase) {
  * Opens the library database at whatever version it is already at, and upgrades only when a store is missing.
  * That way a newer or older copy of the app (another tab, a cached page) never trips over a version number.
  */
-function openDatabase(): Promise<IDBDatabase> {
+function openDatabase(profile?: string): Promise<IDBDatabase> {
+  const name = profileDatabase(DB_NAME, profile)
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('This browser does not support local book storage.'))
@@ -263,7 +286,7 @@ function openDatabase(): Promise<IDBDatabase> {
       db.onversionchange = () => db.close()
       return db
     }
-    const first = indexedDB.open(DB_NAME)
+    const first = indexedDB.open(name)
     first.onupgradeneeded = () => createStores(first.result)
     first.onerror = () => reject(first.error ?? new Error('Could not open local book storage.'))
     first.onsuccess = () => {
@@ -274,7 +297,7 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       const version = Math.max(db.version + 1, DB_VERSION)
       db.close()
-      const upgrade = indexedDB.open(DB_NAME, version)
+      const upgrade = indexedDB.open(name, version)
       upgrade.onupgradeneeded = () => createStores(upgrade.result)
       upgrade.onsuccess = () => resolve(release(upgrade.result))
       upgrade.onerror = () => reject(upgrade.error ?? new Error('Could not open local book storage.'))
@@ -349,6 +372,39 @@ export async function loadBookText(id: string): Promise<string | null> {
       reject(request.error ?? new Error('Could not load the book text.'))
     }
   })
+}
+
+/** Another profile's book list on this device (the guest's, before it is added to an account). */
+export async function booksOf(profile: string): Promise<LibraryBook[]> {
+  try {
+    const saved = await readSavedList(profile)
+    if (saved !== undefined) return validBooks(saved)
+    return validBooks(JSON.parse(storeFor(profile).getItem(BOOKS_KEY) ?? '[]'))
+  } catch {
+    return []
+  }
+}
+
+/** Copies one book's file and text from another profile into this one, leaving anything already here alone. */
+export async function copyBookFrom(profile: string, id: string): Promise<void> {
+  const from = await openDatabase(profile)
+  const to = await openDatabase()
+  const ask = <T>(request: IDBRequest<T>) =>
+    new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error ?? new Error('Could not copy the book.'))
+    })
+  try {
+    for (const name of [FILE_STORE, TEXT_STORE]) {
+      const held = await ask(to.transaction(name, 'readonly').objectStore(name).getKey(id))
+      if (held !== undefined) continue
+      const value = await ask(from.transaction(name, 'readonly').objectStore(name).get(id) as IDBRequest<unknown>)
+      if (value !== undefined) await ask(to.transaction(name, 'readwrite').objectStore(name).put(value, id))
+    }
+  } finally {
+    from.close()
+    to.close()
+  }
 }
 
 // A book counts as started once it has been opened and moved on, even if the percentage still rounds to zero.

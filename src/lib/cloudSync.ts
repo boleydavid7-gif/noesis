@@ -1,6 +1,7 @@
+import { ownsPage, store } from './profile'
 import { oneAtATime } from './device'
-import { loadEpubFile, readLibraryBooks, writeLibraryBooks, type LibraryBook } from './library'
-import type { BrainNote } from './knowledge'
+import { cleanBooks, loadEpubFile, readLibraryBooks, writeLibraryBooks, type LibraryBook } from './library'
+import { cleanNotes, type BrainNote } from './knowledge'
 import { mergeById } from './merge'
 import {
   applyTombstones,
@@ -21,7 +22,13 @@ export type CloudSyncState = {
   bundle?: SyncBundle
 }
 
-type CloudManifest = CloudSyncState & { version: 2; updatedAt: string; tombstones?: Tombstones }
+type CloudManifest = CloudSyncState & {
+  version: 2
+  updatedAt: string
+  tombstones?: Tombstones
+  /** Whose library this is (`accountMark`). Folders written before this do not say. */
+  account?: string
+}
 
 function text(value: ArrayBuffer): string {
   return new TextDecoder().decode(value)
@@ -56,8 +63,9 @@ async function readManifest(connection: CloudConnection): Promise<CloudManifest 
     return {
       version: 2,
       updatedAt: String(parsed.updatedAt ?? new Date(0).toISOString()),
-      books: parsed.books as LibraryBook[],
-      notes: parsed.notes as BrainNote[],
+      account: typeof parsed.account === 'string' ? parsed.account : undefined,
+      books: cleanBooks(parsed.books),
+      notes: cleanNotes(parsed.notes),
       paths: parsed.paths,
       bundle: sanitizeBundle(parsed.bundle),
       tombstones: sanitizeTombstones(parsed.tombstones),
@@ -72,7 +80,7 @@ const uploadedKey = (connection: CloudConnection) => `noesis:cloud-uploaded:${co
 
 function readUploaded(connection: CloudConnection): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(uploadedKey(connection)) ?? '[]') as string[])
+    return new Set(JSON.parse(store.getItem(uploadedKey(connection)) ?? '[]') as string[])
   } catch {
     return new Set()
   }
@@ -83,7 +91,7 @@ export function markUploaded(connection: CloudConnection, bookId: string): void 
   const uploaded = readUploaded(connection)
   uploaded.add(bookId)
   try {
-    localStorage.setItem(uploadedKey(connection), JSON.stringify([...uploaded]))
+    store.setItem(uploadedKey(connection), JSON.stringify([...uploaded]))
   } catch {
     // Without the note, the book is simply sent again next time.
   }
@@ -118,19 +126,48 @@ async function uploadLocalBooks(connection: CloudConnection, books: LibraryBook[
     )
     uploaded.add(book.id)
     try {
-      localStorage.setItem(uploadedKey(connection), JSON.stringify([...uploaded]))
+      store.setItem(uploadedKey(connection), JSON.stringify([...uploaded]))
     } catch {
       // Without the note, the book is simply sent again next time.
     }
   }
 }
 
+const joinKey = (connection: CloudConnection) => `noesis:cloud-joined:${connection.provider}`
+/** The person said that the other account's library in this storage is theirs too, and may be combined with this one. */
+export const joinCloudLibrary = (connection: CloudConnection) => store.setItem(joinKey(connection), '1')
+
+/** Says whose library a cloud folder holds, without naming the account. */
+async function accountMark(userId: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`noesis-library:${userId}`))
+  return [...new Uint8Array(digest).slice(0, 12)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** The connected folder holds another Noesis account's library: nothing is read from it or written to it. */
+export class OtherLibraryError extends Error {
+  constructor() {
+    super('This storage already holds the library of another Noesis account, so nothing was synced.')
+    this.name = 'OtherLibraryError'
+  }
+}
+
 async function syncCloudStateHere(connection: CloudConnection, local: CloudSyncState): Promise<CloudSyncState> {
+  if (!ownsPage(connection.ownerUserId)) throw new Error('Sign in to sync with your storage.')
   // React state can be briefly stale during auth transitions. Read the durable
   // local catalog as well so a sign-out/sign-in cycle can never replace a
   // library with an empty in-memory value.
   const durableLocalBooks = mergeById(readLibraryBooks(), local.books)
   const remote = await readManifest(connection)
+  const mark = await accountMark(connection.ownerUserId!)
+  if (remote && !store.getItem(joinKey(connection))) {
+    // Folders from before the mark do not say whose they are. One with things in it, none of them here and none sent
+    // from here, is treated as someone else's until the person says otherwise.
+    const here = new Set([...durableLocalBooks, ...local.notes].map((item) => item.id))
+    const theirs = [...remote.books, ...remote.notes]
+    const strange =
+      theirs.length > 0 && readUploaded(connection).size === 0 && here.size > 0 && !theirs.some((item) => here.has(item.id))
+    if (remote.account ? remote.account !== mark : strange) throw new OtherLibraryError()
+  }
   const unfiltered: CloudSyncState = remote
     ? {
         books: mergeById(durableLocalBooks, remote.books),
@@ -147,7 +184,7 @@ async function syncCloudStateHere(connection: CloudConnection, local: CloudSyncS
     bundle: local.bundle ? mergeBundles(local.bundle, remote?.bundle, tombstones) : remote?.bundle,
   }
   writeTombstones(tombstones)
-  const manifest: CloudManifest = { version: 2, updatedAt: new Date().toISOString(), ...merged, tombstones }
+  const manifest: CloudManifest = { version: 2, updatedAt: new Date().toISOString(), account: mark, ...merged, tombstones }
   await writeCloudFile(connection, 'manifest.json', jsonBlob(manifest), 'application/json')
   await uploadLocalBooks(connection, merged.books)
   writeLibraryBooks(merged.books)

@@ -1,5 +1,6 @@
 // A quiet record of when and what was read, kept on the device.
 
+import { store } from './profile'
 import type { BrainNote } from './knowledge'
 
 const KEY = 'noesis:diary:v1'
@@ -10,7 +11,7 @@ export const dayKey = (date: Date) =>
 
 export function readDiary(): DiaryEntry[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown
+    const parsed = JSON.parse(store.getItem(KEY) ?? '[]') as unknown
     return Array.isArray(parsed)
       ? parsed.filter((item): item is DiaryEntry => typeof item?.day === 'string' && typeof item?.bookId === 'string')
       : []
@@ -21,7 +22,7 @@ export function readDiary(): DiaryEntry[] {
 
 export function writeDiary(entries: DiaryEntry[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(entries.slice(-2000)))
+    store.setItem(KEY, JSON.stringify(entries.slice(-2000)))
   } catch {
     // The diary is a convenience.
   }

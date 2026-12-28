@@ -1,3 +1,4 @@
+import { store } from './lib/profile'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
@@ -27,7 +28,7 @@ export const INTRO_KEY = 'noesis:intro:v1'
 
 export function readIntroStep(): number | 'done' | null {
   try {
-    const value = localStorage.getItem(INTRO_KEY)
+    const value = store.getItem(INTRO_KEY)
     if (value === 'done') return 'done'
     if (value && /^\d+$/.test(value)) return Number(value)
   } catch {
@@ -38,7 +39,7 @@ export function readIntroStep(): number | 'done' | null {
 
 export function saveIntroStep(step: number | 'done') {
   try {
-    localStorage.setItem(INTRO_KEY, String(step))
+    store.setItem(INTRO_KEY, String(step))
   } catch {
     // Storage blocked: it shows again next time.
   }

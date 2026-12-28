@@ -1,4 +1,5 @@
-import { authHeaders } from './auth'
+import { noemaHeaders } from './noemaAccess'
+import { store } from './profile'
 import { noemaUsed } from './plus'
 import type { Door, SubjectDraft } from './subjects'
 import { cleanDoors } from './rabbitHole'
@@ -13,7 +14,7 @@ type CacheEntry = { at: number; book: ResolvedBook | null }
 
 function readCache(): Record<string, CacheEntry> {
   try {
-    const parsed = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}') as unknown
+    const parsed = JSON.parse(store.getItem(CACHE_KEY) ?? '{}') as unknown
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, CacheEntry>) : {}
   } catch {
     return {}
@@ -26,7 +27,7 @@ function writeCache(cache: Record<string, CacheEntry>) {
     const entries = Object.entries(cache)
       .sort((a, b) => b[1].at - a[1].at)
       .slice(0, 150)
-    localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(entries)))
+    store.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(entries)))
   } catch {
     // The cache is only an optimisation.
   }
@@ -40,11 +41,12 @@ export type Focus = { title: string; description: string; covers?: string[]; fit
 export type Clarification = { topic: string; broad: boolean; focuses: Focus[] }
 
 async function post<T>(route: string, body: unknown, fallback: string): Promise<T> {
+  const headers = await noemaHeaders()
   let response: Response
   try {
     response = await fetch(route, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(await authHeaders()) },
+      headers,
       body: JSON.stringify(body),
     })
   } catch {

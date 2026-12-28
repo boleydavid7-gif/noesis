@@ -1,5 +1,6 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config'
+import { GUEST, activeProfile, ownsPage, profileKey, store, type Store } from './profile'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { deleteAccount, getAuthClient, isAnonymousUser } from './auth'
 
 export type BrainNoteKind = 'highlight' | 'idea' | 'question' | 'note' | 'connection'
 
@@ -57,12 +58,22 @@ export type BrainNote = {
 
 const STORAGE_KEY = 'noesis:second-brain:v1'
 
-function getStorage(): Storage | null {
-  return typeof window === 'undefined' ? null : window.localStorage
+function getStorage(): Store | null {
+  return typeof window === 'undefined' ? null : store
 }
 
 function sortNotes(notes: BrainNote[]): BrainNote[] {
   return [...notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+/** The entries of a list that are notes, wherever the list came from. */
+export function cleanNotes(value: unknown): BrainNote[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is BrainNote => {
+    if (!item || typeof item !== 'object') return false
+    const note = item as Record<string, unknown>
+    return typeof note.id === 'string' && typeof note.body === 'string' && typeof note.createdAt === 'string'
+  })
 }
 
 export function readLocalNotes(): BrainNote[] {
@@ -70,14 +81,7 @@ export function readLocalNotes(): BrainNote[] {
   if (!storage) return []
   try {
     const parsed = JSON.parse(storage.getItem(STORAGE_KEY) ?? '[]') as unknown
-    if (!Array.isArray(parsed)) return []
-    return sortNotes(
-      parsed.filter((item): item is BrainNote => {
-        if (!item || typeof item !== 'object') return false
-        const value = item as Record<string, unknown>
-        return typeof value.id === 'string' && typeof value.body === 'string' && typeof value.createdAt === 'string'
-      }),
-    )
+    return sortNotes(cleanNotes(parsed))
   } catch {
     return []
   }
@@ -101,7 +105,7 @@ export const NOTES_CHANGED = 'noesis-notes-changed'
 export function onNotesChanged(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined
   const storage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) listener()
+    if (event.key === profileKey(STORAGE_KEY)) listener()
   }
   window.addEventListener(NOTES_CHANGED, listener)
   window.addEventListener('storage', storage)
@@ -111,32 +115,18 @@ export function onNotesChanged(listener: () => void): () => void {
   }
 }
 
-function getSupabase(): SupabaseClient | null {
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return null
-  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storage: getStorage() ?? undefined },
-  })
-}
-
-let authPromise: Promise<SupabaseClient | null> | null = null
-
-async function getAuthenticatedSupabase(): Promise<SupabaseClient | null> {
-  if (authPromise) {
-    const cached = await authPromise
-    if (cached) return cached
-    authPromise = null
+/**
+ * Supabase for the account this page belongs to, or null. A guest's notes stay on the device: no session is made for
+ * them, and a session that is anonymous or someone else's is never used.
+ */
+async function accountClient(): Promise<{ client: SupabaseClient; userId: string } | null> {
+  try {
+    const client = getAuthClient()
+    const user = (await client.auth.getSession()).data.session?.user
+    return user && !isAnonymousUser(user) && ownsPage(user.id) ? { client, userId: user.id } : null
+  } catch {
+    return null
   }
-  if (!authPromise) {
-    authPromise = (async () => {
-      const client = getSupabase()
-      if (!client) return null
-      const existing = await client.auth.getSession()
-      if (existing.data.session) return client
-      const anonymous = await client.auth.signInAnonymously()
-      return anonymous.error ? null : client
-    })().catch(() => null)
-  }
-  return authPromise
 }
 
 function fromRemote(row: Record<string, unknown>): BrainNote {
@@ -178,9 +168,7 @@ function fromRemote(row: Record<string, unknown>): BrainNote {
   }
 }
 
-export async function hydrateRemoteNotes(local: BrainNote[]): Promise<BrainNote[]> {
-  const client = await getAuthenticatedSupabase()
-  if (!client) return sortNotes(local)
+async function readRows(client: SupabaseClient): Promise<Record<string, unknown>[] | null> {
   // The server hands back at most a thousand rows at a time.
   const rows: Record<string, unknown>[] = []
   for (let from = 0; from < NOTES_LIMIT; from += 1_000) {
@@ -190,13 +178,56 @@ export async function hydrateRemoteNotes(local: BrainNote[]): Promise<BrainNote[
       .in('kind', ['note', 'highlight', 'idea', 'question', 'connection'])
       .order('created_at', { ascending: false })
       .range(from, from + 999)
-    if (result.error || !result.data) {
-      if (from === 0) return sortNotes(local)
-      break
-    }
+    if (result.error || !result.data) return from === 0 ? null : rows
     rows.push(...(result.data as Record<string, unknown>[]))
     if (result.data.length < 1_000) break
   }
+  return rows
+}
+
+const GUEST_COPY = 'noesis:guest-online-copy:v1'
+
+/**
+ * Earlier versions gave every guest an anonymous session and kept a copy of their notes online. Those are brought
+ * back to the device once, as ordinary local notes, and nothing is sent any more. The online copy is deleted when the
+ * guest asks (Settings, Privacy).
+ */
+export async function recoverGuestNotes(local: BrainNote[]): Promise<BrainNote[]> {
+  if (activeProfile() !== GUEST || store.getItem(GUEST_COPY)) return local
+  try {
+    const client = getAuthClient()
+    const user = (await client.auth.getSession()).data.session?.user
+    if (!user || !isAnonymousUser(user)) return local
+    const rows = await readRows(client)
+    if (!rows) return local
+    const known = new Set(local.map((note) => note.id))
+    const missing = rows.map(fromRemote).filter((note) => !known.has(note.id))
+    const all = sortNotes([...local, ...missing]).map((note) => ({ ...note, synced: undefined }))
+    if (rows.length) writeLocalNotes(all)
+    store.setItem(GUEST_COPY, rows.length ? 'kept' : 'none')
+    return all
+  } catch {
+    return local
+  }
+}
+
+/** Whether an earlier version left a guest's notes online. */
+export const hasGuestCopy = () => activeProfile() === GUEST && store.getItem(GUEST_COPY) === 'kept'
+
+/** Deletes that online copy with the guest's own session, then ends the session. The notes here stay. */
+export async function deleteGuestCopy(): Promise<void> {
+  const client = getAuthClient()
+  const user = (await client.auth.getSession()).data.session?.user
+  if (!user || !isAnonymousUser(user) || activeProfile() !== GUEST) throw new Error('The online copy is not reachable.')
+  await deleteAccount()
+  store.setItem(GUEST_COPY, 'none')
+}
+
+export async function hydrateRemoteNotes(local: BrainNote[]): Promise<BrainNote[]> {
+  const account = await accountClient()
+  if (!account) return sortNotes(await recoverGuestNotes(local))
+  const rows = await readRows(account.client)
+  if (!rows) return sortNotes(local)
 
   const remote = rows.map((row) => fromRemote(row))
   const remoteIds = new Set(remote.map((note) => note.id))
@@ -207,21 +238,15 @@ export async function hydrateRemoteNotes(local: BrainNote[]): Promise<BrainNote[
 }
 
 export async function persistNote(note: BrainNote): Promise<'remote' | 'local'> {
-  const client = await getAuthenticatedSupabase()
-  if (!client) {
+  const account = await accountClient()
+  if (!account) {
     writeLocalNotes([note, ...readLocalNotes().filter((item) => item.id !== note.id)])
     return 'local'
   }
-
-  const user = await client.auth.getUser()
-  if (user.error || !user.data.user) {
-    writeLocalNotes([note, ...readLocalNotes().filter((item) => item.id !== note.id)])
-    return 'local'
-  }
-  const result = await client
+  const result = await account.client
     .from('knowledge_items')
     .insert({
-      user_id: user.data.user.id,
+      user_id: account.userId,
       kind: note.kind,
       title: note.title || 'Quick note',
       source_url: note.source || null,
@@ -243,6 +268,7 @@ export async function persistNote(note: BrainNote): Promise<'remote' | 'local'> 
 }
 
 export async function syncPendingNotes(notes: BrainNote[]): Promise<BrainNote[]> {
+  if (!(await accountClient())) return hydrateRemoteNotes(notes)
   const pending = notes.filter((note) => !note.synced)
   for (const note of pending) await persistNote(note)
   return hydrateRemoteNotes(readLocalNotes())
@@ -254,9 +280,9 @@ const isRemoteId = (id: string) => !id.startsWith('local-')
 export async function updateNote(note: BrainNote): Promise<'remote' | 'local'> {
   writeLocalNotes([note, ...readLocalNotes().filter((item) => item.id !== note.id)])
   if (!isRemoteId(note.id)) return 'local'
-  const client = await getAuthenticatedSupabase()
-  if (!client) return 'local'
-  const result = await client
+  const account = await accountClient()
+  if (!account) return 'local'
+  const result = await account.client
     .from('knowledge_items')
     .update({
       kind: note.kind,
@@ -272,6 +298,6 @@ export async function updateNote(note: BrainNote): Promise<'remote' | 'local'> {
 export async function deleteNote(id: string): Promise<void> {
   writeLocalNotes(readLocalNotes().filter((item) => item.id !== id))
   if (!isRemoteId(id)) return
-  const client = await getAuthenticatedSupabase()
-  if (client) await client.from('knowledge_items').delete().eq('id', id)
+  const account = await accountClient()
+  if (account) await account.client.from('knowledge_items').delete().eq('id', id)
 }

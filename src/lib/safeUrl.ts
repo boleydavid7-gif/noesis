@@ -46,3 +46,20 @@ export function openOutside(value: unknown): boolean {
   window.open(url, '_blank', 'noopener,noreferrer')
   return true
 }
+
+/** A reader Noesis shows inside itself: the Internet Archive's, the only one it adds. Anything else opens in a tab. */
+export function readerFrame(value: unknown): string | undefined {
+  const url = publicAddress(typeof value === 'string' ? value : '')
+  return url && /(^|\.)archive\.org$/.test(url.hostname) ? url.toString() : undefined
+}
+
+/** Whether a login for `home` may be sent to `address`: the very same server, over https (or this same computer). */
+export function sameServer(home: string, address: string): boolean {
+  try {
+    const [from, to] = [new URL(home), new URL(address, home)]
+    const secure = to.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(to.hostname)
+    return secure && from.origin === to.origin
+  } catch {
+    return false
+  }
+}

@@ -1,3 +1,4 @@
+import { store } from './profile'
 import { noesisScheme, noesisVars } from '../lamplight/noesis'
 // User preferences, stored locally. Every value here is read by the app, so a
 // setting that appears in the Settings page changes behavior.
@@ -319,7 +320,7 @@ export function sanitizeSettings(input: unknown): Settings {
 
 export function readSettings(): Settings {
   try {
-    return sanitizeSettings(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
+    return sanitizeSettings(JSON.parse(store.getItem(KEY) ?? 'null'))
   } catch {
     return sanitizeSettings(null)
   }
@@ -330,7 +331,7 @@ const STAMP_KEY = 'noesis:settings-updated'
 /** When these settings were last changed on this device (or last received from the account). Empty if never. */
 export function settingsStamp(): string {
   try {
-    return localStorage.getItem(STAMP_KEY) ?? ''
+    return store.getItem(STAMP_KEY) ?? ''
   } catch {
     return ''
   }
@@ -338,8 +339,8 @@ export function settingsStamp(): string {
 
 export function writeSettings(settings: Settings, stamp?: string): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings))
-    localStorage.setItem(STAMP_KEY, stamp ?? new Date().toISOString())
+    store.setItem(KEY, JSON.stringify(settings))
+    store.setItem(STAMP_KEY, stamp ?? new Date().toISOString())
   } catch {
     // Private browsing can block storage; settings then last for this session only.
   }

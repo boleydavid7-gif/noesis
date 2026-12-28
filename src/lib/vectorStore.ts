@@ -1,5 +1,7 @@
 // Remembers the vectors made for each book so a book is only read by the model once.
 
+import { profileDatabase } from './profile'
+
 const DB = 'noesis-vectors'
 const STORE = 'vectors'
 
@@ -8,7 +10,7 @@ type Saved = { chunks: number; dim: number; data: Float32Array }
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('No storage.'))
-    const request = indexedDB.open(DB, 1)
+    const request = indexedDB.open(profileDatabase(DB), 1)
     request.onupgradeneeded = () => request.result.createObjectStore(STORE)
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error ?? new Error('Could not open storage.'))

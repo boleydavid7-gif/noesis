@@ -214,9 +214,9 @@ describe('who may call', () => {
       ).then((r) => r.status)
     const renew = { grant_type: 'refresh_token', refresh_token: 'r' }
     as(null)
-    expect(await send(renew)).toBe(401)
+    expect(await send(renew)).toBe(403)
     as({ id: 'g', is_anonymous: true })
-    expect(await send(renew)).toBe(401)
+    expect(await send(renew)).toBe(403)
     expect(google).not.toHaveBeenCalled()
     as({ id: 'u1' })
     expect(await send(renew)).toBe(200)

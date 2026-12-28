@@ -13,11 +13,35 @@ const fromBase64Url = (value: string) => {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0))
 }
 
-async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+async function pipe(
+  bytes: Uint8Array,
+  stream: CompressionStream | DecompressionStream,
+  limit = Infinity,
+): Promise<Uint8Array> {
   const writer = stream.writable.getWriter()
-  void writer.write(bytes as unknown as BufferSource)
-  void writer.close()
-  return new Uint8Array(await new Response(stream.readable).arrayBuffer())
+  writer.write(bytes as unknown as BufferSource).catch(() => undefined)
+  writer.close().catch(() => undefined)
+  const reader = (stream.readable as ReadableStream<Uint8Array>).getReader()
+  const pieces: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    // Stopped while it grows, not after: a short link can unpack to gigabytes.
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined)
+      throw new Error('Too large.')
+    }
+    pieces.push(value)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const piece of pieces) {
+    out.set(piece, at)
+    at += piece.length
+  }
+  return out
 }
 
 const MAX_QUOTES = 25
@@ -35,7 +59,7 @@ export async function unpackJson(code: string, limit = 400_000): Promise<unknown
   try {
     const [kind, data] = [code.slice(0, 1), code.slice(2)]
     let bytes: Uint8Array = fromBase64Url(data)
-    if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'))
+    if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'), limit)
     else if (kind !== 'p') return null
     if (bytes.byteLength > limit) return null
     return JSON.parse(new TextDecoder().decode(bytes)) as unknown
@@ -59,10 +83,8 @@ export async function encodeCollection(collection: SharedCollection): Promise<st
 
 export async function decodeCollection(code: string): Promise<SharedCollection | null> {
   try {
-    const [kind, data] = [code.slice(0, 1), code.slice(2)]
-    let bytes: Uint8Array = fromBase64Url(data)
-    if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'))
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as SharedCollection
+    const parsed = (await unpackJson(code)) as SharedCollection | null
+    if (!parsed) return null
     if (typeof parsed.title !== 'string' || !Array.isArray(parsed.quotes)) return null
     return {
       title: parsed.title.slice(0, 80),

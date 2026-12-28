@@ -1,6 +1,6 @@
+import { noemaHeaders } from './lib/noemaAccess'
 import { tap } from './lib/device'
 import { useEffect, useMemo, useState } from 'react'
-import { authHeaders } from './lib/auth'
 import { noemaUsed } from './lib/plus'
 import { markRemoved } from './lib/tombstones'
 import type { BrainNote } from './lib/knowledge'
@@ -83,7 +83,7 @@ export function ReviewPage({
     try {
       const response = await fetch('/api/review', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...(await authHeaders()) },
+        headers: await noemaHeaders(),
         body: JSON.stringify({ passage: note.body, bookTitle: note.bookTitle, count: 3 }),
       })
       const result = (await response.json()) as { ok?: boolean; cards?: DraftCard[]; error?: string }

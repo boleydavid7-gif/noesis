@@ -1104,7 +1104,8 @@ describe('cloud token renewal', () => {
     expect(address).toBe('https://login.microsoftonline.com/common/oauth2/v2.0/token')
     const sent = new URLSearchParams(String(init.body))
     expect(sent.get('client_secret')).toBe('s')
-    expect(sent.get('scope')).toContain('offline_access')
+    // No scope is named, so a renewal never asks for more than the person agreed to.
+    expect(sent.get('scope')).toBeNull()
   })
 
   it('says OneDrive is not set up without its secret', async () => {

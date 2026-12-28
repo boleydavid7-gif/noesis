@@ -1,5 +1,7 @@
 // The pictures behind the home banner and the sidebar. They are kept on this device only.
 
+import { store } from './profile'
+
 export type ImageSlot = 'banner' | 'sidebar'
 export type ImageChoice = { slot: ImageSlot; value: string } // a preset name, or a picture saved as a data address
 
@@ -42,7 +44,7 @@ export type SavedImages = Partial<Record<ImageSlot, string>>
 
 export function readImages(): SavedImages {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>
+    const parsed = JSON.parse(store.getItem(KEY) ?? '{}') as Record<string, unknown>
     const result: SavedImages = {}
     for (const slot of ['banner', 'sidebar'] as const) {
       const value = parsed[slot]
@@ -69,7 +71,7 @@ export function saveImage(slot: ImageSlot, value: string | null): boolean {
   if (value) next[slot] = value
   else delete next[slot]
   try {
-    localStorage.setItem(KEY, JSON.stringify(next))
+    store.setItem(KEY, JSON.stringify(next))
     return true
   } catch {
     return false

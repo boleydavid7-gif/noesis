@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../lib/auth', () => ({ authHeaders: async () => ({}) }))
+vi.mock('../lib/auth', () => ({
+  authHeaders: async () => ({}),
+  getCurrentSession: async () => ({ user: { id: 'u1' } }),
+}))
 
 import { bookKey, requestSubject, resolveBook, resolveBooks } from '../lib/pathClient'
 

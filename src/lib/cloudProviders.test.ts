@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useProfileForTests } from './profile'
 import { cloudConnectionUsable, freshCloudConnection, readCloudConnections } from './cloudProviders'
 
 const store = new Map<string, string>()
 
 beforeEach(() => {
   store.clear()
+  useProfileForTests('u1')
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => void store.set(key, value),

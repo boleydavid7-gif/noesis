@@ -3,6 +3,7 @@
 // "More often" halves the wait, "Less often" doubles it and "Not again" leaves it out. The day's choice is kept, so it
 // stays the same until tomorrow; a highlight counts as seen once it has been shown in the review. Kept as one small
 // synced preference (accountLibrary.ts), so every device shows the same day and the same spacing.
+import { profileKey, store, type Store } from './profile'
 import type { BrainNote } from './knowledge'
 import { isBookmark } from './bookmarks'
 
@@ -134,7 +135,7 @@ export function nextIn(state: DailyState, id: string, date = dayKey()): number {
   return Math.max(0, waitFor(own) - daysBetween(own.last, date))
 }
 
-export function readDaily(storage: Storage | null = typeof window === 'undefined' ? null : localStorage): DailyState {
+export function readDaily(storage: Store | null = typeof window === 'undefined' ? null : store): DailyState {
   try {
     const parsed = JSON.parse(storage?.getItem(DAILY_KEY) ?? 'null') as DailyState | null
     return parsed && typeof parsed.items === 'object' && parsed.items ? parsed : { items: {} }
@@ -143,7 +144,7 @@ export function readDaily(storage: Storage | null = typeof window === 'undefined
   }
 }
 
-export function writeDaily(state: DailyState, storage: Storage | null = typeof window === 'undefined' ? null : localStorage) {
+export function writeDaily(state: DailyState, storage: Store | null = typeof window === 'undefined' ? null : store) {
   try {
     storage?.setItem(DAILY_KEY, JSON.stringify(state))
   } catch {
@@ -155,7 +156,7 @@ export function writeDaily(state: DailyState, storage: Storage | null = typeof w
 export function onDailyChanged(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined
   const storage = (event: StorageEvent) => {
-    if (event.key === DAILY_KEY) listener()
+    if (event.key === profileKey(DAILY_KEY)) listener()
   }
   window.addEventListener(CHANGED, listener)
   window.addEventListener('storage', storage)

@@ -1,5 +1,7 @@
 // Today's focus: a short checklist plus a reading timer.
 
+import { store } from './profile'
+
 export type FocusTask = { id: string; label: string; done: boolean; updated?: string }
 export type FocusState = {
   title: string
@@ -84,7 +86,7 @@ export function sanitizeFocusState(value: unknown): FocusState {
 
 export function readFocusState(): FocusState {
   try {
-    return sanitizeFocusState(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
+    return sanitizeFocusState(JSON.parse(store.getItem(KEY) ?? 'null'))
   } catch {
     return defaultFocusState()
   }
@@ -92,7 +94,7 @@ export function readFocusState(): FocusState {
 
 export function writeFocusState(value: FocusState): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(value))
+    store.setItem(KEY, JSON.stringify(value))
   } catch {
     // Local storage can be unavailable in private browsing.
   }

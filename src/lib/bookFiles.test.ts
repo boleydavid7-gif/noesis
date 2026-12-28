@@ -12,13 +12,15 @@ vi.mock('./accountLibrary', () => ({
   downloadAccountBook: async () => account.result,
   indexDownloadedBook: async () => undefined,
 }))
-vi.mock('./cloudProviders', () => ({ readCloudConnections: () => cloud.connections }))
+vi.mock('./cloudProviders', () => ({ seesFolders: () => false, readCloudConnections: () => cloud.connections }))
 vi.mock('./cloudSync', () => ({ downloadCloudBook: async () => cloud.result }))
 
+import JSZip from 'jszip'
 import { BookNotFoundError, openBookFile } from './bookFiles'
 
 const book = { id: 'b1', title: 'B', format: 'epub' } as never
 const bytes = (n: number) => new Uint8Array(n).buffer
+const archive = () => new JSZip().file('mimetype', 'application/epub+zip').generateAsync({ type: 'arraybuffer' })
 
 describe('opening a book file', () => {
   beforeEach(() => {
@@ -34,14 +36,20 @@ describe('opening a book file', () => {
   })
 
   it('fetches from the account when the device does not have it, and keeps it', async () => {
-    account.result = bytes(5)
-    expect((await openBookFile(book)).byteLength).toBe(5)
-    expect(library.files.get('b1')?.byteLength).toBe(5)
+    account.result = await archive()
+    expect(await openBookFile(book)).toBe(account.result)
+    expect(library.files.get('b1')).toBe(account.result)
   })
 
   it('falls back to a connected cloud', async () => {
+    cloud.result = await archive()
+    expect(await openBookFile(book)).toBe(cloud.result)
+  })
+
+  it('does not keep a file from a cloud that is not a book', async () => {
     cloud.result = bytes(7)
-    expect((await openBookFile(book)).byteLength).toBe(7)
+    await expect(openBookFile(book)).rejects.toThrow(/damaged/)
+    expect(library.files.size).toBe(0)
   })
 
   it('says the book was not found when it is nowhere', async () => {

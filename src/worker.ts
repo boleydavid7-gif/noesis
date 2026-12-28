@@ -2073,7 +2073,8 @@ async function cloudToken(request: Request, env: Env): Promise<Response> {
   if (rateLimited(request, 'cloud-token', 20) || (await overLimit(env.STRICT_LIMIT, request, 'cloud-token')))
     return json({ error: 'Too many tries. Wait a minute.' }, 429)
   const person = await personFrom(request, env)
-  if (!person || person.anonymous) return json({ error: 'Sign in to use cloud storage.', signIn: true }, 401)
+  // 403 rather than 401, which the app reads as the provider ending the connection.
+  if (!person || person.anonymous) return json({ error: 'Sign in to use cloud storage.', signIn: true }, 403)
   const url = new URL(request.url)
   let input: Record<string, unknown>
   try {
@@ -2089,7 +2090,6 @@ async function cloudToken(request: Request, env: Env): Promise<Response> {
     : env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim() || env.GOOGLE_DRIVE_CLIENT_ID?.trim()
   if (!secret || !clientId) return json({ error: 'Not set up.' }, 503)
   const fields = new URLSearchParams({ client_id: clientId, client_secret: secret })
-  if (onedrive) fields.set('scope', 'Files.ReadWrite.AppFolder Files.Read User.Read offline_access')
   if (input.grant_type === 'refresh_token' && typeof input.refresh_token === 'string') {
     fields.set('grant_type', 'refresh_token')
     fields.set('refresh_token', input.refresh_token)

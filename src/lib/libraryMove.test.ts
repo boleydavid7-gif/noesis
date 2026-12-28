@@ -15,12 +15,11 @@ const book = (id: string) => ({
 describe('the library list in IndexedDB', () => {
   it('moves the old browser-storage list over once, then saves there', async () => {
     const store = new Map<string, string>([['noesis:library:v2', JSON.stringify([book('old-1'), book('old-2')])]])
-    vi.stubGlobal('window', {
-      localStorage: {
-        getItem: (key: string) => store.get(key) ?? null,
-        setItem: (key: string, value: string) => void store.set(key, value),
-        removeItem: (key: string) => void store.delete(key),
-      },
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
     })
     const library = await import('./library')
     await library.startLibrary()
@@ -28,7 +27,7 @@ describe('the library list in IndexedDB', () => {
     expect(store.has('noesis:library:v2')).toBe(false)
 
     // Far more than browser storage could hold, with big covers.
-    const many = Array.from({ length: 60 }, (_, index) => ({ ...book(`b${index}`), coverDataUrl: 'x'.repeat(200_000) }))
+    const many = Array.from({ length: 60 }, (_, index) => ({ ...book(`b${index}`), coverDataUrl: `data:image/png;base64,${'x'.repeat(200_000)}` }))
     library.writeLibraryBooks(many)
     await library.libraryIdle()
     expect(library.readLibraryBooks()).toHaveLength(60)

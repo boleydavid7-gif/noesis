@@ -1,6 +1,7 @@
 // The person's own font and pictures: copied to their account and to the Noesis folder of each connected
 // cloud, and fetched from there on a device that does not have them.
 
+import { store } from './profile'
 import { downloadAccountAsset, uploadAccountAsset } from './accountLibrary'
 import { readCloudConnections, readCloudFile, writeCloudFile } from './cloudProviders'
 import { loadEpubFile, saveEpubFile } from './library'
@@ -11,7 +12,7 @@ const MARK = 'noesis:assets-uploaded'
 
 function marks(): Record<string, string> {
   try {
-    return JSON.parse(localStorage.getItem(MARK) ?? '{}') as Record<string, string>
+    return JSON.parse(store.getItem(MARK) ?? '{}') as Record<string, string>
   } catch {
     return {}
   }
@@ -19,7 +20,7 @@ function marks(): Record<string, string> {
 
 function setMark(name: string, value: string) {
   try {
-    localStorage.setItem(MARK, JSON.stringify({ ...marks(), [name]: value }))
+    store.setItem(MARK, JSON.stringify({ ...marks(), [name]: value }))
   } catch {
     // Without the note the file is simply sent again next time.
   }
@@ -66,7 +67,7 @@ export async function fetchFont(): Promise<ArrayBuffer | null> {
 /** Sends the font and any uploaded pictures to the account and the connected clouds, once each. */
 export async function backUpAssets(): Promise<void> {
   const done = marks()
-  const fontMeta = localStorage.getItem('noesis:font:v1')
+  const fontMeta = store.getItem('noesis:font:v1')
   if (fontMeta) {
     const font = await loadEpubFile(FONT_FILE).catch(() => null)
     if (font && done.font !== String(font.byteLength)) {
@@ -78,7 +79,7 @@ export async function backUpAssets(): Promise<void> {
   }
   // Uploaded pictures travel inside the preferences; this also leaves a plain image file in each cloud's folder.
   try {
-    const images = JSON.parse(localStorage.getItem('noesis:images:v1') ?? '{}') as Record<string, unknown>
+    const images = JSON.parse(store.getItem('noesis:images:v1') ?? '{}') as Record<string, unknown>
     for (const slot of ['banner', 'sidebar']) {
       const value = images[slot]
       if (typeof value !== 'string' || !value.startsWith('data:image/')) continue

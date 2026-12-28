@@ -1,6 +1,8 @@
 // A small personal calendar. Events can be one-off or repeat (for classes),
 // and each occurrence of a repeating event can be checked off on its own.
 
+import { store } from './profile'
+
 export type EventKind = 'class' | 'assignment' | 'exam' | 'study' | 'personal' | 'other'
 export type Repeat = 'none' | 'daily' | 'weekdays' | 'weekly'
 
@@ -37,7 +39,7 @@ export type CalendarEvent = {
 
 export type Occurrence = { event: CalendarEvent; date: string; done: boolean }
 
-const KEY = 'noesis:calendar:v1'
+export const EVENTS_KEY = 'noesis:calendar:v1'
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
@@ -176,7 +178,7 @@ export function sanitizeEvents(value: unknown): CalendarEvent[] {
 
 export function readEvents(): CalendarEvent[] {
   try {
-    return sanitizeEvents(JSON.parse(localStorage.getItem(KEY) ?? '[]'))
+    return sanitizeEvents(JSON.parse(store.getItem(EVENTS_KEY) ?? '[]'))
   } catch {
     return []
   }
@@ -184,7 +186,7 @@ export function readEvents(): CalendarEvent[] {
 
 export function writeEvents(events: CalendarEvent[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(events))
+    store.setItem(EVENTS_KEY, JSON.stringify(events))
   } catch {
     // Local storage can be unavailable in private browsing.
   }

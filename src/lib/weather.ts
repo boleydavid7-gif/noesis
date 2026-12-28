@@ -3,6 +3,8 @@
 // and, only to show a readable name, looks them up with BigDataCloud's
 // client-side reverse geocoder. Nothing is requested until the learner asks.
 
+import { store } from './profile'
+
 export type WeatherUnit = 'F' | 'C'
 export type WeatherPlace = { name: string; latitude: number; longitude: number; region?: string; country?: string }
 export type WeatherSettings = { place: WeatherPlace | null; unit: WeatherUnit }
@@ -185,7 +187,7 @@ function cacheKeyFor(place: WeatherPlace, unit: WeatherUnit) {
 
 export function readCachedForecast(place: WeatherPlace, unit: WeatherUnit, now = Date.now()): Forecast | null {
   try {
-    const entry = (JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') ?? {}) as {
+    const entry = (JSON.parse(store.getItem(CACHE_KEY) ?? 'null') ?? {}) as {
       key?: string
       at?: number
       forecast?: Forecast
@@ -205,7 +207,7 @@ export function readCachedForecast(place: WeatherPlace, unit: WeatherUnit, now =
 
 function writeCachedForecast(place: WeatherPlace, unit: WeatherUnit, forecast: Forecast) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ key: cacheKeyFor(place, unit), at: Date.now(), forecast }))
+    store.setItem(CACHE_KEY, JSON.stringify({ key: cacheKeyFor(place, unit), at: Date.now(), forecast }))
   } catch {
     // Caching is only an optimisation.
   }
@@ -237,11 +239,11 @@ export function sanitizeWeatherSettings(value: unknown): WeatherSettings {
 
 export function readWeatherSettings(): WeatherSettings {
   try {
-    const stored = localStorage.getItem(SETTINGS_KEY)
+    const stored = store.getItem(SETTINGS_KEY)
     if (stored) return sanitizeWeatherSettings(JSON.parse(stored))
     // The first version only stored a unit and a free-text location, which
     // cannot be turned into coordinates, so keep the unit and ask again.
-    const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? 'null') as { unit?: unknown } | null
+    const legacy = JSON.parse(store.getItem(LEGACY_KEY) ?? 'null') as { unit?: unknown } | null
     return { place: null, unit: legacy?.unit === 'C' ? 'C' : 'F' }
   } catch {
     return { place: null, unit: 'F' }
@@ -250,7 +252,7 @@ export function readWeatherSettings(): WeatherSettings {
 
 export function writeWeatherSettings(settings: WeatherSettings): void {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+    store.setItem(SETTINGS_KEY, JSON.stringify(settings))
   } catch {
     // Without storage the choice lasts for this session.
   }
