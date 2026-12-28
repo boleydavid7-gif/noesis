@@ -4,6 +4,7 @@ import {
   NOEMA_PLUS,
   handlePlus,
   isActive,
+  isOwner,
   monthKey,
   nextMonthStart,
   rowFrom,
@@ -140,6 +141,27 @@ describe('Noesis Plus', () => {
       plus: null,
       noema: { used: 4, limit: NOEMA_FREE },
     })
+  })
+
+  it('gives an owner named in NOESIS_OWNERS Plus without paying, once the address is confirmed', async () => {
+    const owners = { ...env, NOESIS_OWNERS: 'someone@else.test, Owner@Noesis.test' }
+    const ask = (user: unknown) => {
+      const { fetcher } = server({ used: 2, user })
+      return handlePlus(
+        new Request('https://noesis.test/api/plus', { headers: { authorization: 'Bearer t' } }),
+        owners,
+        '',
+        fetcher,
+      ).then((reply) => reply.json())
+    }
+    const confirmed = { id: 'u9', email: 'owner@noesis.test', email_confirmed_at: '2026-01-01T00:00:00Z' }
+    expect(await ask(confirmed)).toMatchObject({
+      plus: { status: 'owner', plan: null },
+      noema: { used: 2, limit: NOEMA_PLUS },
+    })
+    expect(await ask({ ...confirmed, email_confirmed_at: null })).toMatchObject({ plus: null })
+    expect(await ask({ ...confirmed, email: 'other@noesis.test' })).toMatchObject({ plus: null })
+    expect(isOwner({}, { id: 'u9', email: 'owner@noesis.test', confirmed: true })).toBe(false)
   })
 
   it('opens a subscription checkout with the free week the first time', async () => {

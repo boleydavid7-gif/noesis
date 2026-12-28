@@ -140,7 +140,7 @@ sign-in; it is never sent to the app.
 Everyone signed in may ask Noema 15 times a month; Noesis Plus ($5.99 a month or $49.99 a year, the first 7 days
 free) raises that to 300. Every AI route counts one use (`takeNoema` in `src/workerPlus.ts`, called by `guardAi`).
 Prices, the free week and the two allowances are fixed in `workerPlus.ts`; the app reads them from `GET /api/plus`.
-Until the steps below are done, Noema is not counted and the Plus button reads "Opens soon".
+Until the steps below are done, Noema is not counted and Subscribe says subscriptions aren't available yet.
 
 1. Apply `supabase/migrations/20261029000000_noesis_plus.sql` (tables `noesis_plus`, `noesis_noema_use` and the
    counting function, callable only with the service role). `SUPABASE_SERVICE_ROLE_KEY` must already be a Worker secret.
@@ -149,6 +149,10 @@ Until the steps below are done, Noema is not counted and the Plus button reads "
 3. Add the Worker secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (the endpoint's signing secret).
 4. In Stripe's settings, turn on the customer portal (Billing > Customer portal) so "Manage subscription" can change
    the plan, the card or cancel.
+
+The owner's accounts have Plus without paying: the Worker secret `NOESIS_OWNERS` lists their sign-in addresses,
+comma-separated (a secret, so no address is in this public repository), and an address counts once Supabase says it
+was confirmed (`isOwner`). Settings then shows Noesis Plus as Included, with no subscription to manage.
 
 No products need setting up in Stripe: checkout names "Noesis Plus" and its price itself. The first subscription on an
 account gets the free week; a later one does not.

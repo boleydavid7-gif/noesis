@@ -22,7 +22,13 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
         <div className="plus-head">
           <strong>Noesis Plus</strong>
           <span>
-            {plus.plan === 'year' ? 'Yearly' : plus.plan === 'month' ? 'Monthly' : ''}
+            {plus.status === 'owner'
+              ? 'Included'
+              : plus.plan === 'year'
+                ? 'Yearly'
+                : plus.plan === 'month'
+                  ? 'Monthly'
+                  : ''}
             {plus.status === 'trialing' ? ' · Free week' : ''}
           </span>
         </div>
@@ -32,19 +38,21 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
           </p>
         ) : null}
         {use ? <Usage used={use.used} limit={use.limit} resets={use.resets} /> : null}
-        <button
-          type="button"
-          className="secondary-button plus-button"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            const problem = await managePlus()
-            setBusy(false)
-            if (problem) onNotice(problem)
-          }}
-        >
-          Manage subscription
-        </button>
+        {plus.status === 'owner' ? null : (
+          <button
+            type="button"
+            className="secondary-button plus-button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              const problem = await managePlus()
+              setBusy(false)
+              if (problem) onNotice(problem)
+            }}
+          >
+            Manage subscription
+          </button>
+        )}
       </div>
     )
   }
@@ -98,20 +106,11 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
         </li>
       </ul>
       {use ? <Usage used={use.used} limit={use.limit} resets={use.resets} /> : null}
-      <button
-        type="button"
-        className="primary-button plus-button"
-        disabled={busy || (status.signedIn && !status.payments)}
-        onClick={() => void start()}
-      >
-        {!status.signedIn
-          ? 'Create an account to start'
-          : !status.payments
-            ? 'Opens soon'
-            : `Try ${status.trialDays} days free`}
+      <button type="button" className="primary-button plus-button" disabled={busy} onClick={() => void start()}>
+        {status.signedIn ? 'Subscribe' : 'Create an account to subscribe'}
       </button>
       <p className="plus-fine">
-        Then {price} a {plan}. Cancel in Settings.
+        The first {status.trialDays} days are free, then {price} a {plan}. Cancel in Settings.
       </p>
     </div>
   )

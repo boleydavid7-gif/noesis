@@ -12,6 +12,9 @@ export type PlusEnv = {
   SUPABASE_SERVICE_ROLE_KEY?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
+  /** The owner's sign-in addresses, comma-separated: a Worker secret, so no address is in the code. Each has Plus
+   * without paying, once Supabase says the address was confirmed. */
+  NOESIS_OWNERS?: string
 }
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
@@ -67,7 +70,17 @@ function admin(env: PlusEnv, fetcher: Fetcher) {
     })
 }
 
-export type Person = { id: string; email?: string; anonymous?: boolean }
+export type Person = { id: string; email?: string; anonymous?: boolean; confirmed?: boolean }
+
+/** Whether this person is one of the owners named in NOESIS_OWNERS, with a confirmed address. */
+export function isOwner(env: PlusEnv, person: Person | null): boolean {
+  if (!person?.email || !person.confirmed || person.anonymous) return false
+  const owners = (env.NOESIS_OWNERS ?? '')
+    .split(',')
+    .map((address) => address.trim().toLowerCase())
+    .filter(Boolean)
+  return owners.includes(person.email.trim().toLowerCase())
+}
 
 /** The signed-in person behind a request's Bearer token, or null. */
 export async function personFrom(request: Request, env: PlusEnv, fetcher: Fetcher = fetch): Promise<Person | null> {
@@ -81,8 +94,20 @@ export async function personFrom(request: Request, env: PlusEnv, fetcher: Fetche
       signal: AbortSignal.timeout(5_000),
     })
     if (!response.ok) return null
-    const user = (await response.json()) as { id?: string; email?: string; is_anonymous?: boolean }
-    return user.id ? { id: user.id, email: user.email, anonymous: Boolean(user.is_anonymous) } : null
+    const user = (await response.json()) as {
+      id?: string
+      email?: string
+      is_anonymous?: boolean
+      email_confirmed_at?: string | null
+    }
+    return user.id
+      ? {
+          id: user.id,
+          email: user.email,
+          anonymous: Boolean(user.is_anonymous),
+          confirmed: Boolean(user.email_confirmed_at),
+        }
+      : null
   } catch {
     return null
   }
@@ -147,8 +172,9 @@ export async function takeNoema(
   if (!person) return null
   const call = admin(env, fetcher)
   if (!call) return null
-  const row = await plusRow(env, fetcher, person.id)
-  const plus = isActive(row ?? null, now.getTime())
+  const owner = isOwner(env, person)
+  const row = owner ? null : await plusRow(env, fetcher, person.id)
+  const plus = owner || isActive(row ?? null, now.getTime())
   const limit = plus ? NOEMA_PLUS : NOEMA_FREE
   try {
     const response = await call('/rest/v1/rpc/noesis_take_noema', {
@@ -190,20 +216,23 @@ async function status(request: Request, env: PlusEnv, fetcher: Fetcher): Promise
   }
   const person = await personFrom(request, env, fetcher)
   if (!person) return reply({ ...base, signedIn: false })
-  const row = await plusRow(env, fetcher, person.id)
-  const plus = isActive(row ?? null, now.getTime())
+  const owner = isOwner(env, person)
+  const row = owner ? null : await plusRow(env, fetcher, person.id)
+  const plus = owner || isActive(row ?? null, now.getTime())
   const used = await usedThisMonth(env, fetcher, person.id, now)
   return reply({
     ...base,
     signedIn: !person.anonymous,
-    plus: plus
-      ? {
-          plan: row?.plan ?? null,
-          status: row?.status,
-          renews: row?.current_period_end ?? null,
-          endsAtPeriodEnd: Boolean(row?.cancel_at_period_end),
-        }
-      : null,
+    plus: owner
+      ? { plan: null, status: 'owner', renews: null, endsAtPeriodEnd: false }
+      : plus
+        ? {
+            plan: row?.plan ?? null,
+            status: row?.status,
+            renews: row?.current_period_end ?? null,
+            endsAtPeriodEnd: Boolean(row?.cancel_at_period_end),
+          }
+        : null,
     // Undefined when the server is not counting yet.
     noema: used === undefined ? null : { used, limit: plus ? NOEMA_PLUS : NOEMA_FREE, resets: nextMonthStart(now) },
   })
@@ -228,7 +257,7 @@ export const PLUS_APP = 'noesis-plus'
 
 /** POST /api/plus/checkout {plan}: a Stripe Checkout page for a subscription, the first 7 days free once. */
 async function checkout(request: Request, env: PlusEnv, fetcher: Fetcher): Promise<Response> {
-  if (!paymentsReady(env)) return reply({ error: 'Noesis Plus is not open yet.' }, 503)
+  if (!paymentsReady(env)) return reply({ error: 'Subscriptions aren’t available yet.' }, 503)
   const body = (await request.json().catch(() => ({}))) as { plan?: string }
   const plan = body.plan === 'month' || body.plan === 'year' ? body.plan : null
   if (!plan) return reply({ error: 'Choose monthly or yearly.' }, 400)
@@ -268,7 +297,7 @@ async function checkout(request: Request, env: PlusEnv, fetcher: Fetcher): Promi
 
 /** POST /api/plus/portal: Stripe's page to change the plan, the card or cancel. */
 async function portal(request: Request, env: PlusEnv, fetcher: Fetcher): Promise<Response> {
-  if (!paymentsReady(env)) return reply({ error: 'Noesis Plus is not open yet.' }, 503)
+  if (!paymentsReady(env)) return reply({ error: 'Subscriptions aren’t available yet.' }, 503)
   const person = await personFrom(request, env, fetcher)
   if (!person) return reply({ error: 'Sign in first.' }, 401)
   const row = await plusRow(env, fetcher, person.id)
