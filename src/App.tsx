@@ -317,41 +317,61 @@ function displayNameFor(user: User | null, preferred = ''): string {
   return firstNameFromValue(emailName)
 }
 /**
- * The book and olive branch from Noesis's icon, without the tile: one color (the text color around it unless one
- * is given), the icon's lighter parts as a lighter shade.
+ * Noesis's logo as its app icon, in the manner of a Fluent app icon: the blue tile with a soft light along its top
+ * edge, a hairline and a small shadow, and the book and sprout traced from the icon artwork in white.
  */
-function NoesisMark({ size = 22, color = 'currentColor' }: { size?: number; color?: string }) {
-  const cut = `noesis-veins-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+function NoesisMark({ size = 22 }: { size?: number }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   return (
     <svg
       className="noesis-mark"
       width={size}
       height={size}
-      viewBox="200 150 624 720"
+      viewBox="0 0 1024 1024"
       aria-hidden="true"
-      style={{ color, flex: 'none' }}
+      style={{ flex: 'none' }}
     >
       <defs>
-        <mask id={cut} maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-          <rect width="1024" height="1024" fill="#fff" />
-          {MARK_GLYPH.filter(([, kind]) => kind === 'vein').map(([d]) => (
-            <path key={d} d={d} fill="none" stroke="#000" strokeWidth={22} strokeLinecap="round" />
-          ))}
-        </mask>
+        <linearGradient id={`noesis-tile-${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3b6da6" />
+          <stop offset="0.3" stopColor="#164484" />
+          <stop offset="1" stopColor="#001f57" />
+        </linearGradient>
+        <linearGradient id={`noesis-sheen-${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.34" />
+          <stop offset="0.08" stopColor="#fff" stopOpacity="0.06" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <filter id={`noesis-lift-${id}`} x="-10%" y="-10%" width="120%" height="130%">
+          <feDropShadow dx="0" dy="14" stdDeviation="14" floodColor="#000c2a" floodOpacity="0.32" />
+        </filter>
       </defs>
-      <g mask={`url(#${cut})`}>
-        {MARK_GLYPH.map(([d, kind]) =>
-          kind === 'vein' ? null : kind === 'stem' ? (
-            <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={26} strokeLinecap="round" />
-          ) : (
-            <path key={d} d={d} fill="currentColor" opacity={kind === 'gold' ? 0.62 : 1} />
-          ),
-        )}
-      </g>
+      <rect width="1024" height="1024" rx="242" fill={`url(#noesis-tile-${id})`} />
+      <rect
+        x="6"
+        y="6"
+        width="1012"
+        height="1012"
+        rx="236"
+        fill="none"
+        stroke={`url(#noesis-sheen-${id})`}
+        strokeWidth="12"
+      />
+      <rect
+        x="2"
+        y="2"
+        width="1020"
+        height="1020"
+        rx="240"
+        fill="none"
+        stroke="#000a24"
+        strokeOpacity="0.28"
+        strokeWidth="4"
+      />
+      <path d={MARK_GLYPH} fill="#fff" fillRule="evenodd" filter={`url(#noesis-lift-${id})`} />
     </svg>
   )
 }
-
 
 function App() {
   const [books, setBooks] = useState<LibraryBook[]>(() => readLibraryBooks())
@@ -2458,7 +2478,11 @@ function App() {
               </button>
             </div>
             <article className="current-reading-card">
-              <button className="current-reading-cover" onClick={() => openSavedBook(current)} aria-label={`Open ${current.title}`}>
+              <button
+                className="current-reading-cover"
+                onClick={() => openSavedBook(current)}
+                aria-label={`Open ${current.title}`}
+              >
                 <BookCover book={current} />
               </button>
               <div className="current-reading-details">
@@ -3047,7 +3071,9 @@ function App() {
             <div className="section-heading">
               <div>
                 <h2>Search results</h2>
-                <p role="status">{searching ? 'Searching…' : `${resources.length} ${resources.length === 1 ? 'result' : 'results'}`}</p>
+                <p role="status">
+                  {searching ? 'Searching…' : `${resources.length} ${resources.length === 1 ? 'result' : 'results'}`}
+                </p>
               </div>
             </div>
             <div className="resource-grid">
@@ -3647,12 +3673,16 @@ function App() {
       <div className="empty-state">Choose a page from the navigation.</div>
     )
   return (
-    <div className={`app-shell fluent-reader-shell${selectedBook && activeNav === 'Read' ? ' fluent-reading-workspace' : ''}`}>
-      <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}${settings.appearance.scenery ? ' sidebar-with-picture' : ''}`}>
+    <div
+      className={`app-shell fluent-reader-shell${selectedBook && activeNav === 'Read' ? ' fluent-reading-workspace' : ''}`}
+    >
+      <aside
+        className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}${settings.appearance.scenery ? ' sidebar-with-picture' : ''}`}
+      >
         {settings.appearance.scenery ? <div className="sidebar-image" aria-hidden="true" /> : null}
         <div className="sidebar-content">
           <div className="brand-row brand-lockup">
-            <NoesisMark size={32} color="var(--mark-accent, #d5ab61)" />
+            <NoesisMark size={32} />
             <strong>Noesis</strong>
             <button
               className="icon-button sidebar-close"
@@ -3677,7 +3707,9 @@ function App() {
                   className={`nav-item ${activeNav === label || (label === 'My Library' && activeNav === 'Read') ? 'nav-item-active' : ''}`}
                   onClick={() => selectNav(label)}
                   title={text}
-                  aria-current={activeNav === label || (label === 'My Library' && activeNav === 'Read') ? 'page' : undefined}
+                  aria-current={
+                    activeNav === label || (label === 'My Library' && activeNav === 'Read') ? 'page' : undefined
+                  }
                 >
                   <Icon size={17} />
                   <span>{text}</span>
@@ -3737,12 +3769,10 @@ function App() {
             <Menu size={20} />
           </button>
           <span className="topbar-mark" aria-hidden="true">
-            <NoesisMark size={24} color="var(--mark-accent, #d5ab61)" />
+            <NoesisMark size={24} />
           </span>
           <div className="greeting">
-            <h1>
-              {navItems.find((item) => item.label === activeNav)?.text ?? activeNav}
-            </h1>
+            <h1>{navItems.find((item) => item.label === activeNav)?.text ?? activeNav}</h1>
           </div>
           <div className="topbar-actions">
             {canShowContext ? (
@@ -4295,7 +4325,7 @@ function App() {
       {introStep !== null ? (
         <Onboarding
           start={introStep}
-          mark={<NoesisMark size={68} color="currentColor" />}
+          mark={<NoesisMark size={88} />}
           signedIn={Boolean(authUser && !isAnonymousUser(authUser))}
           email={authUser?.email ?? undefined}
           account={authForm()}
@@ -4694,7 +4724,11 @@ function BookSection({
       <div className="section-heading">
         <div>
           <h2>{title}</h2>
-          {views ? <p className="library-count">{books.length} {books.length === 1 ? 'title' : 'titles'}</p> : null}
+          {views ? (
+            <p className="library-count">
+              {books.length} {books.length === 1 ? 'title' : 'titles'}
+            </p>
+          ) : null}
         </div>
         <div className="section-tools">
           {books.length > 1 ? sort : null}
@@ -4750,7 +4784,14 @@ function BookSection({
             <ul className="book-list">
               {books.map((book) => (
                 <li className={'book-row' + (preview?.id === book.id ? ' book-row-selected' : '')} key={book.id}>
-                  <button className="book-row-main" onClick={() => open(book)} aria-pressed={split ? preview?.id === book.id : undefined} onDoubleClick={() => { if (split) onOpen(book) }}>
+                  <button
+                    className="book-row-main"
+                    onClick={() => open(book)}
+                    aria-pressed={split ? preview?.id === book.id : undefined}
+                    onDoubleClick={() => {
+                      if (split) onOpen(book)
+                    }}
+                  >
                     <span className="book-row-cover">
                       <BookCover book={book} compact />
                     </span>
@@ -4790,7 +4831,9 @@ function BookSection({
                     className="book-card"
                     onClick={() => open(book)}
                     aria-pressed={split ? preview?.id === book.id : undefined}
-                    onDoubleClick={() => { if (split) onOpen(book) }}
+                    onDoubleClick={() => {
+                      if (split) onOpen(book)
+                    }}
                     title={
                       book.format === 'external' && book.externalUrl
                         ? `Open at ${linkLabel(book.externalUrl)}`
@@ -4827,7 +4870,11 @@ function BookSection({
                     <div className="book-card-author">{book.author}</div>
                     {book.format !== 'external' ? (
                       <div className="catalog-reading-status">
-                        {book.finished ? 'Read' : book.progress > 0 ? `${Math.round(book.progress)}% read` : 'Not started'}
+                        {book.finished
+                          ? 'Read'
+                          : book.progress > 0
+                            ? `${Math.round(book.progress)}% read`
+                            : 'Not started'}
                         {book.progress > 0 && !book.finished ? (
                           <div className="book-card-progress" aria-hidden="true">
                             <span style={{ width: `${Math.round(book.progress)}%` }} />
@@ -5626,7 +5673,12 @@ function NoemaOverlay({
   ]
   return (
     <div className="brain-backdrop" data-overlay onMouseDown={onClose}>
-      <section className="noema-panel" role="dialog" aria-label="Noema" onMouseDown={(event) => event.stopPropagation()}>
+      <section
+        className="noema-panel"
+        role="dialog"
+        aria-label="Noema"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <button className="icon-button noema-close" onClick={onClose} aria-label="Close Noema">
           <X size={18} />
         </button>

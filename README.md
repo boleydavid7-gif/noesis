@@ -15,12 +15,15 @@ The product centers on four things:
 
 ## Icon and design
 
-- The icon is drawn by `scripts/icons/build.mjs` (`node scripts/icons/build.mjs`): a navy tile lit from the top, the
-  open book with an olive branch in gold, on the same keylines as the Proairetos family's icons and inside the circle a
-  maskable crop keeps. It writes `public/favicon.svg`, `public/noesis-mark.svg` and every PNG in `public/icons/`. After
-  changing it, bump `CACHE` in `public/sw.js`.
-- Inside the app the tile is never shown: `NoesisMark` draws the same shapes (`src/lib/markGlyph.ts`, kept equal to the
-  generator by a test) in one colour, the lighter parts as a lighter shade. No "by Proairetos" in Noesis's own header.
+- The icon is the owner's artwork, `scripts/icons/noesis-artwork.png` (a blue tile with an open book and sprout in
+  white). `python3 scripts/icons/from-artwork.py` cuts the tile out and writes `public/favicon.svg`,
+  `public/noesis-mark.svg` and every PNG in `public/icons/` (the maskable one with the book smaller, inside the circle a
+  launcher keeps). After changing it, bump `CACHE` in `public/sw.js`. `build.mjs` drew the earlier icon and stays only
+  because Noesis Notes's icon (`notes.mjs`) is drawn from it.
+- Inside the app `NoesisMark` shows the same icon in the manner of a Fluent app icon: the blue tile with a light along
+  its top edge and a hairline, and the glyph traced from the artwork (`src/lib/markGlyph.ts`, written by
+  `python3 -I scripts/icons/trace-glyph.py`, which needs `pip install potracer`). No "by Proairetos" in Noesis's own
+  header.
 - Every picture is a flat drawn scene in the Proairetos family's style, drawn by `scripts/scenes/noesis.mjs`
   (`engine.mjs` is the family's kit in a richer cut: one light at `LAMP_X` with its faint ring, no clouds or second
   sun or moon, ridges shaded from a lit crest with light along their tops, soft mist, a vignette, drawn at twice the

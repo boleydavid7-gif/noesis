@@ -1,6 +1,6 @@
 /*
- * No longer run: Noesis's icon is now the owner's artwork, written by from-artwork.py. Kept for GLYPH, which the
- * in-app mark still uses.
+ * No longer run: Noesis's icon is now the owner's artwork, written by from-artwork.py. Kept because notes.mjs draws
+ * Noesis Notes's icon from its tiles and colors.
  *
  * Noesis's icon, drawn on the same system as the Proairetos family's: a 1024 canvas, a tile lit by Lamplight's lamp
  * from the upper right (a glow and one faint ring; shadows fall down-left), one

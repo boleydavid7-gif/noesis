@@ -496,6 +496,8 @@
   width: 88px;
   height: 88px;
   border-radius: var(--ll-radius-md);
+  /* The mark is an app icon with its own tile, so no box behind it. */
+  background: none;
 }
 :root .intro-rows {
   border: 1px solid var(--ll-hair);
