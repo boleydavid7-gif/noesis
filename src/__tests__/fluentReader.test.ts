@@ -48,3 +48,17 @@ describe('Fluent reader design contracts', () => {
     expect(shell).toContain('.reader-workspace-grid:not(.reader-rail-off) .reader-context-rail')
   })
 })
+
+describe('shared settings layout', () => {
+  it('keeps short actions inline and provides an explicit wide-control layout', () => {
+    const controls = readFileSync(resolve(process.cwd(), 'src/settings/controls.tsx'), 'utf8')
+    const settings = readFileSync(resolve(process.cwd(), 'src/SettingsPage.tsx'), 'utf8')
+    expect(controls).toContain("wide = false")
+    expect(controls).toContain('setting-row-wide')
+    expect(shell).toContain('@container (max-width: 540px)')
+    expect(shell).toContain('.settings-panel .setting-row-wide')
+    expect(settings).toContain('<Row wide title="Custom app color">')
+    expect(settings).toContain('<Row title="Download my data">')
+    expect(app).toContain('<Row title="Automatic sync">')
+  })
+})

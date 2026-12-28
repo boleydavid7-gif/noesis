@@ -130,7 +130,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
   return (
     <>
       <Group title="How you use Noesis">
-        <Row title="Mode" detail="Reading and learning adds rabbit holes and a study panel">
+        <Row wide title="Mode" detail="Reading and learning adds rabbit holes and a study panel">
           <Segmented
             label="Mode"
             value={learner ? 'learner' : 'reader'}
@@ -148,7 +148,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
         </div>
       </Group>
       <Group title="Text">
-        <Row title="Text size" detail={`${reading.fontSize}%`}>
+        <Row wide title="Text size" detail={`${reading.fontSize}%`}>
           <input
             type="range"
             min={85}
@@ -159,7 +159,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
             aria-label="Text size"
           />
         </Row>
-        <Row title="Font">
+        <Row wide title="Font">
           <Segmented
             label="Font"
             value={reading.font}
@@ -211,7 +211,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
             ) : null}
           </div>
         </Row>
-        <Row title="Line spacing" detail={reading.lineHeight.toFixed(2)}>
+        <Row wide title="Line spacing" detail={reading.lineHeight.toFixed(2)}>
           <input
             type="range"
             min={1.3}
@@ -224,7 +224,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
         </Row>
       </Group>
       <Group title="Page">
-        <Row title="Page color">
+        <Row wide title="Page color">
           <Segmented
             label="Page color"
             value={reading.theme}
@@ -237,7 +237,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
             ]}
           />
         </Row>
-        <Row title="Listening speed">
+        <Row wide title="Listening speed">
           <Segmented
             label="Listening speed"
             value={String(reading.speechRate)}
@@ -251,7 +251,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
         </Row>
         <details className="settings-more">
           <summary>More page options</summary>
-          <Row title="Letter spacing">
+          <Row wide title="Letter spacing">
             <Segmented
               label="Letter spacing"
               value={reading.letterSpacing}
@@ -283,7 +283,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
               label="Tap to turn pages"
             />
           </Row>
-          <Row title="Page width">
+          <Row wide title="Page width">
             <Segmented
               label="Page width"
               value={reading.lineWidth}
@@ -295,7 +295,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
               ]}
             />
           </Row>
-          <Row title="Paragraphs">
+          <Row wide title="Paragraphs">
             <Segmented
               label="Paragraphs"
               value={reading.paragraphs}
@@ -344,7 +344,7 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
   const scheme = appearanceScheme(settings)
   return (
     <Group title="Look and feel">
-      <Row title="Accent color">
+      <Row wide title="Accent color">
         <div className="swatches" role="radiogroup" aria-label="Accent color">
           {(Object.keys(ACCENTS) as AccentName[]).map((name) => (
             <button
@@ -361,12 +361,12 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
           ))}
         </div>
       </Row>
-      <Row title="Custom accent">
+      <Row wide title="Custom accent">
         <ColorSelector label="Custom accent" hue={appearance.ownHue} active={appearance.accent === 'own'}
           color={appearance.accent === 'own' ? scheme.lamp : `hsl(${appearance.ownHue} 55% 65%)`}
           onChange={(hue) => onChange(setCustomColor(settings, 'accent', hue))} />
       </Row>
-      <Row title="Color strength">
+      <Row wide title="Color strength">
         <div className="segmented" role="radiogroup" aria-label="Color strength">
           {(['subtle', 'medium', 'strong'] as const).map((level) => (
             <button
@@ -382,7 +382,7 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
           ))}
         </div>
       </Row>
-      <Row title="App color">
+      <Row wide title="App color">
         <div className="swatches" role="radiogroup" aria-label="App colors">
           {(Object.keys(SURFACES) as SurfaceName[]).map((name) => (
             <button
@@ -399,7 +399,7 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
           ))}
         </div>
       </Row>
-      <Row title="Custom app color">
+      <Row wide title="Custom app color">
         <ColorSelector label="Custom app color" hue={appearance.ownSurfaceHue} active={appearance.surface === 'own'}
           color={appearance.surface === 'own' ? scheme.page : `hsl(${appearance.ownSurfaceHue} 25% 22%)`}
           onChange={(hue) => onChange(setCustomColor(settings, 'surface', hue))} />
@@ -467,7 +467,7 @@ function SidebarImagePicker() {
     applySidebarImage()
   }
   return (
-    <Row title="Choose picture">
+    <Row wide title="Choose picture">
       <div className="image-picker sidebar-picture-picker">
         <div className="image-picker-options">
           <button type="button" className={!current ? 'image-option image-option-on' : 'image-option'} aria-pressed={!current} onClick={() => choose(null)}>
@@ -550,7 +550,7 @@ function LibrarySection({
   return (
     <>
       <Group title="Library">
-        <Row title="Sort library by">
+        <Row wide title="Sort library by">
           <Segmented
             label="Default sort"
             value={settings.library.defaultSort}
@@ -598,7 +598,7 @@ function LibrarySection({
           />
         </Row>
         {settings.library.goal.enabled ? (
-          <Row title="Books to finish">
+          <Row wide title="Books to finish">
             <span className="setting-goal">
               <input
                 type="number"
@@ -699,7 +699,7 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
         <Row title="Noema" detail="When off, nothing is sent to the AI.">
           <Toggle checked={ai.enabled} onChange={(value) => set('ai', 'enabled', value)} label="Enable Noema" />
         </Row>
-        <Row title="Answer length">
+        <Row wide title="Answer length">
           <Segmented
             label="Answer length"
             value={ai.length}
@@ -895,7 +895,7 @@ function AboutSection({ onIntro }: { onIntro?: () => void }) {
         </a>
       </Row>
       {credits.length > 0 ? (
-        <Row title="Sounds">
+        <Row wide title="Sounds">
           <span className="setting-links setting-credits">
             {credits.map((credit) => (
               <a key={credit.name} href={credit.url} target="_blank" rel="noreferrer">

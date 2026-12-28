@@ -26,10 +26,16 @@ export function Toggle({
   )
 }
 
-export function Row({ title, detail, children }: { title: string; detail?: ReactNode; children: ReactNode }) {
+export function Row({ title, detail, children, wide = false }: {
+  title: string
+  detail?: ReactNode
+  children: ReactNode
+  /** Full-width choices and previews need room to wrap on compact settings panes. */
+  wide?: boolean
+}) {
   return (
-    <div className="setting-row">
-      <div>
+    <div className={`setting-row${wide ? ' setting-row-wide' : ''}`}>
+      <div className="setting-label">
         <strong>{title}</strong>
         {detail ? <p>{detail}</p> : null}
       </div>

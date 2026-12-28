@@ -3323,7 +3323,7 @@ function App() {
             </>
           )}
         </Group>
-        <Group title="Options" icon={<RotateCcw size={18} />}>
+        <Group title="Backup options" icon={<RotateCcw size={18} />}>
           <Row title="Automatic sync">
             <Toggle
               checked={settings.backup.autoSync}
@@ -3341,8 +3341,8 @@ function App() {
               <Upload size={15} /> Restore
             </button>
           </Row>
-          <Row title="Clear the library" detail={libraryFolder ? 'Notes stay.' : 'Notes stay.'}>
-            <button className="secondary-button" onClick={clearLibrary} disabled={!books.length}>
+          <Row title="Clear the library" detail="Notes are kept.">
+            <button className="secondary-button setting-danger" onClick={clearLibrary} disabled={!books.length}>
               Clear
             </button>
           </Row>
