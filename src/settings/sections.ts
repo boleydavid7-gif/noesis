@@ -39,7 +39,7 @@ export const SETTINGS_SECTIONS: Array<{
     title: 'Noema',
     subtitle: 'What the AI companion can use',
     icon: MessageCircleQuestionMark,
-    keywords: 'noema ai answer length notes reading text spoilers meaning on device',
+    keywords: 'noema ai answer length notes reading text spoilers meaning related passages semantic search on device',
   },
   {
     id: 'plus',

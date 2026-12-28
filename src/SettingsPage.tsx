@@ -721,11 +721,11 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
           />
         </Row>
         {canEmbedOnDevice() ? (
-          <Row title="Search by meaning" detail="Downloads 25 MB once; runs on this device.">
+          <Row title="Find related passages" detail="Finds relevant text, even without matching words. Runs on this device after a one-time 25 MB download.">
             <Toggle
               checked={ai.onDevice}
               onChange={(value) => set('ai', 'onDevice', value)}
-              label="Search by meaning"
+              label="Find related passages"
             />
           </Row>
         ) : null}
