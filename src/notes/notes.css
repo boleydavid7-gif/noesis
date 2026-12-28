@@ -601,3 +601,259 @@ body {
 .notes-book-head p {
   margin: 0;
 }
+
+/* Premium Lamplight: the standalone notebook shares Noesis's material roles,
+   while retaining its own navigation, note types and document structure. */
+body {
+  background: var(--ll-page);
+}
+
+.notes-app {
+  color: var(--ll-ink);
+}
+
+.notes-page {
+  gap: var(--ll-space-5);
+}
+
+.notes-topbar {
+  background: var(--ll-page);
+}
+
+.notes-sheet .notes-topbar {
+  background: var(--ll-raised);
+}
+
+.notes-brand h1,
+.notes-book-head h1 {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.notes-brand h1 {
+  font-size: clamp(32px, 5vw, 42px);
+}
+
+.notes-book-head h1 {
+  font-size: clamp(28px, 4vw, 36px);
+  overflow-wrap: anywhere;
+}
+
+.notes-section h2 {
+  margin: 0 0 4px;
+  color: var(--ll-ink);
+  font-family: var(--ll-serif);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.notes-app :is(.notes-back, .notes-link, .notes-chip-link) {
+  color: var(--ll-lamp);
+}
+
+.notes-app .notes-danger {
+  color: var(--ll-remove);
+}
+
+.notes-app :is(.notes-primary, .notes-fab) {
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-lamp-fill);
+  color: var(--ll-on-lamp);
+  box-shadow: none;
+}
+
+.notes-app :is(.notes-primary, .notes-fab):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ll-lamp-fill), white 7%);
+}
+
+.notes-app .notes-fab {
+  box-shadow: var(--ll-light-2);
+}
+
+.notes-search {
+  min-height: 44px;
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+.notes-search input {
+  color: var(--ll-ink);
+}
+
+.notes-search:focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+.notes-search button {
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-raised);
+  color: var(--ll-ink);
+}
+
+.notes-list {
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+.notes-row {
+  min-height: 64px;
+  padding: 12px 14px;
+}
+
+.notes-row + .notes-row::before {
+  background: var(--ll-hair);
+}
+
+.notes-row:hover {
+  background: var(--nx-hover);
+}
+
+.notes-row-text strong {
+  color: var(--ll-ink);
+  font-weight: 500;
+}
+
+.notes-row-text em {
+  color: var(--ll-ink-2);
+}
+
+.notes-row-text small,
+.notes-chevron,
+.notes-empty,
+.notes-editor-where {
+  color: var(--ll-ink-3);
+}
+
+.notes-quote-line {
+  font-family: var(--ll-serif);
+  font-size: 18px;
+}
+
+.notes-book strong {
+  font-family: var(--ll-serif);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.notes-book small {
+  color: var(--ll-ink-2);
+}
+
+/* Keep semantic notebook and note-type icon colors; only their shape changes. */
+.notes-kind {
+  border-radius: var(--ll-radius-xs);
+}
+
+.notes-app :is(.notes-chip, .notes-filter button, .notes-segmented button) {
+  border-radius: var(--ll-radius-xs);
+  color: var(--ll-ink-2);
+}
+
+.notes-chip,
+.notes-filter button {
+  background: var(--ll-card);
+}
+
+.notes-segmented {
+  background: var(--ll-inset);
+}
+
+.notes-app :is(.notes-filter button[aria-selected='true'], .notes-segmented button[aria-checked='true']) {
+  position: relative;
+  background: var(--ll-glow);
+  color: var(--ll-ink);
+}
+
+.notes-app .notes-filter button[aria-selected='true'] span {
+  color: var(--ll-lamp);
+}
+
+.notes-app :is(.notes-filter button[aria-selected='true'], .notes-segmented button[aria-checked='true'])::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+.notes-fields {
+  gap: var(--ll-space-4);
+}
+
+.notes-app :is(.notes-fields input, .notes-fields textarea, .notes-place input, .notes-inline-form input) {
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+}
+
+.notes-app :is(.notes-fields input, .notes-fields textarea, .notes-place input, .notes-inline-form input):focus {
+  border-color: var(--ll-lamp);
+}
+
+.notes-fields .notes-title-field {
+  font-family: var(--ll-serif);
+  font-size: clamp(24px, 4vw, 30px);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.notes-fields .notes-body-field {
+  min-height: 300px;
+  padding: var(--ll-space-4);
+  font-family: var(--ll-serif);
+  font-size: 20px;
+  line-height: 1.6;
+}
+
+.notes-fields .notes-quote-field {
+  font-family: var(--ll-serif) !important;
+  border-left-color: var(--ll-lamp) !important;
+}
+
+.notes-app :is(.notes-field-label, .notes-field-row label, .notes-place) {
+  color: var(--ll-ink-2);
+}
+
+.notes-sheet {
+  border-radius: var(--ll-radius-lg) var(--ll-radius-lg) 0 0;
+  background: var(--ll-raised);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+}
+
+.notes-undo {
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-raised);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-2);
+}
+
+.notes-undo button {
+  color: var(--ll-lamp);
+}
+
+@media (min-width: 62rem) {
+  .notes-sheet {
+    border-radius: var(--ll-radius-lg);
+  }
+}
+
+@media (pointer: coarse) {
+  .notes-app :is(.notes-filter button, .notes-segmented button, .notes-back, .notes-link, .notes-small) {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .notes-app :is(.notes-filter button[aria-selected='true'], .notes-segmented button[aria-checked='true']) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
