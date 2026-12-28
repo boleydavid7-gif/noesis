@@ -143,3 +143,106 @@
 .settings-plus {
   max-width: 520px;
 }
+
+/* Subscription plans are a clear choice, not a promotional surface. */
+:root .plus {
+  gap: var(--ll-space-5);
+  color: var(--ll-ink);
+}
+
+:root .plus-plan {
+  position: relative;
+  min-width: 0;
+  min-height: 120px;
+  align-content: start;
+  gap: var(--ll-space-2);
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+  color: var(--ll-ink);
+  box-shadow: none;
+}
+
+:root .plus-plan:hover {
+  background: var(--ll-raised);
+}
+
+:root .plus-plan-on {
+  border-color: var(--ll-lamp);
+  background: var(--ll-glow);
+  box-shadow: none;
+}
+
+:root .plus-plan-on::after {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .plus-plan-price {
+  font-family: var(--ll-serif);
+  font-size: clamp(26px, 5vw, 34px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+:root .plus-plan-price small {
+  font-family: var(--ll-sans);
+  opacity: 1;
+  color: var(--ll-ink-2);
+}
+
+:root .plus-plan-note,
+:root .plus-list svg {
+  color: var(--ll-lamp);
+}
+
+:root .plus-list li > span > span,
+:root :is(.plus-fine, .plus-line, .plus-on .plus-head span, .noema-allowance) {
+  color: var(--ll-ink-2);
+  opacity: 1;
+}
+
+:root .plus-meter {
+  height: 4px;
+  background: var(--ll-raised);
+}
+
+:root .plus-meter span {
+  background: var(--ll-lamp);
+  transition: width var(--ll-calm) var(--ll-ease-out);
+}
+
+:root .plus-button {
+  min-height: 48px;
+  border-radius: var(--ll-radius-sm);
+}
+
+@media (max-width: 360px) {
+  :root .plus-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .plus-meter span {
+    transition: none;
+  }
+}
+
+:root.reduce-motion :is(.plus-plan, .plus-meter span) {
+  transition: none;
+}
+
+@media (forced-colors: active) {
+  :root .plus-plan-on {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
