@@ -174,11 +174,9 @@ import {
   rootAppearance,
   settingsStamp,
   SURFACE_VARS,
-  wallpaperColors,
   writeSettings,
   type Settings as AppSettings,
 } from './lib/settings'
-import { noesisWallpaper } from './lib/wallpaper'
 import { dueCards, readReviewCards, writeReviewCards } from './lib/review'
 import { markDeleted, markRemoved, markRestored } from './lib/tombstones'
 import { retrievedContext } from './lib/retrieval'
@@ -747,9 +745,6 @@ function App() {
       root.style.removeProperty(key)
     }
     for (const [key, value] of Object.entries(vars)) root.style.setProperty(key, value)
-    const wall = wallpaperColors(settings)
-    root.style.setProperty('--lamplight', noesisWallpaper(wall.page, wall.accent, wall.hue))
-    root.style.setProperty('--lamplight-wide', noesisWallpaper(wall.page, wall.accent, wall.hue, true))
   }, [settings])
   useEffect(() => {
     const count = dueCount
@@ -3649,8 +3644,6 @@ function App() {
     )
   return (
     <div className={`app-shell fluent-reader-shell${selectedBook && activeNav === 'Read' ? ' fluent-reading-workspace' : ''}`}>
-      <div className="ambient ambient-top" />
-      <div className="ambient ambient-bottom" />
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
         <div className="sidebar-content">
           <div className="brand-row brand-lockup">

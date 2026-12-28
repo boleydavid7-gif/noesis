@@ -6,7 +6,7 @@
   display: contents;
 }
 
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   body.reading-focus .reader-page.reader-page:not(.reader-page-wide) {
     --reader-top: 118px;
     --reader-foot: 76px;
@@ -182,7 +182,7 @@
   }
 }
 
-@media (max-width: 899px) and (prefers-reduced-motion: reduce) {
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
   body.reading-focus .reader-page:not(.reader-page-wide) .reader-chrome,
   body.reading-focus .reader-page:not(.reader-page-wide) .reader-pager {
     transition: opacity 0.2s ease;
@@ -215,7 +215,7 @@
   outline: 2px solid var(--lamp, #d5ab61);
   outline-offset: 2px;
 }
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   /* Contents live in the chapter bar on a phone, so the tool row keeps only icons. */
   body.reading-focus .reader-page:not(.reader-page-wide) .reader-controls .reader-contents-select {
     display: none;

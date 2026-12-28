@@ -199,7 +199,7 @@ export function SecondBrainPage({
     return [...keywordRelated, ...extra.map((note) => ({ note, shared: ['similar idea'] }))].slice(0, 5)
   }, [keywordRelated, byMeaning, selected])
   const editing = selected !== null || selectedId === NEW
-  const dirty = selected ? JSON.stringify(draft) !== JSON.stringify(draftOf(selected)) : draft.body.trim() !== ''
+  const dirty = JSON.stringify(draft) !== JSON.stringify(selected ? draftOf(selected) : emptyDraft())
 
   function pick(note: BrainNote) {
     if (selectedId === note.id) {

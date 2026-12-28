@@ -56,7 +56,7 @@ body {
   border-right: 1px solid var(--hair);
 }
 .sidebar-image {
-  background-image: var(--img-sidebar, var(--lamplight));
+  background-image: none;
   opacity: 1;
   filter: none;
 }
@@ -185,14 +185,7 @@ body {
 .home-reading-hero {
   border: 0;
   border-radius: var(--radius-l);
-  background-image:
-    linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--tone-0) 72%, transparent) 0%,
-      color-mix(in oklab, var(--tone-0) 35%, transparent) 55%,
-      color-mix(in oklab, var(--tone-0) 5%, transparent) 100%
-    ),
-    var(--img-banner, var(--lamplight-wide, var(--lamplight)));
+  background: var(--ll-card);
 }
 .home-reading-hero::after {
   display: none;
