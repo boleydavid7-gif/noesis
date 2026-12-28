@@ -1,6 +1,6 @@
 // Lets Noesis open without a connection. The app's own files are kept after the first visit; anything
 // that talks to a server (sign-in, AI, search, sync) always goes to the network.
-const CACHE = 'noesis-app-v16'
+const CACHE = 'noesis-app-v17'
 const KEEP = 250
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -28,9 +28,15 @@ async function takeShare(request) {
   if (form) {
     for (const key of ['share-title', 'share-text', 'share-url']) {
       const value = form.get(key)
-      if (typeof value === 'string' && value) params.set(key, value)
+      if (typeof value === 'string' && value) params.set(key, value.slice(0, 4000))
     }
-    const files = form.getAll('files').filter((file) => typeof file === 'object' && file.size > 0)
+    // Enough for a stack of books, not enough to fill the device.
+    let room = 1_000_000_000
+    const files = form
+      .getAll('files')
+      .filter((file) => typeof file === 'object' && file.size > 0)
+      .slice(0, 50)
+      .filter((file) => (room -= file.size) >= 0)
     if (files.length) {
       const inbox = await caches.open('noesis-share-inbox')
       await Promise.all(
@@ -40,7 +46,7 @@ async function takeShare(request) {
             new Response(file, {
               headers: {
                 'content-type': file.type || 'application/octet-stream',
-                'x-name': encodeURIComponent(file.name || 'shared'),
+                'x-name': encodeURIComponent((file.name || 'shared').slice(0, 200)),
               },
             }),
           ),

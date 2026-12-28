@@ -57,13 +57,7 @@ describe('spacing', () => {
 })
 
 describe('choosing a day', () => {
-  const pool = highlightPool([
-    note('a1', 'A'),
-    note('a2', 'A'),
-    note('a3', 'A'),
-    note('b1', 'B'),
-    note('c1', 'C'),
-  ])
+  const pool = highlightPool([note('a1', 'A'), note('a2', 'A'), note('a3', 'A'), note('b1', 'B'), note('c1', 'C')])
 
   it('picks the same highlights all day, at most two from a book while others wait', () => {
     const first = chooseForDay(pool, empty, '2026-10-29', 4)

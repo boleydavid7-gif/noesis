@@ -2,6 +2,7 @@
 // leads to (Deeper, Sideways, Curiouser). The map is an outline of where the hole has gone; climbing out keeps
 // what stuck and offers recall cards; What you found gathers the learner's own words. Plain and quiet by design:
 // rows, hairlines and the serif for questions, as in reading and research apps.
+import { noemaHeaders } from './lib/noemaAccess'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { exploreError, exploreInto, isExploring, subscribeExploring, type EditSubject } from './lib/subjectExplore'
 import {
@@ -29,7 +30,6 @@ import {
 import { FreeCopyFinder } from './FreeCopyFinder'
 import { AtYourLibrary } from './PublicLibrary'
 import type { LibraryBook } from './lib/library'
-import { authHeaders } from './lib/auth'
 import { noemaUsed } from './lib/plus'
 import { newCard, readReviewCards, writeReviewCards, type DraftCard } from './lib/review'
 import { AuthRequiredError, requestDoors, requestSubject, requestSumUp } from './lib/pathClient'
@@ -1197,7 +1197,7 @@ function ClimbOut({
     try {
       const response = await fetch('/api/review', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...(await authHeaders()) },
+        headers: await noemaHeaders(),
         body: JSON.stringify({ passage, bookTitle: path.title, count: 3 }),
       })
       const result = (await response.json()) as { ok?: boolean; cards?: DraftCard[]; error?: string }

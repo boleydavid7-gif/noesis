@@ -4,7 +4,6 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-06",
   "vars": {
-    "TUTOR_REQUIRE_AUTH": "true",
     "VAPID_PUBLIC_KEY": "BKCosZ_0fSUKgK9fIXHeCZUhrk7PnB9MsJTHpQdRIhig05QIL7Ou-AfVLS_plb4lId5JNRIPZHUoNeyhdDCfaOA",
     "VAPID_SUBJECT": "mailto:boleydavid1227@outlook.com",
     "VITE_DROPBOX_APP_KEY": "sx9m3fqvqa9s9oe",
@@ -18,7 +17,6 @@
   // Never inherit production credentials or schedule production reminders in a preview.
   "previews": {
     "vars": {
-      "TUTOR_REQUIRE_AUTH": "true",
       "VAPID_PUBLIC_KEY": "",
       "VAPID_SUBJECT": "",
       "VITE_DROPBOX_APP_KEY": "",
@@ -30,6 +28,11 @@
   },
   // Review reminders with Noesis closed: every 15 minutes the Worker sends the ones whose time has come.
   "triggers": { "crons": ["*/15 * * * *"] },
+  // Per caller and route, counted by Cloudflare: everything together, and the routes that cost money or guard sign-in.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "7301", "simple": { "limit": 300, "period": 60 } },
+    { "name": "STRICT_LIMIT", "namespace_id": "7302", "simple": { "limit": 30, "period": 60 } }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

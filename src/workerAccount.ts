@@ -1,104 +1,192 @@
-// The Worker's account helpers that need the Supabase service role (a Worker secret, never in the app):
-// signing in with a passkey, and sending review reminders on a schedule.
+// The Worker's account helpers that need the Supabase service role (a Worker secret, never in the app): registering
+// and signing in with a passkey, deleting an account, and sending review reminders on a schedule.
 
-import { checkAssertion, fromBase64Url } from './lib/webauthn'
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+  type AuthenticationResponseJSON,
+  type RegistrationResponseJSON,
+} from '@simplewebauthn/server'
+import { cancelForDeletion, personFrom, type Person, type PlusEnv } from './workerPlus'
+import { isPushService } from './lib/pushService'
+import { fromBase64Url, toBase64Url } from './lib/webauthn'
 import { vapidAuthorization, vapidKey } from './lib/vapid'
+import { reply, serviceRole, type Fetcher } from './workerSafe'
 
-export type AccountEnv = {
-  VITE_SUPABASE_URL?: string
-  SUPABASE_SERVICE_ROLE_KEY?: string
+export type AccountEnv = PlusEnv & {
   VAPID_PUBLIC_KEY?: string
   VAPID_PRIVATE_KEY?: string
   VAPID_SUBJECT?: string
 }
 
-const reply = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  })
-
-function admin(env: AccountEnv) {
-  const base = env.VITE_SUPABASE_URL?.trim().replace(/\/$/, '')
-  const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  if (!base || !key) return null
-  return (path: string, init: RequestInit = {}) =>
-    fetch(`${base}${path}`, {
-      ...init,
-      headers: {
-        apikey: key,
-        // A newer secret key (sb_secret_…) goes only in apikey; the older service_role key is a JWT and goes in both.
-        ...(key.startsWith('eyJ') ? { authorization: `Bearer ${key}` } : {}),
-        'content-type': 'application/json',
-        ...(init.headers ?? {}),
-      },
-    })
-}
-
-function randomChallenge(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  let text = ''
-  for (const byte of bytes) text += String.fromCharCode(byte)
-  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
+const NOT_READY = 'Passkeys are not set up on the server yet.'
 const refuse = () => reply({ error: 'That passkey did not sign in. Try again, or sign in with your email.' }, 401)
 
-/** POST /api/passkey/begin and /api/passkey/finish. */
-export async function handlePasskey(request: Request, env: AccountEnv, step: string): Promise<Response> {
-  if (request.method !== 'POST') return reply({ error: 'Not allowed' }, 405)
-  const call = admin(env)
-  if (!call) return reply({ error: 'Passkeys are not set up on the server yet.' }, 503)
+// ES256 and RS256: what platform authenticators make, and what the table allows.
+const ALGORITHMS = [-7, -257]
+type Purpose = 'register' | 'authenticate'
+type Call = NonNullable<ReturnType<typeof serviceRole>>
 
-  if (step === 'begin') {
-    await call(`/rest/v1/noesis_passkey_challenges?expires_at=lt.${new Date().toISOString()}`, { method: 'DELETE' })
-    const challenge = randomChallenge()
-    const made = await call('/rest/v1/noesis_passkey_challenges', {
-      method: 'POST',
-      body: JSON.stringify({ challenge }),
-    })
-    if (!made.ok) return reply({ error: 'Passkeys are not set up on the server yet.' }, 503)
-    return reply({ challenge })
-  }
-  if (step !== 'finish') return reply({ error: 'Not found' }, 404)
+/** The site a passkey here belongs to: exactly the host that was asked, and exactly its origin. */
+function site(request: Request): { rpID: string; origin: string } {
+  const url = new URL(request.url)
+  return { rpID: url.hostname, origin: url.origin }
+}
 
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
-  const fields = ['credentialId', 'clientDataJSON', 'authenticatorData', 'signature'] as const
-  if (!body || fields.some((field) => typeof body[field] !== 'string' || (body[field] as string).length > 8000)) {
-    return reply({ error: 'Bad request' }, 400)
-  }
-  const [credentialId, clientDataJSON, authenticatorData, signature] = fields.map((field) => body[field] as string)
+async function keepChallenge(call: Call, challenge: string, purpose: Purpose, user?: string): Promise<boolean> {
+  await call(`/rest/v1/noesis_passkey_challenges?expires_at=lt.${new Date().toISOString()}`, { method: 'DELETE' })
+  const made = await call('/rest/v1/noesis_passkey_challenges', {
+    method: 'POST',
+    body: JSON.stringify({ challenge, purpose, user_id: user ?? null }),
+  })
+  return made.ok
+}
 
+/** Takes a challenge once: it must be unexpired, made for this purpose and (registering) for this person. */
+async function takeChallenge(call: Call, clientDataJSON: string, purpose: Purpose, user?: string): Promise<string> {
   let challenge = ''
   try {
     challenge = String(JSON.parse(new TextDecoder().decode(fromBase64Url(clientDataJSON))).challenge ?? '')
   } catch {
-    return refuse()
+    return ''
   }
-  // The challenge is taken once.
+  if (!challenge) return ''
+  const owner = user ? `user_id=eq.${encodeURIComponent(user)}` : 'user_id=is.null'
   const taken = await call(
-    `/rest/v1/noesis_passkey_challenges?challenge=eq.${encodeURIComponent(challenge)}&expires_at=gte.${new Date().toISOString()}`,
+    `/rest/v1/noesis_passkey_challenges?challenge=eq.${encodeURIComponent(challenge)}&purpose=eq.${purpose}&${owner}&expires_at=gte.${new Date().toISOString()}`,
     { method: 'DELETE', headers: { prefer: 'return=representation' } },
   )
-  if (!taken.ok || ((await taken.json()) as unknown[]).length === 0) return refuse()
+  return taken.ok && ((await taken.json()) as unknown[]).length === 1 ? challenge : ''
+}
 
+const text = (value: unknown, max = 8_000): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= max
+
+async function registerBegin(request: Request, call: Call, person: Person): Promise<Response> {
+  const { rpID } = site(request)
+  const held = await call(
+    `/rest/v1/noesis_passkeys?user_id=eq.${encodeURIComponent(person.id)}&key_format=eq.cose&select=credential_id`,
+  )
+  if (!held.ok) return reply({ error: NOT_READY }, 503)
+  const rows = (await held.json()) as Array<{ credential_id: string }>
+  if (rows.length >= 20) return reply({ error: 'This account has 20 passkeys. Remove one first.' }, 409)
+  const options = await generateRegistrationOptions({
+    rpName: 'Noesis',
+    rpID,
+    userID: new TextEncoder().encode(person.id),
+    userName: person.email!,
+    userDisplayName: person.email!,
+    attestationType: 'none',
+    excludeCredentials: rows.map((row) => ({ id: row.credential_id })),
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    supportedAlgorithmIDs: ALGORITHMS,
+  })
+  if (!(await keepChallenge(call, options.challenge, 'register', person.id))) return reply({ error: NOT_READY }, 503)
+  return reply({ options })
+}
+
+async function registerFinish(
+  request: Request,
+  call: Call,
+  person: Person,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const response = body.response as RegistrationResponseJSON | undefined
+  const failed = () => reply({ error: 'That passkey could not be verified. Try again.' }, 400)
+  if (!response || !text(response.id, 1400) || !text(response.response?.clientDataJSON)) return failed()
+  if (!text(response.response?.attestationObject, 40_000)) return failed()
+  const challenge = await takeChallenge(call, response.response.clientDataJSON, 'register', person.id)
+  if (!challenge) return failed()
+  const { rpID, origin } = site(request)
+  try {
+    const { verified, registrationInfo } = await verifyRegistrationResponse({
+      response,
+      expectedChallenge: challenge,
+      expectedOrigin: origin,
+      expectedRPID: rpID,
+      requireUserPresence: true,
+      requireUserVerification: true,
+      supportedAlgorithmIDs: ALGORITHMS,
+    })
+    if (!verified || !registrationInfo) return failed()
+    const { credential } = registrationInfo
+    const saved = await call('/rest/v1/noesis_passkeys', {
+      method: 'POST',
+      headers: { prefer: 'return=minimal' },
+      body: JSON.stringify({
+        credential_id: credential.id,
+        user_id: person.id,
+        public_key: toBase64Url(credential.publicKey),
+        key_format: 'cose',
+        algorithm: response.response.publicKeyAlgorithm === -257 ? -257 : -7,
+        rp_id: rpID,
+        counter: credential.counter,
+        transports: (credential.transports ?? []).slice(0, 8),
+        backed_up: registrationInfo.credentialBackedUp,
+        label: text(body.label, 100) ? body.label : 'Passkey',
+      }),
+    })
+    if (saved.status === 409) return reply({ error: 'That passkey is already on an account.' }, 409)
+    return saved.ok ? reply({ ok: true }) : reply({ error: 'The passkey could not be saved. Try again.' }, 502)
+  } catch {
+    return failed()
+  }
+}
+
+async function signInBegin(request: Request, call: Call): Promise<Response> {
+  const options = await generateAuthenticationOptions({ rpID: site(request).rpID, userVerification: 'required' })
+  if (!(await keepChallenge(call, options.challenge, 'authenticate'))) return reply({ error: NOT_READY }, 503)
+  return reply({ options })
+}
+
+async function signInFinish(request: Request, call: Call, body: Record<string, unknown>): Promise<Response> {
+  const response = body.response as AuthenticationResponseJSON | undefined
+  if (!response || !text(response.id, 1400)) return reply({ error: 'Bad request' }, 400)
+  const { clientDataJSON, authenticatorData, signature } = response.response ?? {}
+  if (!text(clientDataJSON) || !text(authenticatorData) || !text(signature)) return reply({ error: 'Bad request' }, 400)
+  const challenge = await takeChallenge(call, clientDataJSON, 'authenticate')
+  if (!challenge) return refuse()
+
+  const where = `/rest/v1/noesis_passkeys?credential_id=eq.${encodeURIComponent(response.id)}`
+  const { rpID, origin } = site(request)
   const found = await call(
-    `/rest/v1/noesis_passkeys?credential_id=eq.${encodeURIComponent(credentialId)}&select=user_id,public_key,algorithm,rp_id`,
+    `${where}&key_format=eq.cose&rp_id=eq.${encodeURIComponent(rpID)}&select=user_id,public_key,counter,transports`,
   )
   const passkey = found.ok
-    ? ((await found.json()) as Array<{ user_id: string; public_key: string; algorithm: number; rp_id: string }>)[0]
+    ? ((await found.json()) as Array<{ user_id: string; public_key: string; counter: number; transports: string[] }>)[0]
     : undefined
   if (!passkey) return refuse()
-  const problem = await checkAssertion(
-    { clientDataJSON, authenticatorData, signature },
-    { publicKey: passkey.public_key, algorithm: passkey.algorithm, rpId: passkey.rp_id },
-    challenge,
-  )
-  if (problem) return refuse()
+  let counter: number
+  try {
+    const { verified, authenticationInfo } = await verifyAuthenticationResponse({
+      response,
+      expectedChallenge: challenge,
+      expectedOrigin: origin,
+      expectedRPID: rpID,
+      requireUserVerification: true,
+      credential: {
+        id: response.id,
+        publicKey: fromBase64Url(passkey.public_key),
+        counter: Number(passkey.counter),
+        transports: passkey.transports,
+      },
+    })
+    if (!verified) return refuse()
+    counter = authenticationInfo.newCounter
+  } catch {
+    return refuse()
+  }
 
-  const user = await call(`/auth/v1/admin/users/${passkey.user_id}`)
+  const user = await call(`/auth/v1/admin/users/${encodeURIComponent(passkey.user_id)}`)
   const email = user.ok ? ((await user.json()) as { email?: string }).email : undefined
   if (!email) return refuse()
+  const kept = await call(where, {
+    method: 'PATCH',
+    body: JSON.stringify({ last_used_at: new Date().toISOString(), counter }),
+  })
+  if (!kept.ok) return reply({ error: 'Could not make a sign-in. Try again.' }, 502)
   // A one-time sign-in for the passkey's owner, made without sending any email; the app exchanges it for a session.
   const link = await call('/auth/v1/admin/generate_link', {
     method: 'POST',
@@ -107,11 +195,113 @@ export async function handlePasskey(request: Request, env: AccountEnv, step: str
   const made = link.ok ? ((await link.json()) as { hashed_token?: string; properties?: { hashed_token?: string } }) : {}
   const tokenHash = made.hashed_token ?? made.properties?.hashed_token
   if (!tokenHash) return reply({ error: 'Could not make a sign-in. Try again.' }, 500)
-  await call(`/rest/v1/noesis_passkeys?credential_id=eq.${encodeURIComponent(credentialId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ last_used_at: new Date().toISOString() }),
-  })
   return reply({ token_hash: tokenHash })
+}
+
+/**
+ * POST /api/passkey/register-begin, register-finish (signed in), begin and finish (signing in). SimpleWebAuthn checks
+ * the challenge, origin, relying party, signature, user verification and counter.
+ */
+export async function handlePasskey(
+  request: Request,
+  env: AccountEnv,
+  step: string,
+  fetcher: Fetcher = fetch,
+): Promise<Response> {
+  if (request.method !== 'POST') return reply({ error: 'Not allowed' }, 405)
+  const call = serviceRole(env, fetcher)
+  if (!call) return reply({ error: NOT_READY }, 503)
+  try {
+    if (step === 'begin') return await signInBegin(request, call)
+    if (step !== 'finish' && step !== 'register-begin' && step !== 'register-finish')
+      return reply({ error: 'Not found' }, 404)
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown> | null
+    if (step === 'finish') return await signInFinish(request, call, body ?? {})
+    const person = await personFrom(request, env, fetcher)
+    if (!person || person.anonymous || !person.email) return reply({ error: 'Sign in with your email first.' }, 401)
+    return step === 'register-begin'
+      ? await registerBegin(request, call, person)
+      : await registerFinish(request, call, person, body ?? {})
+  } catch {
+    return reply({ error: 'Could not reach the account server. Try again.' }, 502)
+  }
+}
+
+// ---- Deleting an account ----------------------------------------------------------------------------------------
+
+const BUCKET = 'noesis-backups'
+const RECENT_MINUTES = 10
+
+/** When the person behind this token last proved who they are (its `amr` entries), in seconds. */
+export function signedInAt(request: Request): number {
+  try {
+    const payload = request.headers.get('authorization')!.split('.')[1]
+    const claims = JSON.parse(new TextDecoder().decode(fromBase64Url(payload))) as {
+      amr?: Array<{ timestamp?: number }>
+    }
+    return Math.max(0, ...(claims.amr ?? []).map((entry) => Number(entry.timestamp) || 0))
+  } catch {
+    return 0
+  }
+}
+
+/** Every file under a folder of the account's storage, folders inside it included. */
+async function filesUnder(call: Call, folder: string, depth = 0): Promise<string[] | null> {
+  const names: string[] = []
+  for (let offset = 0; ; offset += 1000) {
+    const listed = await call(`/storage/v1/object/list/${BUCKET}`, {
+      method: 'POST',
+      body: JSON.stringify({ prefix: folder, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }),
+    })
+    if (!listed.ok) return null
+    const entries = (await listed.json()) as Array<{ name: string; id: string | null }>
+    for (const entry of entries) {
+      // A folder has no id of its own.
+      if (entry.id !== null) names.push(`${folder}/${entry.name}`)
+      else if (depth < 5) {
+        const inside = await filesUnder(call, `${folder}/${entry.name}`, depth + 1)
+        if (!inside) return null
+        names.push(...inside)
+      }
+    }
+    if (entries.length < 1000) return names
+  }
+}
+
+/**
+ * POST /api/account/delete {confirm: "delete"}: ends the subscription, removes the account's files, then the account
+ * itself, whose notes, passkeys, reminders and counts go with it. It stops at the first step that fails, so an
+ * account is never left half gone with a subscription still running.
+ */
+export async function deleteAccount(request: Request, env: AccountEnv, fetcher: Fetcher = fetch): Promise<Response> {
+  const call = serviceRole(env, fetcher)
+  if (!call) return reply({ error: 'Accounts can’t be deleted here yet. Email support instead.' }, 503)
+  const body = (await request.json().catch(() => ({}))) as { confirm?: unknown } | null
+  if (body?.confirm !== 'delete') return reply({ error: 'Confirm that the account should be deleted.' }, 400)
+  const person = await personFrom(request, env, fetcher)
+  if (!person) return reply({ error: 'Sign in first.' }, 401)
+  // The token was checked by personFrom, so what it says about the sign-in can be read from it.
+  if (!person.anonymous && Date.now() / 1000 - signedInAt(request) > RECENT_MINUTES * 60)
+    return reply({ error: 'Enter your password again to delete the account.', reauth: true }, 403)
+  try {
+    const ended = await cancelForDeletion(env, person.id, fetcher)
+    if (!ended)
+      return reply({ error: 'Your subscription could not be ended, so nothing was deleted. Try again soon.' }, 502)
+    const files = await filesUnder(call, person.id)
+    if (!files) return reply({ error: 'Your files could not be read. Nothing was deleted. Try again soon.' }, 502)
+    for (let at = 0; at < files.length; at += 500) {
+      const removed = await call(`/storage/v1/object/${BUCKET}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ prefixes: files.slice(at, at + 500) }),
+      })
+      if (!removed.ok) return reply({ error: 'Some files could not be deleted. Try again soon.' }, 502)
+    }
+    const gone = await call(`/auth/v1/admin/users/${encodeURIComponent(person.id)}`, { method: 'DELETE' })
+    if (!gone.ok) return reply({ error: 'The account could not be deleted. Try again soon.' }, 502)
+    return reply({ ok: true, files: files.length })
+  } catch {
+    return reply({ error: 'The account could not be deleted. Try again soon.' }, 502)
+  }
 }
 
 const DAY_MS = 24 * 60 * 60_000
@@ -124,7 +314,7 @@ export async function sendReviewReminders(
   env: AccountEnv,
   now = new Date(),
 ): Promise<{ sent: number; removed: number }> {
-  const call = admin(env)
+  const call = serviceRole(env)
   const publicKey = env.VAPID_PUBLIC_KEY?.trim()
   const privateKey = env.VAPID_PRIVATE_KEY?.trim()
   if (!call || !publicKey || !privateKey) return { sent: 0, removed: 0 }
@@ -141,9 +331,17 @@ export async function sendReviewReminders(
     if (row.last_sent_at && now.getTime() - Date.parse(row.last_sent_at) < DAY_MS - 60 * 60_000) continue
     if (row.last_sent_at && Date.parse(row.last_sent_at) >= Date.parse(row.next_review_at)) continue
     const where = `/rest/v1/noesis_review_push?endpoint=eq.${encodeURIComponent(row.endpoint)}`
+    // The address came from a device, so only the browsers' own push services are ever called.
+    if (!isPushService(row.endpoint)) {
+      await call(where, { method: 'DELETE' })
+      removed += 1
+      continue
+    }
     try {
       const response = await fetch(row.endpoint, {
         method: 'POST',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
         headers: {
           authorization: await vapidAuthorization(row.endpoint, key, publicKey, subject, now.getTime()),
           ttl: '43200',

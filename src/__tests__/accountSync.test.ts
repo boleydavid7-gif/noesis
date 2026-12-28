@@ -29,6 +29,7 @@ import { defaultFocusState, addFocusTask, removeFocusTask } from '../lib/focus'
 import { newCard } from '../lib/review'
 import { focusToSync, type SyncBundle } from '../lib/syncData'
 import { markRemoved } from '../lib/tombstones'
+import { setProfileForTests } from '../lib/profile'
 
 // Each device has its own browser storage (tombstones live there).
 function useDevice(storage: Map<string, string>) {
@@ -43,6 +44,7 @@ const empty = (): SyncBundle => ({ events: [], cards: [], focus: focusToSync(def
 let laptop: Map<string, string>
 let phone: Map<string, string>
 beforeEach(() => {
+  setProfileForTests('user-1')
   files.clear()
   laptop = new Map()
   phone = new Map()

@@ -86,8 +86,16 @@ export function mobiToDraft(data: ArrayBuffer, filename: string): Draft {
   const flags = mobiLength >= 228 && zero.length > 244 ? u16(head, 242) : 0
 
   const pieces: Uint8Array[] = []
+  // Records cannot hold more than the file does; one that says so repeats itself to fill the device.
+  let left = bytes.length
+  const take = (index: number) => {
+    const part = record(index)
+    left -= part.length
+    if (left < 0) throw new Error('This Kindle file is damaged.')
+    return part
+  }
   for (let index = 1; index <= textRecords && index < count; index += 1) {
-    const raw = record(index)
+    const raw = take(index)
     const body = raw.subarray(0, Math.max(0, raw.length - trailingSize(raw, flags)))
     pieces.push(compression === 2 ? palmDecompress(body) : body)
   }
@@ -133,7 +141,7 @@ export function mobiToDraft(data: ArrayBuffer, filename: string): Draft {
       const type = pictureType(record(index))
       if (!type) continue
       const name = pictureName(pictures.length + 1, type)
-      pictures.push({ name, type, data: record(index).slice() })
+      pictures.push({ name, type, data: take(index).slice() })
       byRecord.set(index - firstPicture, name)
     }
   }

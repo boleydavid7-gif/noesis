@@ -1,3 +1,4 @@
+import { store } from './lib/profile'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
@@ -27,7 +28,7 @@ export const INTRO_KEY = 'noesis:intro:v1'
 
 export function readIntroStep(): number | 'done' | null {
   try {
-    const value = localStorage.getItem(INTRO_KEY)
+    const value = store.getItem(INTRO_KEY)
     if (value === 'done') return 'done'
     if (value && /^\d+$/.test(value)) return Number(value)
   } catch {
@@ -38,7 +39,7 @@ export function readIntroStep(): number | 'done' | null {
 
 export function saveIntroStep(step: number | 'done') {
   try {
-    localStorage.setItem(INTRO_KEY, String(step))
+    store.setItem(INTRO_KEY, String(step))
   } catch {
     // Storage blocked: it shows again next time.
   }
@@ -121,7 +122,7 @@ const PAGES: Page[] = [
         icon: Sparkles,
         tone: 'blue',
         title: 'Noema',
-        text: 'Ask questions about what you read with AI assistance.',
+        text: 'Ask about what you read. Your question and the page go to Google’s AI.',
       },
     ],
   },
@@ -133,19 +134,19 @@ const PAGES: Page[] = [
         icon: Smartphone,
         tone: 'green',
         title: 'On this device',
-        text: 'Keep your books and notes on this device for offline use.',
+        text: 'Books and notes stay here, and work offline.',
       },
       {
         icon: Cloud,
         tone: 'blue',
         title: 'Account sync',
-        text: 'Sync your reading progress, library and notes across devices.',
+        text: 'Syncs your library list, progress and notes. Not the book files.',
       },
       {
         icon: HardDrive,
         tone: 'orange',
         title: 'Cloud storage',
-        text: 'Connect Google Drive, OneDrive or Dropbox for backup.',
+        text: 'Keeps book files in your own Google Drive, OneDrive or Dropbox.',
       },
     ],
   },
@@ -291,7 +292,7 @@ export function Onboarding({
                 <Cloud size={30} />
               </span>
               <h1 className="intro-title">Sign in to Noesis</h1>
-              <p className="intro-lead">Access your library and notes across devices, or continue without an account.</p>
+              <p className="intro-lead">Sync your library list and notes across devices, or continue without an account.</p>
               {signedIn ? (
                 <div className="intro-done">
                   <Check size={20} />
@@ -317,7 +318,7 @@ export function Onboarding({
               </span>
               <h1 className="intro-title">Connect your cloud storage</h1>
               <p className="intro-lead">
-                Back up your library with your preferred cloud service. You can connect later in Settings.
+                Keep your book files in your own storage and open them on every device. You can connect later in Settings.
               </p>
               <div className="intro-storage">{storage}</div>
               <a className="intro-sibling" href="https://proairetos.com/" target="_blank" rel="noopener">

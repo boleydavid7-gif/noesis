@@ -1,3 +1,4 @@
+import { store } from './lib/profile'
 import { useState } from 'react'
 import { ArrowLeft, ChevronRight, Download, FileText, Folder, Plus, Trash2 } from 'lucide-react'
 import { parseMultistatus, type DavEntry } from './lib/webdav'
@@ -7,7 +8,7 @@ const KEY = 'noesis:webdav:v1'
 
 function readPlaces(): Place[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown
+    const parsed = JSON.parse(store.getItem(KEY) ?? '[]') as unknown
     return Array.isArray(parsed) ? parsed.filter((item): item is Place => typeof item?.url === 'string') : []
   } catch {
     return []
@@ -47,7 +48,7 @@ export function WebdavBrowser({ onImport }: { onImport: (file: File) => Promise<
   const save = (next: Place[]) => {
     setPlaces(next)
     try {
-      localStorage.setItem(KEY, JSON.stringify(next))
+      store.setItem(KEY, JSON.stringify(next))
     } catch {
       // The list is simply not remembered.
     }

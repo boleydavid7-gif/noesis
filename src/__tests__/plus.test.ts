@@ -19,7 +19,8 @@ const env = {
   STRIPE_SECRET_KEY: 'sk_test',
   STRIPE_WEBHOOK_SECRET: 'whsec',
 }
-const person = { id: 'u1', email: 'a@b.c' }
+const USER = '11111111-1111-4111-8111-111111111111'
+const person = { id: USER, email: 'a@b.c' }
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status })
 
 // A stand-in for Supabase and Stripe: answers by address, and keeps what was sent.
@@ -41,7 +42,7 @@ function server(options: { plus?: unknown[]; taken?: number | null; used?: numbe
         status: 'trialing',
         customer: 'cus_1',
         current_period_end: 1_800_000_000,
-        metadata: { app: 'noesis-plus', user: 'u1', plan: 'year' },
+        metadata: { app: 'noesis-plus', user: USER, plan: 'year' },
         items: { data: [{ price: { recurring: { interval: 'year' } } }] },
       })
     return json({}, 404)
@@ -62,10 +63,10 @@ const signed = async (payload: string, secret = 'whsec', time = Math.floor(Date.
 }
 
 describe("Noema's monthly allowance", () => {
-  it('counts nothing for a request with no person, or a server without the service role', async () => {
+  it('refuses a request with no person, or a server without the service role', async () => {
     const { fetcher } = server()
-    expect(await takeNoema(env, null, fetcher)).toBeNull()
-    expect(await takeNoema({ ...env, SUPABASE_SERVICE_ROLE_KEY: '' }, person, fetcher)).toBeNull()
+    expect((await takeNoema(env, null, fetcher))?.status).toBe(401)
+    expect((await takeNoema({ ...env, SUPABASE_SERVICE_ROLE_KEY: '' }, person, fetcher))?.status).toBe(503)
     expect(fetcher).not.toHaveBeenCalled()
   })
 
@@ -73,7 +74,7 @@ describe("Noema's monthly allowance", () => {
     const { fetcher, calls } = server({ taken: 3 })
     expect(await takeNoema(env, person, fetcher, new Date('2026-10-29T12:00:00Z'))).toBeNull()
     const rpc = calls.find((each) => each.url.includes('noesis_take_noema'))!
-    expect(JSON.parse(String(rpc.init?.body))).toEqual({ p_user: 'u1', p_month: '2026-10', p_limit: NOEMA_FREE })
+    expect(JSON.parse(String(rpc.init?.body))).toEqual({ p_user: USER, p_month: '2026-10', p_limit: NOEMA_FREE })
   })
 
   it('answers 402 with the facts once the free questions are used', async () => {
@@ -100,9 +101,47 @@ describe("Noema's monthly allowance", () => {
     )
   })
 
-  it('keeps Noema working when the server has no migration yet', async () => {
-    const fetcher = vi.fn(async (url: string) => (url.includes('rpc') ? json({ message: 'missing' }, 404) : json([])))
-    expect(await takeNoema(env, person, fetcher)).toBeNull()
+  it('never goes ahead when the plan or the count cannot be checked', async () => {
+    const down = (part: string, answer: () => Promise<Response>) =>
+      vi.fn(async (url: string) => (url.includes(part) ? answer() : json(url.includes('rpc') ? 1 : [])))
+    const missing = async () => json({ message: 'missing' }, 404)
+    const offline = async () => Promise.reject(new Error('offline'))
+    const strange = async () => json({ unexpected: true })
+    for (const [part, answer] of [
+      ['noesis_take_noema', missing],
+      ['noesis_take_noema', offline],
+      ['noesis_take_noema', strange],
+      ['noesis_plus?', missing],
+      ['noesis_plus?', offline],
+    ] as const)
+      expect((await takeNoema(env, person, down(part, answer)))?.status).toBe(503)
+  })
+
+  it('holds guests to shared limits as well as their own', async () => {
+    const guest = { id: USER, anonymous: true }
+    const at = async (rates: Array<unknown>) => {
+      const asked: string[] = []
+      const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('noesis_rate_take')) {
+          asked.push((JSON.parse(String(init?.body)) as { p_key: string }).p_key)
+          const next = rates.shift()
+          return next === undefined ? json({}, 404) : json(next)
+        }
+        return json(1)
+      })
+      const request = new Request('https://noesis.test/', { headers: { 'cf-connecting-ip': '9.9.9.9' } })
+      const out = await takeNoema(env, guest, fetcher, new Date('2026-10-29T12:00:00Z'), request)
+      return { status: out?.status ?? 200, asked }
+    }
+    const fine = await at([true, true])
+    expect(fine.status).toBe(200)
+    expect(fine.asked[0]).toMatch(/^guest:2026-10:[0-9a-f]{32}$/)
+    // The address itself is never stored.
+    expect(fine.asked.join()).not.toContain('9.9.9.9')
+    expect((await at([false])).status).toBe(429)
+    expect((await at([true, false])).status).toBe(429)
+    expect((await at([])).status).toBe(503)
+    expect((await at([true])).status).toBe(503)
   })
 
   it('reads the month and the next one in UTC', () => {
@@ -119,6 +158,7 @@ describe('Noesis Plus', () => {
     expect(isActive({ status: 'active', current_period_end: '2026-10-27T00:00:00Z' }, now)).toBe(false)
     expect(isActive({ status: 'canceled', current_period_end: '2026-12-01T00:00:00Z' }, now)).toBe(false)
     expect(isActive(null, now)).toBe(false)
+    expect(isActive({ status: 'active', current_period_end: null }, now)).toBe(false)
   })
 
   it('shows prices to anyone, and the plan and use to the person signed in', async () => {
@@ -182,7 +222,7 @@ describe('Noesis Plus', () => {
     expect(form.get('line_items[0][price_data][unit_amount]')).toBe('4999')
     expect(form.get('line_items[0][price_data][recurring][interval]')).toBe('year')
     expect(form.get('subscription_data[trial_period_days]')).toBe('7')
-    expect(form.get('subscription_data[metadata][user]')).toBe('u1')
+    expect(form.get('subscription_data[metadata][user]')).toBe(USER)
     expect(form.get('metadata[app]')).toBe('noesis-plus')
     expect(form.get('subscription_data[metadata][app]')).toBe('noesis-plus')
     expect(form.get('customer_email')).toBe('a@b.c')
@@ -249,10 +289,10 @@ describe('Noesis Plus', () => {
         customer: 'cus_1',
         items: { data: [{ current_period_end: 1_800_000_000, price: { recurring: { interval: 'month' } } }] },
       },
-      'u1',
+      USER,
     )
     expect(row).toMatchObject({
-      user_id: 'u1',
+      user_id: USER,
       status: 'active',
       plan: 'month',
       stripe_customer: 'cus_1',
@@ -264,7 +304,7 @@ describe('Noesis Plus', () => {
     const payload = JSON.stringify({
       type: 'checkout.session.completed',
       data: {
-        object: { subscription: 'sub_1', client_reference_id: 'u1', metadata: { app: 'noesis-plus', user: 'u1' } },
+        object: { subscription: 'sub_1', client_reference_id: USER, metadata: { app: 'noesis-plus', user: USER } },
       },
     })
     const { fetcher, calls } = server()
@@ -291,7 +331,7 @@ describe('Noesis Plus', () => {
     )
     expect(good.status).toBe(200)
     const saved = JSON.parse(String(calls.find((each) => each.url.includes('on_conflict'))!.init?.body))
-    expect(saved).toMatchObject({ user_id: 'u1', status: 'trialing', plan: 'year', stripe_subscription: 'sub_1' })
+    expect(saved).toMatchObject({ user_id: USER, status: 'trialing', plan: 'year', stripe_subscription: 'sub_1' })
   })
 
   it("ignores another app's checkouts and subscriptions on the same Stripe account", async () => {
@@ -309,12 +349,12 @@ describe('Noesis Plus', () => {
       )
     }
     const { fetcher, calls } = server()
-    const store = { app: 'soma', user: 'u1' }
+    const store = { app: 'soma', user: USER }
     const answers = [
       await send(
         {
           type: 'checkout.session.completed',
-          data: { object: { subscription: 'sub_9', client_reference_id: 'u1', metadata: store } },
+          data: { object: { subscription: 'sub_9', client_reference_id: USER, metadata: store } },
         },
         fetcher,
       ),
@@ -325,7 +365,7 @@ describe('Noesis Plus', () => {
       await send(
         {
           type: 'customer.subscription.created',
-          data: { object: { id: 'sub_8', status: 'active', metadata: { user: 'u1' } } },
+          data: { object: { id: 'sub_8', status: 'active', metadata: { user: USER } } },
         },
         fetcher,
       ),

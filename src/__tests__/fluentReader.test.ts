@@ -3,14 +3,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { noesisScheme, noesisVars } from '../lamplight/noesis'
 
-
-
-
-
-
-
-
-
 // Read actual source; Vitest's CSS stub otherwise returns an empty string for ?raw styles.
 const shell = readFileSync(resolve(process.cwd(), 'src/fluent-reader.css'), 'utf8')
 const legacy = readFileSync(resolve(process.cwd(), 'src/App.css'), 'utf8')
@@ -27,8 +19,9 @@ describe('Fluent reader design contracts', () => {
     for (const css of [tokens, finish, shell, legacy, design]) {
       for (const match of css.matchAll(/(--[\w-]+)\s*:/g)) vars.add(match[1])
     }
-    const missing = [...new Set([...shell.matchAll(/var\((--(?:ll|nx)-[\w-]+)\s*\)/g)].map((m) => m[1]))]
-      .filter((key) => !vars.has(key))
+    const missing = [...new Set([...shell.matchAll(/var\((--(?:ll|nx)-[\w-]+)\s*\)/g)].map((m) => m[1]))].filter(
+      (key) => !vars.has(key),
+    )
     expect(missing).toEqual([])
   })
 
@@ -53,12 +46,12 @@ describe('shared settings layout', () => {
   it('keeps short actions inline and provides an explicit wide-control layout', () => {
     const controls = readFileSync(resolve(process.cwd(), 'src/settings/controls.tsx'), 'utf8')
     const settings = readFileSync(resolve(process.cwd(), 'src/SettingsPage.tsx'), 'utf8')
-    expect(controls).toContain("wide = false")
+    expect(controls).toContain('wide = false')
     expect(controls).toContain('setting-row-wide')
     expect(shell).toContain('@container (max-width: 540px)')
     expect(shell).toContain('.settings-panel .setting-row-wide')
     expect(settings).toContain('<Row wide title="Custom app color">')
-    expect(settings).toContain('<Row title="Download my data">')
+    expect(settings).toContain('<Row title="Privacy policy">')
     expect(app).toContain('<Row title="Automatic sync">')
   })
 })

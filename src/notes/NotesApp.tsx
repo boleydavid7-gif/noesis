@@ -1,4 +1,5 @@
 // Noesis Notes: notebooks for every book, on paper or on screen, over the same notes as Noesis's Second Brain.
+import { followProfile, profileKey } from '../lib/profile'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -16,10 +17,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { getCurrentSession, isAnonymousUser } from '../lib/auth'
+import { subscribeToAuth } from '../lib/auth'
 import {
   deleteNote,
-  hydrateRemoteNotes,
   onNotesChanged,
   persistNote,
   readLocalNotes,
@@ -85,7 +85,7 @@ export function NotesApp() {
   useEffect(() => onLibraryChanged(() => setLibrary(readLibraryBooks())), [])
   useEffect(() => {
     const storage = (event: StorageEvent) => {
-      if (event.key === 'noesis:notes-books:v1') setOutside(readNotesBooks())
+      if (event.key === profileKey('noesis:notes-books:v1')) setOutside(readNotesBooks())
     }
     window.addEventListener('storage', storage)
     return () => window.removeEventListener('storage', storage)
@@ -93,14 +93,12 @@ export function NotesApp() {
   // The same notes as Noesis: brought up to date from the account when signed in.
   useEffect(() => {
     void (async () => {
-      const session = await getCurrentSession().catch(() => null)
-      const user = session?.user ?? null
-      const next =
-        user && !isAnonymousUser(user)
-          ? await syncPendingNotes(readLocalNotes()).catch(() => null)
-          : await hydrateRemoteNotes(readLocalNotes()).catch(() => null)
+      if (followProfile()) return
+      const next = await syncPendingNotes(readLocalNotes()).catch(() => null)
       if (next) setNotes(next)
     })()
+    // Signed in or out in another tab: start again with that person's notes.
+    return subscribeToAuth(() => void followProfile())
   }, [])
   useEffect(() => {
     const back = () => setView(viewFromAddress())
@@ -702,7 +700,7 @@ function BookPicker({
   const [author, setAuthor] = useState('')
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === profileKey('Escape')) onClose()
     }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)

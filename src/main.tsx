@@ -1,3 +1,4 @@
+import { store } from './lib/profile'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -8,6 +9,9 @@ import { installNativeApi } from './lib/nativeApi'
 import { startLibrary } from './lib/library'
 import { startIncoming } from './lib/incoming'
 
+// A password-reset link signs in, which loads the page again for that account: remember why it was opened.
+if (/[#&]type=recovery\b/.test(location.hash)) sessionStorage.setItem('noesis-recovering', '1')
+
 // Books opened with Noesis or shared into it wait for the app to take them.
 startIncoming()
 const stopSelections = startSelectionIndicators()
@@ -17,7 +21,7 @@ installNativeApi()
 
 // Libby was taken out of Noesis: the sign-in an earlier version kept on this device goes too.
 try {
-  localStorage.removeItem('noesis:libby-link:v1')
+  store.removeItem('noesis:libby-link:v1')
 } catch {
   // Storage blocked: nothing was kept.
 }

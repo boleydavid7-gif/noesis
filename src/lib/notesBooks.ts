@@ -1,6 +1,7 @@
 // Noesis Notes: notebooks over the same notes as Noesis's Second Brain. A notebook is a book (one kept outside
 // Noesis, paper or digital, or one in the Noesis library), a named folder, or the inbox. Nothing here stores notes
 // of its own; it only groups the shared ones. Books kept outside Noesis are a small synced preference.
+import { store, type Store } from './profile'
 import type { BrainNote, BrainNoteKind } from './knowledge'
 import type { LibraryBook } from './library'
 
@@ -29,7 +30,7 @@ export type NotesBook = {
 
 export const NOTES_BOOKS_KEY = 'noesis:notes-books:v1'
 
-export function readNotesBooks(storage: Storage | null = typeof window === 'undefined' ? null : localStorage) {
+export function readNotesBooks(storage: Store | null = typeof window === 'undefined' ? null : store) {
   try {
     const parsed = JSON.parse(storage?.getItem(NOTES_BOOKS_KEY) ?? '[]') as unknown
     return (Array.isArray(parsed) ? parsed : []).filter(
@@ -44,7 +45,7 @@ export function readNotesBooks(storage: Storage | null = typeof window === 'unde
   }
 }
 
-export function writeNotesBooks(books: NotesBook[], storage: Storage | null = localStorage) {
+export function writeNotesBooks(books: NotesBook[], storage: Store | null = store) {
   try {
     storage?.setItem(NOTES_BOOKS_KEY, JSON.stringify(books))
   } catch {

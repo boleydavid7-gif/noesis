@@ -1,6 +1,7 @@
+import { ownsPage, store, type Store } from './profile'
 import { oneAtATime } from './device'
 import { getAuthClient, isAnonymousUser } from './auth'
-import { readLibraryBooks, saveBookText, writeLibraryBooks, type LibraryBook } from './library'
+import { cleanBooks, readLibraryBooks, saveBookText, writeLibraryBooks, type LibraryBook } from './library'
 import { parseEpub } from './epub'
 import { sanitizeSettings, type Settings } from './settings'
 import { mergeDiary, readDiary, writeDiary, type DiaryEntry } from './diary'
@@ -65,7 +66,8 @@ async function signedInUser() {
   const result = await getAuthClient().auth.getSession()
   if (result.error) throw new Error(result.error.message)
   const user = result.data.session?.user ?? null
-  return user && !isAnonymousUser(user) ? user : null
+  // Nothing on this page goes to, or comes from, an account it does not belong to.
+  return user && !isAnonymousUser(user) && ownsPage(user.id) ? user : null
 }
 
 async function readRemoteManifest(userId: string): Promise<AccountLibraryManifest | null> {
@@ -80,7 +82,7 @@ async function readRemoteManifest(userId: string): Promise<AccountLibraryManifes
     return {
       version: 1,
       updatedAt: String(parsed.updatedAt ?? new Date(0).toISOString()),
-      books: parsed.books as LibraryBook[],
+      books: cleanBooks(parsed.books),
       tombstones: sanitizeTombstones(parsed.tombstones),
     }
   } catch {
@@ -104,7 +106,7 @@ const isFile = (book: LibraryBook) => book.format === 'epub' || book.format === 
 /** The person's own connected clouds (Google Drive, OneDrive, Dropbox) that this account may use. */
 function ownClouds(userId: string): CloudConnection[] {
   return readCloudConnections().filter(
-    (connection) => (!connection.ownerUserId || connection.ownerUserId === userId) && cloudConnectionUsable(connection),
+    (connection) => connection.ownerUserId === userId && cloudConnectionUsable(connection),
   )
 }
 
@@ -299,7 +301,7 @@ type PrefsFile = { version: 1; updatedAt: string; prefs: Record<string, PrefValu
  * the one changed most recently wins, and the diary is combined line by line. Returns the keys this device
  * took from the account, so the app can refresh what it shows.
  */
-export async function syncAccountPreferences(storageArea: Storage = localStorage): Promise<string[]> {
+export async function syncAccountPreferences(storageArea: Store = store): Promise<string[]> {
   const user = await signedInUser()
   if (!user) return []
   const bucket = getAuthClient().storage.from(BUCKET)

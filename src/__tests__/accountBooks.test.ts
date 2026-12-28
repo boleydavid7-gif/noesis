@@ -49,6 +49,7 @@ vi.mock('../lib/cloudProviders', () => ({
     cloud.has(path) ? new TextEncoder().encode(cloud.get(path)).buffer : null,
 }))
 vi.mock('../lib/library', () => ({
+  cleanBooks: (books: unknown) => books,
   readLibraryBooks: () => shelf,
   writeLibraryBooks: (books: Array<Record<string, unknown>>) => void (shelf = books),
   loadEpubFile: async () => new ArrayBuffer(8),
@@ -62,6 +63,8 @@ const memory = new Map<string, string>()
   removeItem: (key: string) => void memory.delete(key),
 }
 
+const { setProfileForTests } = await import('../lib/profile')
+setProfileForTests('u1')
 const { syncAccountLibrary } = await import('../lib/accountLibrary')
 
 const book = (id: string, extra: Record<string, unknown> = {}) => ({

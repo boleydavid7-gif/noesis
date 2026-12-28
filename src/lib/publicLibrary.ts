@@ -1,3 +1,4 @@
+import { profileKey, store } from './profile'
 import { useEffect, useState } from 'react'
 
 // The reader's public library: chosen once (by a city or ZIP code, or their location), kept as a synced
@@ -27,7 +28,7 @@ const CHANGED = 'noesis-public-library'
 
 export function readLibrary(): LibrarySystem | null {
   try {
-    const value = JSON.parse(localStorage.getItem(PUBLIC_LIBRARY_KEY) ?? 'null') as LibrarySystem | null
+    const value = JSON.parse(store.getItem(PUBLIC_LIBRARY_KEY) ?? 'null') as LibrarySystem | null
     return value && typeof value.key === 'string' && typeof value.name === 'string' ? value : null
   } catch {
     return null
@@ -36,8 +37,8 @@ export function readLibrary(): LibrarySystem | null {
 
 export function saveLibrary(system: LibrarySystem | null) {
   try {
-    if (system) localStorage.setItem(PUBLIC_LIBRARY_KEY, JSON.stringify(system))
-    else localStorage.removeItem(PUBLIC_LIBRARY_KEY)
+    if (system) store.setItem(PUBLIC_LIBRARY_KEY, JSON.stringify(system))
+    else store.removeItem(PUBLIC_LIBRARY_KEY)
   } catch {
     // Storage full or blocked: the choice lasts for this visit only.
   }
@@ -46,7 +47,7 @@ export function saveLibrary(system: LibrarySystem | null) {
 
 export function onLibraryChosen(listener: () => void): () => void {
   const storage = (event: StorageEvent) => {
-    if (event.key === PUBLIC_LIBRARY_KEY) listener()
+    if (event.key === profileKey(PUBLIC_LIBRARY_KEY)) listener()
   }
   window.addEventListener(CHANGED, listener)
   window.addEventListener('storage', storage)

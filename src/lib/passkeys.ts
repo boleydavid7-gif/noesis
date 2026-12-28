@@ -1,9 +1,18 @@
 // Passkeys: sign in with Face ID, a fingerprint or the device's PIN. The passkey belongs to this site and lives in
 // the device's password manager; the account keeps only its public key (table `noesis_passkeys`), and the Worker
-// checks a passkey's signature before making a one-time sign-in (`/api/passkey/*`).
+// checks both a new passkey and each use of one before it counts (`/api/passkey/*`). The browser side is SimpleWebAuthn.
 
-import { fromBase64Url, toBase64Url } from './webauthn'
-import { getAuthClient, getCurrentSession, isAnonymousUser } from './auth'
+import {
+  WebAuthnAbortService,
+  WebAuthnError,
+  browserSupportsWebAuthnAutofill,
+  startAuthentication,
+  startRegistration,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser'
+import { authHeaders, getAuthClient } from './auth'
+import { isNativeApp } from './nativeApi'
 
 export class PasskeyCancelled extends Error {
   constructor() {
@@ -12,15 +21,18 @@ export class PasskeyCancelled extends Error {
   }
 }
 
+/** Passkeys belong to the website's address, so the store apps, which run from another one, do not offer them. */
 export function passkeysHere(): boolean {
-  return typeof window !== 'undefined' && window.isSecureContext && typeof window.PublicKeyCredential === 'function'
+  return (
+    typeof window !== 'undefined' &&
+    window.isSecureContext &&
+    typeof window.PublicKeyCredential === 'function' &&
+    !isNativeApp()
+  )
 }
 
 export async function passkeyAutofillHere(): Promise<boolean> {
-  if (!passkeysHere()) return false
-  const check = (window.PublicKeyCredential as unknown as { isConditionalMediationAvailable?: () => Promise<boolean> })
-    .isConditionalMediationAvailable
-  return Boolean(await check?.().catch(() => false))
+  return passkeysHere() && browserSupportsWebAuthnAutofill().catch(() => false)
 }
 
 let serverReady: Promise<boolean> | null = null
@@ -35,12 +47,25 @@ export function passkeysOnServer(): Promise<boolean> {
 
 function asked<T>(promise: Promise<T>): Promise<T> {
   return promise.catch((cause: unknown) => {
-    if (cause instanceof DOMException && (cause.name === 'NotAllowedError' || cause.name === 'AbortError'))
-      throw new PasskeyCancelled()
-    if (cause instanceof DOMException && cause.name === 'InvalidStateError')
+    const name = cause instanceof Error ? cause.name : ''
+    const code = cause instanceof WebAuthnError ? cause.code : ''
+    if (code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' || name === 'InvalidStateError')
       throw new Error('This device already has a passkey for your account.')
-    throw cause
+    if (code === 'ERROR_CEREMONY_ABORTED' || name === 'NotAllowedError' || name === 'AbortError')
+      throw new PasskeyCancelled()
+    throw new Error('This device could not use a passkey here.')
   })
+}
+
+async function step<T>(name: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
+  const response = await fetch(`/api/passkey/${name}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  })
+  const result = (await response.json().catch(() => ({}))) as T & { error?: string }
+  if (!response.ok) throw new Error(result.error ?? 'Passkeys are not available right now.')
+  return result
 }
 
 export function deviceLabel(agent = typeof navigator === 'undefined' ? '' : navigator.userAgent): string {
@@ -76,82 +101,35 @@ export async function removePasskey(id: string): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
+export type NewPasskey = PublicKeyCredentialCreationOptionsJSON
+export type PasskeyRequest = PublicKeyCredentialRequestOptionsJSON
+
+/** What the server wants of a new passkey, asked for before the tap. Good for two minutes and one use. */
+export async function newPasskeyOptions(): Promise<NewPasskey> {
+  return (await step<{ options: NewPasskey }>('register-begin', {}, await authHeaders())).options
+}
+
 /** Makes a passkey on this device for the signed-in learner. Call it straight from a tap (Safari needs that). */
-export async function addPasskey(exclude: readonly string[]): Promise<void> {
-  const session = await getCurrentSession()
-  const user = session?.user
-  if (!user || isAnonymousUser(user) || !user.email) throw new Error('Sign in with your email first.')
-  const credential = (await asked(
-    navigator.credentials.create({
-      publicKey: {
-        rp: { id: location.hostname, name: 'Noesis' },
-        user: { id: new TextEncoder().encode(user.id), name: user.email, displayName: user.email },
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        pubKeyCredParams: [
-          { type: 'public-key', alg: -7 },
-          { type: 'public-key', alg: -257 },
-        ],
-        authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
-        excludeCredentials: exclude.map((id) => ({ type: 'public-key' as const, id: fromBase64Url(id) })),
-      },
-    }),
-  )) as PublicKeyCredential | null
-  if (!credential) throw new PasskeyCancelled()
-  const response = credential.response as AuthenticatorAttestationResponse
-  const publicKey = response.getPublicKey?.()
-  const algorithm = response.getPublicKeyAlgorithm?.()
-  if (!publicKey || (algorithm !== -7 && algorithm !== -257))
-    throw new Error('This device made a passkey of a kind Noesis cannot use.')
-  const { error } = await getAuthClient()
-    .from('noesis_passkeys')
-    .insert({
-      credential_id: toBase64Url(new Uint8Array(credential.rawId)),
-      user_id: user.id,
-      public_key: toBase64Url(new Uint8Array(publicKey)),
-      algorithm,
-      rp_id: location.hostname,
-      label: deviceLabel(),
-    })
-  if (error)
-    throw new Error(
-      /relation|schema cache/.test(error.message) ? 'Passkeys are not set up on the server yet.' : error.message,
-    )
+export async function addPasskey(options: NewPasskey): Promise<void> {
+  const response = await asked(startRegistration({ optionsJSON: options }))
+  await step('register-finish', { response, label: deviceLabel() }, await authHeaders())
 }
 
 /** A sign-in challenge from the Worker, fetched before the tap. */
-export async function passkeyChallenge(): Promise<string> {
-  const response = await fetch('/api/passkey/begin', { method: 'POST' })
-  const body = (await response.json().catch(() => ({}))) as { challenge?: string; error?: string }
-  if (!response.ok || !body.challenge) throw new Error(body.error ?? 'Passkeys are not set up on the server yet.')
-  return body.challenge
+export async function passkeyChallenge(): Promise<PasskeyRequest> {
+  return (await step<{ options: PasskeyRequest }>('begin', {})).options
 }
+
+/** Stops waiting for a passkey picked from the keyboard's suggestions. */
+export const stopPasskeyAutofill = () => WebAuthnAbortService.cancelCeremony()
 
 /** Signs in with a passkey (asked outright, or picked from the keyboard's suggestions when `conditional`). */
 export async function signInWithPasskey(
-  challenge: string,
-  options: { conditional?: boolean; signal?: AbortSignal } = {},
+  options: PasskeyRequest,
+  { conditional = false }: { conditional?: boolean } = {},
 ): Promise<void> {
-  const credential = (await asked(
-    navigator.credentials.get({
-      ...(options.conditional ? { mediation: 'conditional' as CredentialMediationRequirement } : {}),
-      signal: options.signal,
-      publicKey: { rpId: location.hostname, challenge: fromBase64Url(challenge), userVerification: 'required' },
-    }),
-  )) as PublicKeyCredential | null
-  if (!credential) throw new PasskeyCancelled()
-  const response = credential.response as AuthenticatorAssertionResponse
-  const finish = await fetch('/api/passkey/finish', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      credentialId: toBase64Url(new Uint8Array(credential.rawId)),
-      clientDataJSON: toBase64Url(new Uint8Array(response.clientDataJSON)),
-      authenticatorData: toBase64Url(new Uint8Array(response.authenticatorData)),
-      signature: toBase64Url(new Uint8Array(response.signature)),
-    }),
-  })
-  const body = (await finish.json().catch(() => ({}))) as { token_hash?: string; error?: string }
-  if (!finish.ok || !body.token_hash) throw new Error(body.error ?? 'That passkey did not sign in.')
-  const { error } = await getAuthClient().auth.verifyOtp({ token_hash: body.token_hash, type: 'magiclink' })
+  const response = await asked(startAuthentication({ optionsJSON: options, useBrowserAutofill: conditional }))
+  const { token_hash } = await step<{ token_hash: string }>('finish', { response })
+  const { error } = await getAuthClient().auth.verifyOtp({ token_hash, type: 'magiclink' })
   if (error) throw new Error('That passkey did not sign in. Try again, or sign in with your email.')
 }

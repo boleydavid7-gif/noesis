@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const auth = vi.hoisted(() => ({ session: null as null | { access_token: string }, made: 0 }))
+vi.mock('../lib/auth', () => ({
+  getCurrentSession: async () => auth.session,
+  startGuestSession: async () => {
+    auth.made += 1
+    auth.session = { access_token: 'guest' }
+  },
+  authHeaders: async () => (auth.session ? { authorization: `Bearer ${auth.session.access_token}` } : {}),
+}))
+import { noemaHeaders } from '../lib/noemaAccess'
+import { passwordProblem, timesLeaked } from '../lib/password'
+import { DEFAULT_SETTINGS, writeSettings } from '../lib/settings'
+
+beforeEach(() => {
+  localStorage.clear()
+  auth.session = null
+  auth.made = 0
+})
+
+describe('before anything goes to Noema', () => {
+  it('a guest says yes first, once', async () => {
+    await expect(noemaHeaders(() => false)).rejects.toThrow(/Nothing was sent/)
+    expect(auth.made).toBe(0)
+    const ask = vi.fn(() => true)
+    expect(await noemaHeaders(ask)).toMatchObject({ authorization: 'Bearer guest' })
+    await noemaHeaders(ask)
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('Noema is on in Settings', async () => {
+    auth.session = { access_token: 'mine' }
+    writeSettings({ ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai, enabled: false } })
+    await expect(noemaHeaders(() => true)).rejects.toThrow(/off/)
+  })
+})
+
+describe('new passwords', () => {
+  // SHA-1 of "password12" begins with these; the service is only ever sent the first five characters.
+  it('are long enough and not in a known leak, and the password itself is never sent', async () => {
+    const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode('password12'))
+    const hash = [...new Uint8Array(digest)]
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+    const urls: string[] = []
+    const fetcher = (async (url: string) => {
+      urls.push(url)
+      return new Response(`${hash.slice(5)}:42\r\n${'0'.repeat(35)}:0`)
+    }) as unknown as typeof fetch
+    expect(await passwordProblem('short', fetcher)).toMatch(/at least/)
+    expect(await passwordProblem('password12', fetcher)).toMatch(/leak/)
+    expect(await passwordProblem('an unusual passphrase', fetcher)).toBeNull()
+    expect(urls[0]).toBe(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`)
+    expect(await timesLeaked('x', (async () => Promise.reject(new Error('offline'))) as never)).toBeNull()
+  })
+})

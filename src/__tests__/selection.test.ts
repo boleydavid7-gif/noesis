@@ -9,9 +9,12 @@ describe('Lamplight selection motion', () => {
     const item = document.createElement('button')
     group.append(item)
     Object.defineProperties(group, {
-      offsetWidth: { value: 200 }, offsetHeight: { value: 100 },
-      scrollLeft: { value: 8 }, scrollTop: { value: 12 },
-      clientLeft: { value: 1 }, clientTop: { value: 2 },
+      offsetWidth: { value: 200 },
+      offsetHeight: { value: 100 },
+      scrollLeft: { value: 8 },
+      scrollTop: { value: 12 },
+      clientLeft: { value: 1 },
+      clientTop: { value: 2 },
     })
     group.getBoundingClientRect = () => new DOMRect(10, 20, 400, 200)
     item.getBoundingClientRect = () => new DOMRect(50, 100, 100, 60)

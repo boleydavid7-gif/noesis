@@ -33,8 +33,8 @@ type Props = {
   learner: boolean
   dueCount: number
   signedInEmail?: string
-  onExport: () => void
   onClearLocal: () => void
+  guestCopy?: React.ReactNode
   onNotice: (message: string) => void
   onIntro?: () => void
   plus: ReactNode
@@ -96,10 +96,16 @@ export function SettingsPage(props: Props) {
           {section === 'account' ? (
             <>
               {props.account}
-              <h4 className="settings-subhead">Backup and sync</h4>
+              <h4 className="settings-subhead" id="settings-backup">
+                Backup and sync
+              </h4>
               {props.backup}
               <h4 className="settings-subhead">Privacy</h4>
-              <PrivacySection email={props.signedInEmail} onExport={props.onExport} onClearLocal={props.onClearLocal} />
+              <PrivacySection
+                email={props.signedInEmail}
+                onClearLocal={props.onClearLocal}
+                guestCopy={props.guestCopy}
+              />
               <h4 className="settings-subhead">About</h4>
               <AboutSection onIntro={props.onIntro} />
             </>
@@ -696,7 +702,10 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
             {status === 'ready' ? 'Ready' : status === 'checking' ? '…' : 'Unavailable'}
           </span>
         </Row>
-        <Row title="Noema" detail="When off, nothing is sent to the AI.">
+        <Row
+          title="Noema"
+          detail="When you ask, your question is sent through Noesis to Google’s Gemini. When off, nothing is."
+        >
           <Toggle checked={ai.enabled} onChange={(value) => set('ai', 'enabled', value)} label="Enable Noema" />
         </Row>
         <Row wide title="Answer length">
@@ -713,11 +722,14 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
         </Row>
       </Group>
       <Group title="What Noema can see">
-        <Row title="The page I'm reading">
+        <Row
+          title="Text from my books"
+          detail="The page you are on, what you select and related passages. When off, only the title, author, description and your place are sent."
+        >
           <Toggle
             checked={ai.useReadingText}
             onChange={(value) => set('ai', 'useReadingText', value)}
-            label="Share the page I'm reading"
+            label="Share text from my books"
           />
         </Row>
         {canEmbedOnDevice() ? (
@@ -736,7 +748,7 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
             label="Avoid spoilers"
           />
         </Row>
-        <Row title="My notes">
+        <Row title="My notes" detail="Up to 30 recent notes go with each question.">
           <Toggle checked={ai.useNotes} onChange={(value) => set('ai', 'useNotes', value)} label="Share my notes" />
         </Row>
       </Group>
@@ -812,29 +824,43 @@ function NotificationsSection({
 
 function PrivacySection({
   email,
-  onExport,
   onClearLocal,
+  guestCopy,
 }: {
   email?: string
-  onExport: () => void
   onClearLocal: () => void
+  guestCopy?: React.ReactNode
 }) {
-  const subject = encodeURIComponent('Noesis account deletion request')
-  const body = encodeURIComponent(
-    `Please delete my Noesis account${email ? ` (${email})` : ''} and the data stored with it.`,
-  )
   return (
     <>
+      <Group title="Where things are kept">
+        <Row title="On this device" detail="Books, notes and settings, kept apart for each account. Not encrypted by Noesis; your device’s own encryption applies." />
+        <Row
+          title="Your Noesis account"
+          detail={
+            email
+              ? 'Library list, notes, highlights, rabbit holes, cards and settings. Private to your account, encrypted in transit, and not end-to-end encrypted. Book files are not kept here.'
+              : 'Nothing. You are not signed in.'
+          }
+        />
+        <Row
+          title="Your cloud storage"
+          detail="If you connect one: book files and a copy of your library and notes, in a Noesis folder. Encrypted in transit, readable by you and your provider."
+        />
+        <Row
+          title="Encrypted backup"
+          detail="The one copy only your passphrase opens."
+        >
+          <button className="secondary-button" onClick={() => document.getElementById('settings-backup')?.scrollIntoView({ block: 'start' })}>
+            Back up
+          </button>
+        </Row>
+      </Group>
       <Group title="Your data">
         <Row title="Privacy policy">
           <a className="secondary-button" href="/privacy" target="_blank" rel="noreferrer">
             Open
           </a>
-        </Row>
-        <Row title="Download my data">
-          <button className="secondary-button" onClick={onExport}>
-            Export
-          </button>
         </Row>
         <Row title="Terms of service">
           <a className="secondary-button" href="/terms" target="_blank" rel="noreferrer">
@@ -843,19 +869,19 @@ function PrivacySection({
         </Row>
       </Group>
       <Group title="Remove data">
-        <Row title="Delete data on this device" detail="Synced copies are kept.">
+        <Row title="Delete data on this device" detail={email ? 'What is synced to your account or cloud storage is kept.' : 'There is no other copy unless you exported one.'}>
           <button className="secondary-button setting-danger" onClick={onClearLocal}>
             Delete
           </button>
         </Row>
-        <Row title="Delete my account">
-          <a
-            className="secondary-button setting-danger"
-            href={`mailto:boleydavid7@gmail.com?subject=${subject}&body=${body}`}
-          >
-            Request deletion
-          </a>
-        </Row>
+        {guestCopy}
+        {email ? (
+          <Row title="Delete my account">
+            <button className="secondary-button setting-danger" onClick={() => document.getElementById('settings-security')?.scrollIntoView({ block: 'center' })}>
+              Open
+            </button>
+          </Row>
+        ) : null}
       </Group>
     </>
   )

@@ -39,8 +39,9 @@ The current app is a working reader-first build:
   pages. Learning paths can contain books and show aggregate progress.
 - Second Brain captures typed notes and selected text from any page.
 - Noema is a global tutor popup backed by the Cloudflare Worker `/api/tutor`.
-- Account supports email/password sign-in and can upgrade an anonymous session
-  without moving its notes to a new user.
+- Account supports email/password and passkey sign-in. Guests keep everything on the device; each account on a device
+  has its own storage (`src/lib/profile.ts`), and a guest's things move to an account only when they say so
+  (`src/lib/guestData.ts`). See `docs/SECURITY_REPORT.md`.
 - Explore searches Project Gutenberg, Open Library, OpenAlex, and Internet Archive through `/api/search`; hosted and borrowed items can open their official reader inside Noesis.
 - The right sidebar (every page except Settings) holds Today's focus (timer, add/remove
   steps), a calendar for classes, assignments and exams (repeating events,
@@ -97,8 +98,8 @@ The current app is a working reader-first build:
   and size, a second path is the same book), files already in the library linked, newer files replacing older ones,
   removed books not brought back, under the Web Lock `noesis-library-folder`; the folder and the path map are synced
   preferences. Options: automatic sync, ZIP export and restore, Clear the library (then the folder is read again).
-  Connections now ask for `Files.Read` (OneDrive) and `drive.readonly` (Google) beside the Noesis folder
-  (`readsFolders`); older ones show Connect again. A book not on this device is fetched from the account, the Noesis
+  Connections ask for the Noesis folder only; choosing a library folder asks for `Files.Read` (OneDrive) or
+  `drive.readonly` (Google) as well (`readsFolders`, the Allow step). A book not on this device is fetched from the account, the Noesis
   folder, then anywhere in a connected storage by its file name and size (`foundIn` remembers where). Google's
   consent screen needs `drive.readonly` added; Dropbox's app-folder app sees only its own folder.
 

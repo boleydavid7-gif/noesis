@@ -1,5 +1,6 @@
 // A font the reader brings themselves. It is kept on this device and used inside books.
 
+import { store } from './profile'
 import { loadEpubFile, saveEpubFile } from './library'
 
 const KEY = 'noesis:font:v1'
@@ -16,7 +17,7 @@ export const isFontFile = (name: string) => /\.(ttf|otf|woff2?)$/i.test(name)
 
 export function customFontName(): string {
   try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? 'null') as { name?: string } | null)?.name ?? ''
+    return (JSON.parse(store.getItem(KEY) ?? 'null') as { name?: string } | null)?.name ?? ''
   } catch {
     return ''
   }
@@ -28,13 +29,13 @@ export async function saveCustomFont(file: File): Promise<string> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? 'ttf'
   await saveEpubFile(FILE, await file.arrayBuffer())
   const name = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')
-  localStorage.setItem(KEY, JSON.stringify({ name, type: TYPES[extension] ?? 'font/ttf' }))
+  store.setItem(KEY, JSON.stringify({ name, type: TYPES[extension] ?? 'font/ttf' }))
   return name
 }
 
 export function clearCustomFont(): void {
   try {
-    localStorage.removeItem(KEY)
+    store.removeItem(KEY)
   } catch {
     // Nothing to clear.
   }
@@ -52,12 +53,12 @@ function toBase64(buffer: ArrayBuffer): string {
 // The style rule that makes the font available inside a book page.
 export async function customFontCss(): Promise<string | null> {
   try {
-    const meta = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { type?: string } | null
+    const meta = JSON.parse(store.getItem(KEY) ?? 'null') as { type?: string } | null
     if (!meta) return null
     // On a device that does not have the file yet, it comes from the account or a connected cloud.
     const data = (await loadEpubFile(FILE)) ?? (await (await import('./assetFiles')).fetchFont())
     if (!data) return null
-    return `@font-face{font-family:'${CUSTOM_FONT_FAMILY}';src:url(data:${meta.type ?? 'font/ttf'};base64,${toBase64(data)});font-display:swap}`
+    return `@font-face{font-family:'${CUSTOM_FONT_FAMILY}';src:url(data:${Object.values(TYPES).find((type) => type === meta.type) ?? 'font/ttf'};base64,${toBase64(data)});font-display:swap}`
   } catch {
     return null
   }

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../lamplight/color'
 import { noesisScheme } from '../lamplight/noesis'
-import { ACCENTS, SURFACES, DEFAULT_SETTINGS, appearanceScheme, sanitizeSettings, setCustomColor } from '../lib/settings'
+import {
+  ACCENTS,
+  SURFACES,
+  DEFAULT_SETTINGS,
+  appearanceScheme,
+  sanitizeSettings,
+  setCustomColor,
+} from '../lib/settings'
 
 describe('Noesis in Lamplight', () => {
   it('reads in every background with every color', () => {
@@ -69,7 +76,6 @@ describe('appearance strength and own color', () => {
     expect(subtle.page).not.toBe(strong.page)
   })
 })
-
 
 describe('manual custom colors', () => {
   it('selects and saves the accent hue in one update', () => {

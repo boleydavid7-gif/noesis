@@ -1,3 +1,5 @@
+import { openOutside, readerFrame } from './lib/safeUrl'
+import { store } from './lib/profile'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowDown,
@@ -79,7 +81,7 @@ const PICK_COLORS: HighlightColor[] = ['yellow', 'green', 'blue', 'pink', 'purpl
 const LAST_COLOR_KEY = 'noesis:last-highlight-color'
 function lastColor(): HighlightColor {
   try {
-    const saved = localStorage.getItem(LAST_COLOR_KEY) as HighlightColor | null
+    const saved = store.getItem(LAST_COLOR_KEY) as HighlightColor | null
     return saved && HIGHLIGHT_COLORS.some((item) => item.id === saved) ? saved : 'yellow'
   } catch {
     return 'yellow'
@@ -854,7 +856,7 @@ export function Reader({
   const chooseColor = (color: HighlightColor) => {
     if (!pick) return
     try {
-      localStorage.setItem(LAST_COLOR_KEY, color)
+      store.setItem(LAST_COLOR_KEY, color)
     } catch {
       // Remembered for this visit only.
     }
@@ -1021,7 +1023,7 @@ export function Reader({
         let generatedLocationCount = 0
         const locationsKey = `noesis:locations:v1:${currentBook.id}`
         try {
-          const saved = localStorage.getItem(locationsKey)
+          const saved = store.getItem(locationsKey)
           if (saved) {
             epub.locations.load(saved)
             generatedLocationCount = epub.locations.length()
@@ -1036,7 +1038,7 @@ export function Reader({
               if (canceled) return
               generatedLocationCount = epub.locations.length()
               try {
-                localStorage.setItem(locationsKey, epub.locations.save())
+                store.setItem(locationsKey, epub.locations.save())
               } catch {
                 // Storage can be full; the numbers are rebuilt next time.
               }
@@ -2067,12 +2069,22 @@ export function Reader({
                 />
               ) : null
             ) : external ? (
-              <iframe
-                className="web-frame"
-                src={book.readerUrl || book.sourceUrl}
-                title={'Reading ' + book.title}
-                allow="fullscreen"
-              />
+              readerFrame(book.readerUrl) ? (
+                <iframe
+                  className="web-frame"
+                  src={readerFrame(book.readerUrl)}
+                  title={'Reading ' + book.title}
+                  allow="fullscreen"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="empty-state">
+                  <button className="primary-button" onClick={() => openOutside(book.readerUrl || book.sourceUrl)}>
+                    Open in a new tab
+                  </button>
+                </div>
+              )
             ) : (
               <div ref={frame} className="reader-frame" />
             )}

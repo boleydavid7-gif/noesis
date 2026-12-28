@@ -3,6 +3,8 @@
 // device. Each entry is last-write-wins, so deleting and later re-adding the
 // same id (e.g. a hosted resource, whose id is deterministic) also converges.
 
+import { store } from './profile'
+
 export type TombstoneKind = 'book' | 'note' | 'path' | 'event' | 'card' | 'focus'
 export type Tombstone = { at: string; deleted: boolean }
 export type Tombstones = Record<string, Tombstone>
@@ -33,7 +35,7 @@ export function sanitizeTombstones(value: unknown): Tombstones {
 
 export function readTombstones(): Tombstones {
   try {
-    return sanitizeTombstones(JSON.parse(localStorage.getItem(KEY) ?? '{}'))
+    return sanitizeTombstones(JSON.parse(store.getItem(KEY) ?? '{}'))
   } catch {
     return {}
   }
@@ -41,7 +43,7 @@ export function readTombstones(): Tombstones {
 
 export function writeTombstones(tombstones: Tombstones): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(tombstones))
+    store.setItem(KEY, JSON.stringify(tombstones))
   } catch {
     // Storage can be unavailable; sync then falls back to the old behavior.
   }

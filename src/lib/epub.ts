@@ -1,4 +1,5 @@
 import type { Book, NavItem } from 'epubjs'
+import { makePageSafe } from './bookSafety'
 import { shrinkCover } from './cover'
 import type { LibraryBook } from './library'
 
@@ -64,14 +65,9 @@ const FONT_FILE = /\.(otf|ttf|woff2?|eot)$/i
 
 /** Throws EpubProtectedError when the book's pages are encrypted rather than plain. */
 export async function assertNotProtected(file: ArrayBuffer): Promise<void> {
-  let xml: string | undefined
-  try {
-    const { default: JSZip } = await import('jszip')
-    const zip = await JSZip.loadAsync(file.slice(0))
-    xml = await zip.file('META-INF/encryption.xml')?.async('string')
-  } catch {
-    return
-  }
+  const { openZip, readText } = await import('./safeZip')
+  const zip = await openZip(file).catch(() => null)
+  const xml = await readText(zip?.file('META-INF/encryption.xml')).catch(() => undefined)
   if (!xml) return
   for (const block of xml.match(/<(?:\w+:)?EncryptedData[\s\S]*?<\/(?:\w+:)?EncryptedData>/gi) ?? []) {
     const algorithm = /Algorithm=["']([^"']+)["']/i.exec(block)?.[1] ?? ''
@@ -99,6 +95,14 @@ export function spineSections(book: Book): Array<{ index: number; href?: string 
   return Array.isArray(sections) ? sections : []
 }
 
+/** Every page of the book is made safe as it is read, before it is drawn. */
+function keepPagesSafe(book: Book): void {
+  const hooks = (
+    book.spine as unknown as { hooks: { content: { register: (run: (document: Document) => void) => void } } }
+  ).hooks
+  hooks.content.register(makePageSafe)
+}
+
 export type ParsedEpub = {
   metadata: { title: string; author: string }
   coverDataUrl?: string
@@ -110,8 +114,10 @@ export async function parseEpub(file: ArrayBuffer, filename: string): Promise<Pa
   const { default: ePub } = await import('epubjs')
   const book = ePub()
   const input = normalizeEpubData(file)
+  await (await import('./safeZip')).checkArchive(input)
   await assertNotProtected(input)
   await book.open(input, 'binary')
+  keepPagesSafe(book)
   const metadata = await book.loaded.metadata
   let navigation: NavItem[] = []
   try {
@@ -171,6 +177,7 @@ export async function openEpub(file: ArrayBuffer): Promise<Book> {
   const input = normalizeEpubData(file)
   await assertNotProtected(input)
   await book.open(input, 'binary')
+  keepPagesSafe(book)
   return book
 }
 

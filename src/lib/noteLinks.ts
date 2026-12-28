@@ -1,5 +1,6 @@
 // How notes relate: [[links]] between them, tags, notebooks, notes to see again, and saved searches.
 
+import { store } from './profile'
 import type { BrainNote } from './knowledge'
 import { isBookmark } from './bookmarks'
 
@@ -76,7 +77,7 @@ export function dueNotes(notes: BrainNote[], today = new Date()): BrainNote[] {
 const SEARCHES = 'noesis:saved-searches:v1'
 export function readSavedSearches(): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(SEARCHES) ?? '[]') as unknown
+    const parsed = JSON.parse(store.getItem(SEARCHES) ?? '[]') as unknown
     return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(0, 12) : []
   } catch {
     return []
@@ -84,7 +85,7 @@ export function readSavedSearches(): string[] {
 }
 export function writeSavedSearches(list: string[]): void {
   try {
-    localStorage.setItem(SEARCHES, JSON.stringify(list.slice(0, 12)))
+    store.setItem(SEARCHES, JSON.stringify(list.slice(0, 12)))
   } catch {
     // Saved searches are a convenience.
   }

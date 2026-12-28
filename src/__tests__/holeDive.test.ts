@@ -178,14 +178,16 @@ describe('step tickets', () => {
   const env = { SUPABASE_SERVICE_ROLE_KEY: 'secret' } as never
   it('hold for the same question within fifteen minutes', async () => {
     const now = Date.UTC(2026, 9, 30, 12)
-    const ticket = await stepTicket(env, 'Why do we dream?', now)
-    expect(await ticketHolds(env, ticket, 'why do we dream?', now + 60_000)).toBe(true)
-    expect(await ticketHolds(env, ticket, 'Another question?', now)).toBe(false)
-    expect(await ticketHolds(env, ticket, 'Why do we dream?', now + 16 * 60_000)).toBe(false)
-    expect(await ticketHolds(env, 'nope', 'Why do we dream?', now)).toBe(false)
+    const ticket = await stepTicket(env, 'Why do we dream?', 'u1', now)
+    expect(await ticketHolds(env, ticket, 'why do we dream?', 'u1', now + 60_000)).toBe(true)
+    expect(await ticketHolds(env, ticket, 'Another question?', 'u1', now)).toBe(false)
+    expect(await ticketHolds(env, ticket, 'Why do we dream?', 'u1', now + 16 * 60_000)).toBe(false)
+    // Another person cannot use it.
+    expect(await ticketHolds(env, ticket, 'Why do we dream?', 'u2', now)).toBe(false)
+    expect(await ticketHolds(env, 'nope', 'Why do we dream?', 'u1', now)).toBe(false)
   })
   it('are not made without the server secret', async () => {
-    expect(await stepTicket({} as never, 'Q?')).toBeUndefined()
+    expect(await stepTicket({} as never, 'Q?', 'u1')).toBeUndefined()
   })
 })
 

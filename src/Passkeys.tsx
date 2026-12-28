@@ -10,9 +10,13 @@ import {
   passkeyAutofillHere,
   passkeyChallenge,
   passkeysHere,
+  newPasskeyOptions,
   passkeysOnServer,
   removePasskey,
   signInWithPasskey,
+  stopPasskeyAutofill,
+  type NewPasskey,
+  type PasskeyRequest,
   type PasskeyRow,
 } from './lib/passkeys'
 
@@ -27,16 +31,11 @@ function useServerPasskeys(): boolean {
   return ready
 }
 
-let autofill: AbortController | null = null
-const stopAutofill = () => {
-  autofill?.abort()
-  autofill = null
-}
-
 /** Signed out: "Sign in with a passkey", and passkeys offered in the email field's suggestions. */
 export function PasskeySignIn({ onSignedIn, onNotice }: { onSignedIn: () => void; onNotice: (text: string) => void }) {
   const ready = useServerPasskeys()
-  const challenge = useRef<{ value: string; at: number } | undefined>(undefined)
+  const challenge = useRef<{ value: PasskeyRequest; at: number } | undefined>(undefined)
+  const prompting = useRef(false)
   const [busy, setBusy] = useState(false)
   const latest = useRef({ onSignedIn, onNotice })
   latest.current = { onSignedIn, onNotice }
@@ -54,13 +53,11 @@ export function PasskeySignIn({ onSignedIn, onNotice }: { onSignedIn: () => void
     const arm = () =>
       void passkeyAutofillHere().then(async (here) => {
         if (!here || stopped) return
-        stopAutofill()
-        const controller = new AbortController()
-        autofill = controller
         const value = await passkeyChallenge().catch(() => undefined)
-        if (!value || controller.signal.aborted) return
+        // Not while the button's own prompt is open: only one can wait at a time.
+        if (!value || stopped || prompting.current) return
         try {
-          await signInWithPasskey(value, { conditional: true, signal: controller.signal })
+          await signInWithPasskey(value, { conditional: true })
           latest.current.onSignedIn()
         } catch (cause) {
           if (!(cause instanceof PasskeyCancelled) && !stopped) latest.current.onNotice(message(cause))
@@ -75,7 +72,7 @@ export function PasskeySignIn({ onSignedIn, onNotice }: { onSignedIn: () => void
     return () => {
       stopped = true
       window.clearInterval(timer)
-      stopAutofill()
+      stopPasskeyAutofill()
     }
   }, [ready])
 
@@ -86,7 +83,7 @@ export function PasskeySignIn({ onSignedIn, onNotice }: { onSignedIn: () => void
       className="secondary-button passkey-button"
       disabled={busy}
       onClick={() => {
-        stopAutofill()
+        prompting.current = true
         setBusy(true)
         const fresh =
           challenge.current && Date.now() - challenge.current.at < CHALLENGE_MS + 20_000
@@ -99,7 +96,10 @@ export function PasskeySignIn({ onSignedIn, onNotice }: { onSignedIn: () => void
           .catch((cause: unknown) => {
             if (!(cause instanceof PasskeyCancelled)) onNotice(message(cause))
           })
-          .finally(() => setBusy(false))
+          .finally(() => {
+            prompting.current = false
+            setBusy(false)
+          })
       }}
     >
       <KeyRound size={15} /> {busy ? 'Signing in…' : 'Sign in with a passkey'}
@@ -118,8 +118,19 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
       (found) => (setRows(found), setProblem('')),
       (cause: unknown) => setProblem(message(cause)),
     )
+  const options = useRef<{ value: NewPasskey; at: number } | undefined>(undefined)
   useEffect(() => {
-    if (ready) void load()
+    if (!ready) return
+    void load()
+    // Kept fresh while the panel is open, so the tap goes straight to the device's own prompt.
+    const fetchOne = () =>
+      void newPasskeyOptions().then(
+        (value) => (options.current = { value, at: Date.now() }),
+        () => undefined,
+      )
+    fetchOne()
+    const timer = window.setInterval(() => document.visibilityState === 'visible' && fetchOne(), CHALLENGE_MS)
+    return () => window.clearInterval(timer)
   }, [ready])
   if (!ready) return null
   const day = (iso: string | null) =>
@@ -130,7 +141,11 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
         <KeyRound size={20} aria-hidden="true" /> Passkeys
       </h3>
       <p className="passkeys-detail">Sign in with Face ID, a fingerprint or your device PIN.</p>
-      {problem ? <p className="passkeys-problem" role="status">{problem}</p> : null}
+      {problem ? (
+        <p className="passkeys-problem" role="status">
+          {problem}
+        </p>
+      ) : null}
       {rows && rows.length > 0 ? (
         <ul className="passkeys-list">
           {rows.map((row) => (
@@ -168,7 +183,12 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
           disabled={busy}
           onClick={() => {
             setBusy(true)
-            void addPasskey((rows ?? []).map((row) => row.credential_id))
+            const held = options.current
+            options.current = undefined
+            void (
+              held && Date.now() - held.at < CHALLENGE_MS + 20_000 ? Promise.resolve(held.value) : newPasskeyOptions()
+            )
+              .then(addPasskey)
               .then(() => {
                 onNotice('Passkey added.')
                 return load()

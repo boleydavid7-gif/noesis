@@ -26,10 +26,15 @@ export function Toggle({
   )
 }
 
-export function Row({ title, detail, children, wide = false }: {
+export function Row({
+  title,
+  detail,
+  children,
+  wide = false,
+}: {
   title: string
   detail?: ReactNode
-  children: ReactNode
+  children?: ReactNode
   /** Full-width choices and previews need room to wrap on compact settings panes. */
   wide?: boolean
 }) {
@@ -39,7 +44,7 @@ export function Row({ title, detail, children, wide = false }: {
         <strong>{title}</strong>
         {detail ? <p>{detail}</p> : null}
       </div>
-      <div className="setting-control">{children}</div>
+      {children ? <div className="setting-control">{children}</div> : null}
     </div>
   )
 }
@@ -73,7 +78,17 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Group({ title, icon, children, className }: { title: string; icon?: ReactNode; children: ReactNode; className?: string }) {
+export function Group({
+  title,
+  icon,
+  children,
+  className,
+}: {
+  title: string
+  icon?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
   return (
     <section className={`setting-group panel-card${className ? ' ' + className : ''}`}>
       <h3>

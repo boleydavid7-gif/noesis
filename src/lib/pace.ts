@@ -1,5 +1,7 @@
 // Reading pace: how long what's left will take, using the reader's own speed once it is known.
 
+import { store } from './profile'
+
 const KEY = 'noesis:pace:v1'
 export const DEFAULT_WPM = 230
 const MIN_WPM = 120
@@ -9,7 +11,7 @@ export type PaceRecord = { words: number; minutes: number }
 
 export function readPace(): PaceRecord {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? 'null') as PaceRecord | null
+    const parsed = JSON.parse(store.getItem(KEY) ?? 'null') as PaceRecord | null
     if (parsed && Number.isFinite(parsed.words) && Number.isFinite(parsed.minutes)) return parsed
   } catch {
     // Fall through to an empty record.
@@ -19,7 +21,7 @@ export function readPace(): PaceRecord {
 
 export function writePace(record: PaceRecord): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(record))
+    store.setItem(KEY, JSON.stringify(record))
   } catch {
     // Pace is a convenience.
   }
