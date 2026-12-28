@@ -15,6 +15,7 @@ const GROUPS = [
   ['.image-picker-options', CHOICE],
   ['.daily-often', CHOICE],
   ['.brain-page-colors', CHOICE],
+  ['.reader-pick-colors', CHOICE],
   ['.brain-tag-chips', CHOICE],
   ['.pick-filter', CHOICE],
   ['.hole-tabs', CHOICE],
@@ -41,6 +42,8 @@ export function indicatorGeometry(position: SelectionPosition) {
 }
 
 function bindGroup(group: HTMLElement): () => void {
+  // Keep existing absolute/sticky positioning (notably the reader's popovers).
+  if (getComputedStyle(group).position === 'static' || !getComputedStyle(group).position) group.setAttribute('data-nx-selection-anchor', '')
   let previous: SelectionPosition | null = null
   let item: HTMLElement | undefined
   const measure = () => {
@@ -69,6 +72,7 @@ function bindGroup(group: HTMLElement): () => void {
     stop()
     item?.removeAttribute('data-nx-selection-item')
     group.removeAttribute('data-nx-selection-state')
+    group.removeAttribute('data-nx-selection-anchor')
     for (const key of ['left', 'top', 'width', 'height']) group.style.removeProperty('--nx-selection-' + key)
   }
 }

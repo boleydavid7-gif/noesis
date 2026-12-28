@@ -4,9 +4,8 @@
   --nx-selection-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --nx-selection-edge: color-mix(in srgb, var(--ll-lamp) 68%, var(--ll-ink));
 }
-:root [data-nx-selection-state] {
+:root [data-nx-selection-anchor] {
   position: relative;
-  isolation: isolate;
 }
 :root:root [data-nx-selection-state]::after {
   content: '';

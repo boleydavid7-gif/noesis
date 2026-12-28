@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { observeSelection, selectionPosition, sameSelectionPosition, visibleSelection, type SelectionPosition } from './selectionGeometry'
-import { useRef } from 'react'
 
 /*
  * Noesis's motion between places, the premium cut of Lamplight 1.3.
