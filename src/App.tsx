@@ -36,6 +36,7 @@ import {
   MessageCircleQuestion,
   MoreVertical,
   Pause,
+  PanelRight,
   Play,
   Plus,
   RotateCcw,
@@ -58,6 +59,7 @@ import './lamplight/components.css'
 import './lamplight/motion.css'
 import './lamplight/noesis.css'
 import './lamplight/glide.css'
+import './fluent-reader.css'
 import { pageDirection, useGlide, useScrollBars } from './lamplight/glide'
 import {
   hydrateRemoteNotes,
@@ -92,6 +94,7 @@ import {
 import { LibraryFolderPicker } from './LibraryFolderPicker'
 import { Reader, type NoteAction, type ReaderTutorContext, type TutorHandler } from './Reader'
 import { useLatest } from './lib/useLatest'
+import { applySidebarImage } from './lib/images'
 import { moveTo, oneAtATime, tap } from './lib/device'
 import { cloudLabel, downloadById, filesInFolder } from './lib/cloudFind'
 import {
@@ -120,7 +123,6 @@ import { IMPORT_ACCEPT, convertToEpub, isImportable } from './lib/convert'
 import { onIncoming } from './lib/incoming'
 import { syncReviewPush } from './lib/reviewPush'
 import { PasskeySignIn, PasskeysPanel } from './Passkeys'
-import { applyImages } from './lib/images'
 import { notesToZip } from './lib/exportNotes'
 import { bookmarkletCode, decodeCollection, encodeCollection, readIncoming, type SharedCollection } from './lib/share'
 import { excerpt, searchLibrary, searchPhrase, type LibraryHit } from './lib/librarySearch'
@@ -173,11 +175,9 @@ import {
   rootAppearance,
   settingsStamp,
   SURFACE_VARS,
-  wallpaperColors,
   writeSettings,
   type Settings as AppSettings,
 } from './lib/settings'
-import { noesisWallpaper } from './lib/wallpaper'
 import { dueCards, readReviewCards, writeReviewCards } from './lib/review'
 import { markDeleted, markRemoved, markRestored } from './lib/tombstones'
 import { retrievedContext } from './lib/retrieval'
@@ -278,13 +278,6 @@ function readPaths(): LearningPath[] {
 function writePaths(paths: LearningPath[]) {
   localStorage.setItem(PATHS_KEY, JSON.stringify(paths))
 }
-function greetingFor(date: Date): string {
-  const hour = date.getHours()
-  if (hour < 5) return 'Good night'
-  if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
-  return 'Good evening'
-}
 function readProfileName(userId?: string): string {
   try {
     return localStorage.getItem(userId ? `${PROFILE_NAME_KEY}:${userId}` : PROFILE_NAME_KEY)?.trim() ?? ''
@@ -359,16 +352,6 @@ function NoesisMark({ size = 22, color = 'currentColor' }: { size?: number; colo
   )
 }
 
-function ProgressRing({ value }: { value: number }) {
-  return (
-    <div
-      className="progress-ring"
-      style={{ '--progress': `${Math.max(0, Math.min(100, value)) * 3.6}deg` } as React.CSSProperties}
-    >
-      <span>{Math.round(value)}%</span>
-    </div>
-  )
-}
 
 function App() {
   const [books, setBooks] = useState<LibraryBook[]>(() => readLibraryBooks())
@@ -417,6 +400,13 @@ function App() {
   const [readerJump, setReaderJump] = useState<BrainNoteLocation | null>(null)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [contextOpen, setContextOpen] = useState(() => {
+    try {
+      return localStorage.getItem('noesis:context-open') === 'true'
+    } catch {
+      return false
+    }
+  })
   const [notice, setNotice] = useState('')
   // A notice can carry one action (Undo); it stays a little longer then.
   const [noticeAction, setNoticeAction] = useState<{ label: string; run: () => void } | null>(null)
@@ -611,7 +601,6 @@ function App() {
   const overallProgress = books.length
     ? Math.round(books.reduce((sum, book) => sum + book.progress, 0) / books.length)
     : 0
-  const timeGreeting = greetingFor(now)
   const showKeepBanner =
     !keepDismissed &&
     (paths.length > 0 || notes.length > 0) &&
@@ -738,6 +727,7 @@ function App() {
   const fresh = books.length + paths.length + notes.length === 0
   // Casual readers see reading only. Planning a path switches on the learning side.
   const learner = settings.ui.mode === 'learner' || (settings.ui.mode === 'auto' && paths.length > 0)
+  const canShowContext = activeNav !== 'Settings' && activeNav !== 'Read' && !fresh && learner
   useEffect(() => {
     const root = document.documentElement
     const { classes, vars } = rootAppearance(settings)
@@ -756,10 +746,7 @@ function App() {
       root.style.removeProperty(key)
     }
     for (const [key, value] of Object.entries(vars)) root.style.setProperty(key, value)
-    const wall = wallpaperColors(settings)
-    root.style.setProperty('--lamplight', noesisWallpaper(wall.page, wall.accent, wall.hue))
-    root.style.setProperty('--lamplight-wide', noesisWallpaper(wall.page, wall.accent, wall.hue, true))
-    applyImages(root)
+    applySidebarImage(root)
   }, [settings])
   useEffect(() => {
     const count = dueCount
@@ -2452,66 +2439,65 @@ function App() {
     )
   }
   function homePage() {
-    const current = books.find((book) => isStarted(book) && book.progress < 100) ?? books[0]
+    const current =
+      books
+        .filter((book) => isStarted(book) && !book.finished && book.progress < 100)
+        .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))[0] ??
+      books
+        .filter((book) => !book.finished && book.progress < 100)
+        .sort((a, b) => (b.added ?? b.updated ?? '').localeCompare(a.added ?? a.updated ?? ''))[0]
+    const started = current ? isStarted(current) : false
     return (
-      <div className="reading-home">
-        <section className="home-reading-hero">
-          <div className="home-hero-content">
-            <h2>
-              {timeGreeting}
-              {displayName ? `, ${displayName}` : ''}
-            </h2>
-
-            {current ? (
-              <div className="hero-continue">
-                <div className="continue-cover-wrap">
-                  <BookCover book={current} />
+      <div className="reading-home fluent-home">
+        {current ? (
+          <section className="current-reading" aria-labelledby="current-reading-heading">
+            <div className="section-heading">
+              <h2 id="current-reading-heading">{started ? 'Continue reading' : 'Ready to read'}</h2>
+              <button className="text-button" onClick={() => selectNav('My Library')}>
+                Library <ChevronRight size={14} />
+              </button>
+            </div>
+            <article className="current-reading-card">
+              <button className="current-reading-cover" onClick={() => openSavedBook(current)} aria-label={`Open ${current.title}`}>
+                <BookCover book={current} />
+              </button>
+              <div className="current-reading-details">
+                <h3>{current.title}</h3>
+                <p className="current-reading-author">{current.author}</p>
+                <p className="current-reading-location">{started ? resumeLine(current) : 'Not started'}</p>
+                <div className="current-reading-progress">
+                  <div
+                    className="progress-track"
+                    role="progressbar"
+                    aria-label="Reading progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(current.progress)}
+                  >
+                    <span style={{ width: `${current.progress}%` }} />
+                  </div>
+                  <span aria-hidden="true">{Math.round(current.progress)}%</span>
                 </div>
-                <div className="continue-details">
-                  <p className="eyebrow">{isStarted(current) ? 'Continue reading' : 'Ready to read'}</p>
-                  <h2>{current.title}</h2>
-                  <p className="muted">{current.author}</p>
-                  <p className="chapter-line">
-                    <BookOpen size={14} />{' '}
-                    {isStarted(current) ? resumeLine(current) : current.chapter || 'Not started yet.'}
-                  </p>
-                  <div className="progress-row">
-                    <div
-                      className="progress-track"
-                      role="progressbar"
-                      aria-label="Reading progress"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(current.progress)}
-                    >
-                      <span style={{ width: `${current.progress}%` }} />
-                    </div>
-                    <span className="hero-progress-label" aria-hidden="true">
-                      {Math.round(current.progress)}%
-                    </span>
-                  </div>
-                  <div className="hero-continue-actions">
-                    <button className="primary-button" onClick={() => openSavedBook(current)}>
-                      {isStarted(current) ? 'Continue reading' : 'Start reading'} <ArrowRight size={16} />
+                <div className="current-reading-actions">
+                  <button className="primary-button" onClick={() => openSavedBook(current)}>
+                    {started ? 'Continue reading' : 'Start reading'} <ArrowRight size={16} />
+                  </button>
+                  {current.format === 'epub' && started ? (
+                    <button className="secondary-button" onClick={() => void recap(current)}>
+                      Where was I?
                     </button>
-                    {current.format === 'epub' && isStarted(current) ? (
-                      <button className="secondary-button" onClick={() => void recap(current)}>
-                        Where was I?
-                      </button>
-                    ) : null}
-                    <button className="icon-button" onClick={() => openNotePanel('', 'note')} aria-label="Add a note">
-                      <NotebookPen size={16} />
-                    </button>
-                  </div>
+                  ) : null}
+                  <button className="icon-button" onClick={() => openNotePanel('', 'note')} aria-label="Add a note">
+                    <NotebookPen size={16} />
+                  </button>
                 </div>
               </div>
-            ) : (
-              <button className="hero-empty-reading" onClick={() => fileInput.current?.click()}>
-                <Plus size={18} /> Add your first book
-              </button>
-            )}
-          </div>
-        </section>
+            </article>
+          </section>
+        ) : null}
+        {!fresh && books.length > 0 ? (
+          <ReadingShelfSection books={books} onOpen={openSavedBook} onImport={() => fileInput.current?.click()} />
+        ) : null}
         {dueCount > 0 ? (
           <button className="due-card panel-card" onClick={() => selectNav('Review')}>
             <RotateCcw size={16} />
@@ -2570,7 +2556,7 @@ function App() {
         ) : null}
         {books.length + paths.length + notes.length === 0 ? (
           <section className="start-card panel-card">
-            <h2>Start</h2>
+            <h2>Get started</h2>
             <div className="start-choices">
               <button
                 className="start-choice"
@@ -2580,8 +2566,8 @@ function App() {
                 }}
               >
                 <BookOpen size={20} />
-                <strong>Just read</strong>
-                <span>Add a book and read</span>
+                <strong>Add a book</strong>
+                <span>Import an EPUB, PDF or document.</span>
               </button>
               <button className="start-choice" onClick={() => selectNav('Learning Paths')}>
                 <ListChecks size={20} />
@@ -2615,7 +2601,6 @@ function App() {
               />
             ) : null}
             <Borrowed books={books} onOpenBook={openSavedBook} compact />
-            <ReadingShelfSection books={books} onOpen={openSavedBook} onImport={() => fileInput.current?.click()} />
             {learner ? (
               <FreeCopyContext.Provider value={addResource}>
                 <PathSection
@@ -2679,7 +2664,7 @@ function App() {
   }
   function libraryPage() {
     return (
-      <Page title="My library" subtitle={`${books.length} ${books.length === 1 ? 'title' : 'titles'}`}>
+      <Page title="My library" subtitle="">
         <div
           className="library-drop"
           onDragOver={(event) => {
@@ -2691,7 +2676,17 @@ function App() {
             void importFiles([...event.dataTransfer.files])
           }}
         >
-          <div className="page-toolbar">
+          <div className="page-toolbar library-command-bar" role="group" aria-label="Library commands">
+            <div className="page-toolbar-actions">
+              <button className="primary-button" onClick={() => fileInput.current?.click()}>
+                <Plus size={16} /> Add books
+              </button>
+              {learner ? (
+                <button className="secondary-button" onClick={() => folderInput.current?.click()}>
+                  <Folder size={15} /> Add folder
+                </button>
+              ) : null}
+            </div>
             <div className="field-with-icon">
               <Search size={15} />
               <input
@@ -2700,16 +2695,6 @@ function App() {
                 placeholder="Search your library"
                 aria-label="Search your library"
               />
-            </div>
-            <div className="page-toolbar-actions">
-              <button className="primary-button" onClick={() => fileInput.current?.click()}>
-                <Upload size={15} /> Add books
-              </button>
-              {learner ? (
-                <button className="secondary-button" onClick={() => folderInput.current?.click()}>
-                  <Folder size={15} /> Add a folder
-                </button>
-              ) : null}
             </div>
           </div>
           {dupes.length > 0 ? (
@@ -3046,6 +3031,7 @@ function App() {
             value={resourceQuery}
             onChange={(event) => setResourceQuery(event.target.value)}
             placeholder="Search books, articles and papers"
+            aria-label="Search books, articles and papers"
           />
           <button className="primary-button" type="submit" disabled={searching}>
             {searching ? 'Searching…' : 'Search'}
@@ -3053,19 +3039,15 @@ function App() {
         </form>
         {localMatches.length > 0 ? (
           <section className="resource-section">
-            <div className="section-heading">
-              <div>
-                <h2>In your library</h2>
-              </div>
-            </div>
-            <BookSection books={localMatches} onOpen={openSavedBook} />
+            <BookSection title="In your library" books={localMatches} onOpen={openSavedBook} />
           </section>
         ) : null}
         {resources.length === 0 && !searching ? null : (
           <section className="resource-section">
             <div className="section-heading">
               <div>
-                <h2>Results</h2>
+                <h2>Search results</h2>
+                <p role="status">{searching ? 'Searching…' : `${resources.length} ${resources.length === 1 ? 'result' : 'results'}`}</p>
               </div>
             </div>
             <div className="resource-grid">
@@ -3663,14 +3645,12 @@ function App() {
       <div className="empty-state">Choose a page from the navigation.</div>
     )
   return (
-    <div className="app-shell">
-      <div className="ambient ambient-top" />
-      <div className="ambient ambient-bottom" />
-      <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-image" aria-hidden="true" />
+    <div className={`app-shell fluent-reader-shell${selectedBook && activeNav === 'Read' ? ' fluent-reading-workspace' : ''}`}>
+      <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}${settings.appearance.scenery ? ' sidebar-with-picture' : ''}`}>
+        {settings.appearance.scenery ? <div className="sidebar-image" aria-hidden="true" /> : null}
         <div className="sidebar-content">
           <div className="brand-row brand-lockup">
-            <NoesisMark size={56} color="var(--mark-accent, #d5ab61)" />
+            <NoesisMark size={32} color="var(--mark-accent, #d5ab61)" />
             <strong>Noesis</strong>
             <button
               className="icon-button sidebar-close"
@@ -3695,6 +3675,7 @@ function App() {
                   className={`nav-item ${activeNav === label || (label === 'My Library' && activeNav === 'Read') ? 'nav-item-active' : ''}`}
                   onClick={() => selectNav(label)}
                   title={text}
+                  aria-current={activeNav === label || (label === 'My Library' && activeNav === 'Read') ? 'page' : undefined}
                 >
                   <Icon size={17} />
                   <span>{text}</span>
@@ -3758,10 +3739,29 @@ function App() {
           </span>
           <div className="greeting">
             <h1>
-              {activeNav === 'Home' ? 'Noesis' : (navItems.find((item) => item.label === activeNav)?.text ?? activeNav)}
+              {navItems.find((item) => item.label === activeNav)?.text ?? activeNav}
             </h1>
           </div>
           <div className="topbar-actions">
+            {canShowContext ? (
+              <button
+                className="icon-button context-toggle"
+                aria-label={contextOpen ? 'Hide daily context' : 'Show daily context'}
+                aria-expanded={contextOpen}
+                title={contextOpen ? 'Hide daily context' : 'Show daily context'}
+                onClick={() => {
+                  const next = !contextOpen
+                  setContextOpen(next)
+                  try {
+                    localStorage.setItem('noesis:context-open', String(next))
+                  } catch {
+                    // Keep the choice for this visit.
+                  }
+                }}
+              >
+                <PanelRight size={17} />
+              </button>
+            ) : null}
             <button
               className="icon-button compact-tool-button"
               onClick={() => setOverlay('brain')}
@@ -4267,7 +4267,7 @@ function App() {
           </div>
         ) : null}
       </main>
-      {activeNav !== 'Settings' && activeNav !== 'Read' && !fresh && learner ? (
+      {canShowContext && contextOpen ? (
         <ContextSidebar
           now={now}
           focus={focusState}
@@ -4639,6 +4639,13 @@ function BookSection({
   onEdit?: (book: LibraryBook) => void
 }) {
   const wide = useWideScreen()
+  const [detailsOpen, setDetailsOpen] = useState(() => {
+    try {
+      return localStorage.getItem('noesis:library-details') === 'true'
+    } catch {
+      return false
+    }
+  })
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [chosenView, setChosenView] = useState<BookView>(readBookView)
   const view: BookView = views ? chosenView : 'grid'
@@ -4647,7 +4654,7 @@ function BookSection({
     writeBookView(next)
   }
   // On a wide screen a click shows the book's details beside the shelf; Open reads it.
-  const split = Boolean(detailPane) && wide
+  const split = Boolean(detailPane) && wide && detailsOpen
   const preview = split ? (books.find((book) => book.id === previewId) ?? books[0]) : undefined
   const open = (book: LibraryBook) => (split && book.format !== 'external' ? setPreviewId(book.id) : onOpen(book))
   const actions = (book: LibraryBook) => (
@@ -4685,6 +4692,7 @@ function BookSection({
       <div className="section-heading">
         <div>
           <h2>{title}</h2>
+          {views ? <p className="library-count">{books.length} {books.length === 1 ? 'title' : 'titles'}</p> : null}
         </div>
         <div className="section-tools">
           {books.length > 1 ? sort : null}
@@ -4705,6 +4713,25 @@ function BookSection({
               ))}
             </div>
           ) : null}
+          {detailPane && wide && books.length > 0 ? (
+            <button
+              className="icon-button library-details-toggle"
+              aria-label={split ? 'Hide book details' : 'Show book details'}
+              aria-pressed={split}
+              title={split ? 'Hide book details' : 'Show book details'}
+              onClick={() => {
+                const next = !detailsOpen
+                setDetailsOpen(next)
+                try {
+                  localStorage.setItem('noesis:library-details', String(next))
+                } catch {
+                  // Keep the choice for this visit.
+                }
+              }}
+            >
+              <PanelRight size={16} />
+            </button>
+          ) : null}
           {onImport ? (
             <button className="text-button" onClick={onImport}>
               {importLabel} {importLabel === 'Import' ? <Upload size={14} /> : <Plus size={14} />}
@@ -4721,7 +4748,7 @@ function BookSection({
             <ul className="book-list">
               {books.map((book) => (
                 <li className={'book-row' + (preview?.id === book.id ? ' book-row-selected' : '')} key={book.id}>
-                  <button className="book-row-main" onClick={() => open(book)}>
+                  <button className="book-row-main" onClick={() => open(book)} aria-pressed={split ? preview?.id === book.id : undefined} onDoubleClick={() => { if (split) onOpen(book) }}>
                     <span className="book-row-cover">
                       <BookCover book={book} compact />
                     </span>
@@ -4760,6 +4787,8 @@ function BookSection({
                   <button
                     className="book-card"
                     onClick={() => open(book)}
+                    aria-pressed={split ? preview?.id === book.id : undefined}
+                    onDoubleClick={() => { if (split) onOpen(book) }}
                     title={
                       book.format === 'external' && book.externalUrl
                         ? `Open at ${linkLabel(book.externalUrl)}`
@@ -4768,7 +4797,6 @@ function BookSection({
                   >
                     <div className="book-card-cover">
                       <BookCover book={book} compact />
-                      {book.format === 'external' ? null : <ProgressRing value={book.progress} />}
                       {book.cloudAt ? (
                         <span
                           className="book-cloud-mark"
@@ -4795,9 +4823,14 @@ function BookSection({
                     </div>
                     <div className="book-card-title">{book.title}</div>
                     <div className="book-card-author">{book.author}</div>
-                    {view === 'large' && book.format !== 'external' ? (
-                      <div className="book-card-progress" aria-hidden="true">
-                        <span style={{ width: `${Math.round(book.progress)}%` }} />
+                    {book.format !== 'external' ? (
+                      <div className="catalog-reading-status">
+                        {book.finished ? 'Read' : book.progress > 0 ? `${Math.round(book.progress)}% read` : 'Not started'}
+                        {book.progress > 0 && !book.finished ? (
+                          <div className="book-card-progress" aria-hidden="true">
+                            <span style={{ width: `${Math.round(book.progress)}%` }} />
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                     {book.review ? (
@@ -4882,7 +4915,7 @@ function BookSection({
   )
 }
 function useWideScreen() {
-  const query = '(min-width: 1000px)'
+  const query = '(min-width: 1280px)'
   const [wide, setWide] = useState(() => window.matchMedia(query).matches)
   useEffect(() => {
     const list = window.matchMedia(query)
@@ -5081,9 +5114,9 @@ function ReadingShelfSection({
 }) {
   const [mode, setMode] = useState<ShelfMode>(() => {
     try {
-      return localStorage.getItem(SHELF_KEY) === 'added' ? 'added' : 'reading'
+      return localStorage.getItem(SHELF_KEY) === 'reading' ? 'reading' : 'added'
     } catch {
-      return 'reading'
+      return 'added'
     }
   })
   const change = (next: ShelfMode) => {
@@ -5138,8 +5171,6 @@ function ReadingShelfSection({
     </section>
   )
 }
-const TILE_IMAGES = ['/noesis-hero.jpg', '/noesis-header.webp', '/noesis-sidebar.webp']
-const hashOf = (value: string) => [...value].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7)
 function pathIcon(title: string) {
   const text = title.toLowerCase()
   if (/psych|mind|brain|cogni|neuro/.test(text)) return Brain
@@ -5224,7 +5255,6 @@ function PathSection({
           {paths.map((path) => {
             const reading = readingFor(path)
             const Icon = pathIcon(path.title)
-            const seed = hashOf(path.id)
             return (
               <button
                 key={path.id}
@@ -5232,14 +5262,6 @@ function PathSection({
                 onClick={() => setSelected(selected === path.id ? null : path.id)}
                 aria-expanded={selected === path.id}
               >
-                <span
-                  className="path-tile-art"
-                  style={{
-                    backgroundImage: `url(${TILE_IMAGES[seed % TILE_IMAGES.length]})`,
-                    backgroundPosition: `${seed % 100}% ${(seed >> 3) % 100}%`,
-                  }}
-                  aria-hidden="true"
-                />
                 <span className="path-tile-body">
                   <span className="path-tile-icon">
                     <Icon size={16} />
@@ -5602,17 +5624,14 @@ function NoemaOverlay({
   ]
   return (
     <div className="brain-backdrop" data-overlay onMouseDown={onClose}>
-      <section className="noema-panel" onMouseDown={(event) => event.stopPropagation()}>
+      <section className="noema-panel" role="dialog" aria-label="Noema" onMouseDown={(event) => event.stopPropagation()}>
         <button className="icon-button noema-close" onClick={onClose} aria-label="Close Noema">
           <X size={18} />
         </button>
         <div className="noema-head">
-          <div>
-            <p className="eyebrow">Noema</p>
-            <h2>Ask about your book or notes</h2>
-          </div>
-          <div className="noema-orb">
-            <NoemaIcon size={26} />
+          <div className="noema-title-row">
+            <NoemaIcon size={22} aria-hidden="true" />
+            <h2>Noema</h2>
           </div>
         </div>
         <div className="noema-actions">
@@ -5637,7 +5656,7 @@ function NoemaOverlay({
                 onAsk(prompt)
               }
             }}
-            placeholder="Ask about this page, a passage, or your notes…"
+            placeholder="Ask about your book or notes…"
             rows={3}
             aria-label="Ask Noema"
           />

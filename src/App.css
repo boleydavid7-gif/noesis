@@ -13,10 +13,7 @@
   display: flex;
   min-height: 100vh;
   overflow: hidden;
-  background:
-    linear-gradient(135deg, rgba(3, 12, 23, 0.94), rgba(7, 24, 42, 0.88) 48%, rgba(3, 13, 25, 0.97)),
-    url('/noesis-hero.jpg') center top / cover fixed,
-    #06101d;
+  background: var(--ll-page);
 }
 .ambient {
   position: fixed;
@@ -150,7 +147,7 @@
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: url('/noesis-hero.jpg') center / cover no-repeat;
+  background: var(--ll-page);
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.32);
   opacity: 0.96;
   pointer-events: none;
@@ -392,10 +389,7 @@
   gap: 20px;
   min-height: 190px;
   padding: 20px;
-  background:
-    radial-gradient(circle at 74% 18%, rgba(var(--accent-rgb, 220, 194, 142), 0.18), transparent 36%),
-    linear-gradient(125deg, rgba(8, 25, 44, 0.83), rgba(8, 26, 44, 0.78)),
-    url('/noesis-hero.jpg') center 42% / cover;
+  background: var(--ll-page);
 }
 .continue-cover-wrap {
   display: flex;
@@ -1520,10 +1514,7 @@
   min-height: 180px;
   padding: 27px 30px;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 75% 30%, rgba(var(--accent-rgb, 220, 194, 142), 0.24), transparent 35%),
-    linear-gradient(120deg, rgba(8, 29, 49, 0.93), rgba(10, 27, 46, 0.72)),
-    url('/noesis-hero.jpg') center 48% / cover;
+  background: var(--ll-page);
 }
 .welcome-panel h2 {
   max-width: 530px;
@@ -3004,9 +2995,7 @@ body {
   background: #060d14;
 }
 .app-shell {
-  background:
-    linear-gradient(115deg, rgba(5, 13, 21, 0.94), rgba(7, 18, 30, 0.86) 52%, rgba(4, 10, 16, 0.98)),
-    url('/noesis-hero.jpg') center / cover fixed;
+  background: var(--ll-page);
 }
 .sidebar {
   width: 204px;
@@ -3091,9 +3080,7 @@ body {
   padding: 34px 38px;
   border: 1px solid rgba(var(--accent-rgb, 220, 194, 142), 0.18);
   border-radius: 14px;
-  background:
-    linear-gradient(90deg, rgba(5, 14, 22, 0.96) 0%, rgba(7, 19, 29, 0.76) 48%, rgba(7, 20, 30, 0.18) 100%),
-    url('/noesis-hero.jpg') center / cover;
+  background: var(--ll-page);
 }
 .home-reading-hero::after {
   position: absolute;
@@ -4157,7 +4144,7 @@ body {
 
 /* Cinematic imagery */
 .sidebar-image {
-  background-image: var(--img-sidebar, url('/noesis-sidebar.webp'));
+  background: var(--ll-page);
   -webkit-mask-image: var(--sidebar-mask, none);
   mask-image: var(--sidebar-mask, none);
   background-position: center bottom;
@@ -4178,9 +4165,7 @@ body {
   );
 }
 .home-reading-hero {
-  background-image:
-    linear-gradient(90deg, rgba(5, 14, 22, 0.9) 0%, rgba(7, 19, 29, 0.58) 46%, rgba(7, 20, 30, 0.2) 100%),
-    var(--img-banner, url('/noesis-header.webp'));
+  background: var(--ll-page);
   background-position: center;
   background-size: cover;
 }
@@ -4622,15 +4607,6 @@ body {
 }
 
 /* Appearance settings */
-.no-scenery .app-shell {
-  background: #06101d !important;
-}
-.no-scenery .sidebar-image {
-  display: none !important;
-}
-.no-scenery .home-reading-hero {
-  background-image: linear-gradient(135deg, rgba(14, 26, 37, 0.96), rgba(8, 18, 28, 0.98)) !important;
-}
 .reduce-motion *,
 .reduce-motion *::before,
 .reduce-motion *::after {
@@ -9271,20 +9247,20 @@ input[type='radio'] {
 
 @media (prefers-reduced-transparency: reduce) {
   :root:root {
-    --panel: rgb(11, 27, 45);
+    --panel: var(--ll-card, rgb(11, 27, 45));
   }
   .rail-card,
   .hero-continue .continue-details {
-    background: rgb(11, 27, 45) !important;
+    background: var(--ll-card, rgb(11, 27, 45)) !important;
   }
 }
 
 @media (prefers-contrast: more) {
   :root:root:root {
-    --muted: #e6eef7;
-    --muted-2: #c9d6e4;
-    --line: rgba(220, 235, 250, 0.45);
-    --line-strong: rgba(160, 205, 255, 0.75);
+    --muted: var(--ll-ink);
+    --muted-2: var(--ll-ink-2);
+    --line: color-mix(in srgb, var(--ll-ink) 45%, transparent);
+    --line-strong: color-mix(in srgb, var(--ll-ink) 75%, transparent);
   }
 }
 

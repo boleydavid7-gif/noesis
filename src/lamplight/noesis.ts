@@ -1,7 +1,7 @@
 // Noesis in Lamplight: each background is a room and each color a lamp, made by the scheme in its deep (premium)
 // cut, so every color Noesis shows is checked for contrast and the whole app moves together when either changes.
 import { rgba, toOklch, triple } from './color'
-import { LAMP_SEEDS, makeScheme, ownLamp, schemeVars, type LampSeed, type RoomSeed, type Scheme } from './scheme'
+import { makeScheme, ownLamp, schemeVars, type LampSeed, type RoomSeed, type Scheme } from './scheme'
 
 /** Each background's page color, the room's hue and depth taken from it. Midnight is Noesis's own night blue. */
 const BACKGROUNDS: Record<string, string> = {
@@ -21,7 +21,18 @@ const BACKGROUNDS: Record<string, string> = {
 }
 
 /** Noesis's gold is its own: a little warmer and softer than Lamplight's Amber. */
-const GOLD: LampSeed = { hue: 80, chroma: 0.1 }
+const GOLD: LampSeed = { hue: 80, chroma: 0.10 }
+// Quiet, Fluent-inspired accent colors. These are explicit choices, never sampled from an image.
+export const FLUENT_ACCENTS: Record<string, string> = {
+  gold: '#d5b477',
+  ember: '#e79a76',
+  rose: '#e89aaf',
+  heather: '#bca6eb',
+  ink: '#76b9ed',
+  tide: '#68c6c0',
+  sage: '#8cc69b',
+  pewter: '#b5bdc8',
+}
 
 export const STRENGTH_SCALE = { subtle: 0.45, medium: 1, strong: 1.8 } as const
 
@@ -31,7 +42,7 @@ export function noesisRoom(
   strength: keyof typeof STRENGTH_SCALE = 'medium',
 ): RoomSeed {
   const { h, C: base } = toOklch(shell ?? BACKGROUNDS[background] ?? BACKGROUNDS.midnight)
-  const C = base * STRENGTH_SCALE[strength]
+  const C = base * STRENGTH_SCALE[strength] * 0.72
   const hue = Math.round(h)
   return {
     hue,
@@ -47,8 +58,10 @@ export function noesisRoom(
 export function noesisLamp(accent: string, ownHue = 250): LampSeed {
   if (accent === 'own') return ownLamp(ownHue)
   if (accent === 'gold') return GOLD
-  const name = (accent.charAt(0).toUpperCase() + accent.slice(1)) as keyof typeof LAMP_SEEDS
-  return LAMP_SEEDS[name] ?? GOLD
+  const chosen = FLUENT_ACCENTS[accent]
+  if (!chosen) return GOLD
+  const { h, C } = toOklch(chosen)
+  return { hue: h, chroma: C }
 }
 
 export function noesisScheme(

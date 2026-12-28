@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, BookOpen, Download, ExternalLink, Image, Plus, Search, Share2, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowLeft, BookOpen, Download, ExternalLink, Image, Plus, Search, Share2, Trash2, Upload } from 'lucide-react'
 import { diaryDays, type DiaryEntry } from './lib/diary'
 import { formatHours, readingStats } from './lib/stats'
 import { renderYearCard } from './lib/yearCard'
@@ -144,6 +144,7 @@ export function SecondBrainPage({
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('modified')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [editorOpen, setEditorOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [notebook, setNotebook] = useState('')
@@ -198,14 +199,27 @@ export function SecondBrainPage({
     return [...keywordRelated, ...extra.map((note) => ({ note, shared: ['similar idea'] }))].slice(0, 5)
   }, [keywordRelated, byMeaning, selected])
   const editing = selected !== null || selectedId === NEW
-  const dirty = selected ? JSON.stringify(draft) !== JSON.stringify(draftOf(selected)) : draft.body.trim() !== ''
+  const dirty = JSON.stringify(draft) !== JSON.stringify(selected ? draftOf(selected) : emptyDraft())
 
   function pick(note: BrainNote) {
+    if (selectedId === note.id) {
+      setEditorOpen(true)
+      return
+    }
+    if (dirty && !window.confirm('Discard unsaved changes?')) return
+    setEditorOpen(true)
     setSelectedId(note.id)
     setDraft(draftOf(note))
     setConfirmDelete(false)
   }
   function startNew() {
+    if (selectedId === NEW) {
+      setEditorOpen(true)
+      return
+    }
+    if (dirty && !window.confirm('Discard unsaved changes?')) return
+    setTab('all')
+    setEditorOpen(true)
     setSelectedId(NEW)
     setDraft(emptyDraft())
     setConfirmDelete(false)
@@ -240,17 +254,12 @@ export function SecondBrainPage({
       })
       setSelectedId(null)
       setDraft(emptyDraft())
+      setEditorOpen(false)
     }
   }
 
   return (
-    <div className="brain-page">
-      <a className="brain-notes-link" href="/notes/">
-        <span>
-          <strong>Noesis Notes</strong>
-        </span>
-        <ExternalLink size={14} aria-hidden="true" />
-      </a>
+    <div className={`brain-page${editorOpen && editing && tab !== 'diary' ? ' brain-editor-open' : ''}`}>
       <div className="brain-page-bar">
         <div className="brain-page-tabs" role="tablist" aria-label="Note types">
           {TABS.filter(
@@ -283,12 +292,15 @@ export function SecondBrainPage({
           </span>
         ) : null}
         <span className="brain-page-bar-actions">
+          <button className="primary-button" onClick={startNew}>
+            <Plus size={15} /> Add note
+          </button>
           <button
             className="secondary-button"
             onClick={() => setCaptureOpen((value) => !value)}
             aria-expanded={captureOpen}
           >
-            <Upload size={14} /> Bring in notes
+            <Upload size={14} /> Import
           </button>
           <button
             className="secondary-button"
@@ -300,9 +312,9 @@ export function SecondBrainPage({
           <button className="secondary-button" onClick={onExport}>
             <Download size={14} /> Export
           </button>
-          <button className="primary-button" onClick={startNew}>
-            <Plus size={15} /> Add note
-          </button>
+          <a className="text-button brain-notes-link" href="/notes/">
+            Noesis Notes <ExternalLink size={14} aria-hidden="true" />
+          </a>
         </span>
       </div>
       {captureOpen ? (
@@ -509,6 +521,9 @@ export function SecondBrainPage({
             {editing ? (
               <>
                 <div className="brain-page-editor-head">
+                  <button className="text-button brain-back-to-list" onClick={() => setEditorOpen(false)}>
+                    <ArrowLeft size={16} /> Notes
+                  </button>
                   <span className="plan-pill">{selected ? KIND_LABEL[selected.kind] : 'New note'}</span>
                   <span className="brain-page-links">
                     {selected ? (

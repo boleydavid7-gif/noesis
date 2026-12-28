@@ -17,6 +17,7 @@ import {
   Lightbulb,
   Link2,
   MessageCircleQuestion,
+  PanelLeft,
   PanelRight,
   Pause,
   MoreHorizontal,
@@ -91,7 +92,7 @@ function highlightLook(theme: ReaderTheme): Record<string, string> {
     : { 'fill-opacity': '0.38', 'mix-blend-mode': 'multiply' }
 }
 // Phones get the full-screen reader with controls laid over the page (readerPhone.css).
-const PHONE_READER = '(max-width: 899px)'
+const PHONE_READER = '(max-width: 900px)'
 const onPhone = () => typeof window !== 'undefined' && window.matchMedia(PHONE_READER).matches
 export type NoteAction = 'highlight' | 'note' | 'question' | 'reflect' | 'connect'
 export type ReaderNoteHandler = (text: string, kind?: NoteAction, location?: BrainNoteLocation) => void
@@ -381,7 +382,8 @@ export function Reader({
     color?: HighlightColor
   } | null>(null)
   // The tools panel covers the page on a phone, so it starts closed there.
-  const [toolsOpen, setToolsOpen] = useState(() => window.matchMedia('(min-width: 1600px)').matches)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [contentsOpen, setContentsOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialSearch))
   const [searchTerm, setSearchTerm] = useState(initialSearch ?? '')
   const [searchOutcome, setSearchOutcome] = useState<{ query: string; hits: SearchHit[] }>({ query: '', hits: [] })
@@ -1507,7 +1509,7 @@ export function Reader({
   }
   const chapterLabel = chapterCount > 0 ? `${place.ordinal} of ${place.total}` : 'Opening'
   // Panels opened from the controls keep them in view.
-  const chromeShut = chromeHidden && !moreOpen && !searchOpen && !define && !translated && !footnote
+  const chromeShut = chromeHidden && !toolsOpen && !moreOpen && !searchOpen && !define && !translated && !footnote
   const bookNotes = notes.filter(
     (note) => note.bookId === book.id || note.source.toLowerCase().includes(book.title.toLowerCase()),
   )
@@ -1536,6 +1538,18 @@ export function Reader({
             </span>
           </div>
           <div className="reader-controls">
+            {book.format === 'epub' ? (
+              <button
+                className="icon-button reader-contents-toggle"
+                onClick={() => setContentsOpen((value) => !value)}
+                aria-label={contentsOpen ? 'Hide contents' : 'Show contents'}
+                aria-pressed={contentsOpen}
+                aria-controls="reader-contents-panel"
+                title={contentsOpen ? 'Hide contents' : 'Show contents'}
+              >
+                <PanelLeft size={17} />
+              </button>
+            ) : null}
             {book.format === 'epub' ? (
               <select
                 className="reader-contents-select"
@@ -1607,6 +1621,7 @@ export function Reader({
               onClick={() => setToolsOpen((value) => !value)}
               aria-label={toolsOpen ? 'Hide reading tools' : 'Show reading tools'}
               aria-pressed={toolsOpen}
+              aria-controls="reader-context-panel"
               title="Notes and Noema beside the page"
             >
               <PanelRight size={16} />
@@ -1862,6 +1877,7 @@ export function Reader({
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search this book"
+              aria-label="Search this book"
               autoFocus
             />
             <span>
@@ -1936,8 +1952,8 @@ export function Reader({
           </div>
         ) : null}
       </div>
-      <div className={'reader-workspace-grid' + (!toolsOpen ? ' reader-rail-off' : '')}>
-        <aside className="reader-chapter-rail" aria-label="Book contents">
+      <div className={'reader-workspace-grid' + (!toolsOpen ? ' reader-rail-off' : '') + (!contentsOpen || book.format !== 'epub' ? ' reader-contents-off' : '')}>
+        <aside id="reader-contents-panel" className="reader-chapter-rail" aria-label="Book contents">
           <div className="reader-rail-book">
             <BookCover book={book} compact />
             <div>
@@ -2186,7 +2202,13 @@ export function Reader({
             ) : null}
           </div>
         </div>
-        <aside className="reader-context-rail" aria-label="Reading context">
+        <aside id="reader-context-panel" className="reader-context-rail" aria-label="Reading context">
+          <div className="reader-context-mobile-head">
+            <strong>Reading tools</strong>
+            <button className="icon-button" onClick={() => setToolsOpen(false)} aria-label="Close reading tools">
+              <X size={18} />
+            </button>
+          </div>
           {study && onTopicNote ? (
             <StudyPanel study={study} onNote={(topic) => onTopicNote(topic, currentNoteLocation())} />
           ) : null}
@@ -2221,7 +2243,10 @@ export function Reader({
           <BookNotesBrowser
             notes={bookNotes}
             book={book}
-            onOpen={onOpenNote}
+            onOpen={(note) => {
+              onOpenNote(note)
+              if (onPhone()) setToolsOpen(false)
+            }}
             onRemove={onRemoveNote}
             onCopied={onCopied}
           />

@@ -481,3 +481,67 @@
   animation: none;
   transition: none;
 }
+
+/* First run follows the same system typography and surfaces as the reading app. */
+:root .intro-title {
+  font-family: var(--ll-sans);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-size: clamp(27px, 5vw, 36px);
+}
+:root .intro-title-big {
+  font-size: clamp(32px, 6vw, 44px);
+}
+:root .intro-mark {
+  width: 88px;
+  height: 88px;
+  border-radius: var(--ll-radius-md);
+}
+:root .intro-rows {
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-page);
+}
+:root .intro-tile {
+  background: var(--ll-inset);
+  color: var(--ll-lamp);
+}
+:root :is(.intro-primary, .intro-secondary) {
+  border-radius: var(--ll-radius-xs);
+  min-height: 44px;
+  font-size: 15px;
+}
+:root .intro-secondary {
+  border: 1px solid var(--ll-hair);
+}
+:root .intro-sibling {
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-xs);
+}
+@media (min-width: 901px) {
+  :root .intro {
+    background: var(--ll-mica-surface);
+    padding: 24px 0;
+  }
+  :root .intro-bar, :root .intro-body, :root .intro-foot {
+    width: min(calc(100% - 48px), 680px);
+    margin-inline: auto;
+    background: var(--ll-page);
+  }
+  :root .intro-bar {
+    border-radius: 12px 12px 0 0;
+    padding: 12px 20px 0;
+  }
+  :root .intro-foot {
+    border-radius: 0 0 12px 12px;
+    padding: 16px 28px 24px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  :root .intro-foot button {
+    width: min(100%, 190px);
+  }
+  :root .intro-page {
+    width: min(100%, 600px);
+  }
+}

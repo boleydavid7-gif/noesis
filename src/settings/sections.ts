@@ -21,10 +21,10 @@ export const SETTINGS_SECTIONS: Array<{
   },
   {
     id: 'appearance',
-    title: 'Look',
-    subtitle: 'Colors and pictures',
+    title: 'Appearance',
+    subtitle: 'Colors, sidebar picture and layout',
     icon: Palette,
-    keywords: 'accent color gold blue green rose scenery background motion compact banner sidebar picture theme',
+    keywords: 'accent color gold blue green rose background motion compact theme density sidebar picture wallpaper',
   },
   {
     id: 'library',

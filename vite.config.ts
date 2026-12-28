@@ -42,6 +42,17 @@ const ocrFiles = () => ({
   },
 })
 
+// Workers Builds runs the same build command on main and branch previews. Keep the
+// preview browser bundle away from config.ts's production Supabase fallback and OAuth clients.
+const isolatedPreview = Boolean(process.env.WORKERS_CI_BRANCH && process.env.WORKERS_CI_BRANCH !== 'main')
+if (isolatedPreview) {
+  process.env.VITE_SUPABASE_URL = 'https://noesis-preview.invalid'
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'local-preview-only'
+  process.env.VITE_GOOGLE_DRIVE_CLIENT_ID = ''
+  process.env.VITE_ONEDRIVE_CLIENT_ID = ''
+  process.env.VITE_DROPBOX_APP_KEY = ''
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), ocrFiles()],
