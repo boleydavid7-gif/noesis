@@ -580,7 +580,7 @@ const reef = (c) => {
   )
 }
 
-/** The default: the lake at sunset with mountains and pines, as the reading view shows it. */
+/** The default: the lake at the blue hour with mountains and pines, as the reading view shows it. */
 const lake = (c) => {
   const far = ridge(c, 0.5, 0.03, 111, [
     [0.4, 0.12, 0.14],
@@ -590,17 +590,17 @@ const lake = (c) => {
   return svg(
     c,
     `${sky(c, [
-      [0, '#0b1730'],
-      [0.35, '#2d3f72'],
-      [0.55, '#c98a6e'],
-      [0.62, '#f3bf82'],
+      [0, '#081428'],
+      [0.35, '#1d3a72'],
+      [0.55, '#5f86c4'],
+      [0.62, '#a9c4ea'],
     ])}
-  ${light(c, 0.64, 0.58, 22, '#fff1d2', '#ffc27a', 1.2)}
-  ${layer(c, far, { top: '#5a6a9a', foot: '#3a4670', rim: '#ffd9a8', rimOpacity: 0.6, opacity: 0.9 })}
-  ${mist(c, 0.6, 0.05, '#f0b98e', 0.35)}
-  ${layer(c, mid, { top: '#2d3a62', foot: '#1b2443', rim: '#f6c89a', rimOpacity: 0.35 })}
-  ${pines(c, mid, 117, 0.035, 34, { lit: '#26335a', shade: '#141c36', lightX: 0.64 })}
-  ${water(c, 0.66, { top: '#a36a5e', foot: '#0d1630', glow: '#ffc27a', glowX: 0.64, glowWidth: 0.14, line: '#ffe0b8' })}`,
+  ${light(c, 0.64, 0.58, 22, '#f4f8ff', '#cfe0ff', 1.1)}
+  ${layer(c, far, { top: '#4f6fa8', foot: '#2f4a80', rim: '#e2ecff', rimOpacity: 0.6, opacity: 0.9 })}
+  ${mist(c, 0.6, 0.05, '#c8daf6', 0.35)}
+  ${layer(c, mid, { top: '#24406e', foot: '#152a4e', rim: '#d6e4ff', rimOpacity: 0.35 })}
+  ${pines(c, mid, 117, 0.035, 34, { lit: '#1e3a66', shade: '#0f2140', lightX: 0.64 })}
+  ${water(c, 0.66, { top: '#3f639e', foot: '#08142c', glow: '#dbe8ff', glowX: 0.64, glowWidth: 0.12, line: '#e2ecff' })}`,
   )
 }
 
