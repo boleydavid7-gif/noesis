@@ -17,6 +17,7 @@ import {
   Lightbulb,
   Link2,
   MessageCircleQuestion,
+  PanelLeft,
   PanelRight,
   Pause,
   MoreHorizontal,
@@ -381,7 +382,8 @@ export function Reader({
     color?: HighlightColor
   } | null>(null)
   // The tools panel covers the page on a phone, so it starts closed there.
-  const [toolsOpen, setToolsOpen] = useState(() => window.matchMedia('(min-width: 1600px)').matches)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [contentsOpen, setContentsOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialSearch))
   const [searchTerm, setSearchTerm] = useState(initialSearch ?? '')
   const [searchOutcome, setSearchOutcome] = useState<{ query: string; hits: SearchHit[] }>({ query: '', hits: [] })
@@ -1537,6 +1539,17 @@ export function Reader({
           </div>
           <div className="reader-controls">
             {book.format === 'epub' ? (
+              <button
+                className="icon-button reader-contents-toggle"
+                onClick={() => setContentsOpen((value) => !value)}
+                aria-label={contentsOpen ? 'Hide contents' : 'Show contents'}
+                aria-pressed={contentsOpen}
+                title={contentsOpen ? 'Hide contents' : 'Show contents'}
+              >
+                <PanelLeft size={17} />
+              </button>
+            ) : null}
+            {book.format === 'epub' ? (
               <select
                 className="reader-contents-select"
                 value={currentChapter.href}
@@ -1862,6 +1875,7 @@ export function Reader({
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search this book"
+              aria-label="Search this book"
               autoFocus
             />
             <span>
@@ -1936,7 +1950,7 @@ export function Reader({
           </div>
         ) : null}
       </div>
-      <div className={'reader-workspace-grid' + (!toolsOpen ? ' reader-rail-off' : '')}>
+      <div className={'reader-workspace-grid' + (!toolsOpen ? ' reader-rail-off' : '') + (!contentsOpen || book.format !== 'epub' ? ' reader-contents-off' : '')}>
         <aside className="reader-chapter-rail" aria-label="Book contents">
           <div className="reader-rail-book">
             <BookCover book={book} compact />

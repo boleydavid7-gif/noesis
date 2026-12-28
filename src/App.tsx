@@ -353,16 +353,6 @@ function NoesisMark({ size = 22, color = 'currentColor' }: { size?: number; colo
   )
 }
 
-function ProgressRing({ value }: { value: number }) {
-  return (
-    <div
-      className="progress-ring"
-      style={{ '--progress': `${Math.max(0, Math.min(100, value)) * 3.6}deg` } as React.CSSProperties}
-    >
-      <span>{Math.round(value)}%</span>
-    </div>
-  )
-}
 
 function App() {
   const [books, setBooks] = useState<LibraryBook[]>(() => readLibraryBooks())
@@ -2677,7 +2667,7 @@ function App() {
   }
   function libraryPage() {
     return (
-      <Page title="My library" subtitle={`${books.length} ${books.length === 1 ? 'title' : 'titles'}`}>
+      <Page title="My library" subtitle="">
         <div
           className="library-drop"
           onDragOver={(event) => {
@@ -2689,7 +2679,17 @@ function App() {
             void importFiles([...event.dataTransfer.files])
           }}
         >
-          <div className="page-toolbar">
+          <div className="page-toolbar library-command-bar" role="group" aria-label="Library commands">
+            <div className="page-toolbar-actions">
+              <button className="primary-button" onClick={() => fileInput.current?.click()}>
+                <Plus size={16} /> Add books
+              </button>
+              {learner ? (
+                <button className="secondary-button" onClick={() => folderInput.current?.click()}>
+                  <Folder size={15} /> Add folder
+                </button>
+              ) : null}
+            </div>
             <div className="field-with-icon">
               <Search size={15} />
               <input
@@ -2698,16 +2698,6 @@ function App() {
                 placeholder="Search your library"
                 aria-label="Search your library"
               />
-            </div>
-            <div className="page-toolbar-actions">
-              <button className="primary-button" onClick={() => fileInput.current?.click()}>
-                <Upload size={15} /> Add books
-              </button>
-              {learner ? (
-                <button className="secondary-button" onClick={() => folderInput.current?.click()}>
-                  <Folder size={15} /> Add a folder
-                </button>
-              ) : null}
             </div>
           </div>
           {dupes.length > 0 ? (
@@ -3661,7 +3651,7 @@ function App() {
       <div className="empty-state">Choose a page from the navigation.</div>
     )
   return (
-    <div className="app-shell fluent-reader-shell">
+    <div className={`app-shell fluent-reader-shell${selectedBook && activeNav === 'Read' ? ' fluent-reading-workspace' : ''}`}>
       <div className="ambient ambient-top" />
       <div className="ambient ambient-bottom" />
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
@@ -4656,6 +4646,13 @@ function BookSection({
   onEdit?: (book: LibraryBook) => void
 }) {
   const wide = useWideScreen()
+  const [detailsOpen, setDetailsOpen] = useState(() => {
+    try {
+      return localStorage.getItem('noesis:library-details') === 'true'
+    } catch {
+      return false
+    }
+  })
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [chosenView, setChosenView] = useState<BookView>(readBookView)
   const view: BookView = views ? chosenView : 'grid'
@@ -4664,7 +4661,7 @@ function BookSection({
     writeBookView(next)
   }
   // On a wide screen a click shows the book's details beside the shelf; Open reads it.
-  const split = Boolean(detailPane) && wide
+  const split = Boolean(detailPane) && wide && detailsOpen
   const preview = split ? (books.find((book) => book.id === previewId) ?? books[0]) : undefined
   const open = (book: LibraryBook) => (split && book.format !== 'external' ? setPreviewId(book.id) : onOpen(book))
   const actions = (book: LibraryBook) => (
@@ -4702,6 +4699,7 @@ function BookSection({
       <div className="section-heading">
         <div>
           <h2>{title}</h2>
+          {views ? <p className="library-count">{books.length} {books.length === 1 ? 'title' : 'titles'}</p> : null}
         </div>
         <div className="section-tools">
           {books.length > 1 ? sort : null}
@@ -4722,6 +4720,25 @@ function BookSection({
               ))}
             </div>
           ) : null}
+          {detailPane && wide && books.length > 0 ? (
+            <button
+              className="icon-button library-details-toggle"
+              aria-label={split ? 'Hide book details' : 'Show book details'}
+              aria-pressed={split}
+              title={split ? 'Hide book details' : 'Show book details'}
+              onClick={() => {
+                const next = !detailsOpen
+                setDetailsOpen(next)
+                try {
+                  localStorage.setItem('noesis:library-details', String(next))
+                } catch {
+                  // Keep the choice for this visit.
+                }
+              }}
+            >
+              <PanelRight size={16} />
+            </button>
+          ) : null}
           {onImport ? (
             <button className="text-button" onClick={onImport}>
               {importLabel} {importLabel === 'Import' ? <Upload size={14} /> : <Plus size={14} />}
@@ -4738,7 +4755,7 @@ function BookSection({
             <ul className="book-list">
               {books.map((book) => (
                 <li className={'book-row' + (preview?.id === book.id ? ' book-row-selected' : '')} key={book.id}>
-                  <button className="book-row-main" onClick={() => open(book)}>
+                  <button className="book-row-main" onClick={() => open(book)} aria-pressed={split ? preview?.id === book.id : undefined} onDoubleClick={() => { if (split) onOpen(book) }}>
                     <span className="book-row-cover">
                       <BookCover book={book} compact />
                     </span>
@@ -4777,6 +4794,8 @@ function BookSection({
                   <button
                     className="book-card"
                     onClick={() => open(book)}
+                    aria-pressed={split ? preview?.id === book.id : undefined}
+                    onDoubleClick={() => { if (split) onOpen(book) }}
                     title={
                       book.format === 'external' && book.externalUrl
                         ? `Open at ${linkLabel(book.externalUrl)}`
@@ -4785,7 +4804,6 @@ function BookSection({
                   >
                     <div className="book-card-cover">
                       <BookCover book={book} compact />
-                      {book.format === 'external' ? null : <ProgressRing value={book.progress} />}
                       {book.cloudAt ? (
                         <span
                           className="book-cloud-mark"
@@ -4812,9 +4830,14 @@ function BookSection({
                     </div>
                     <div className="book-card-title">{book.title}</div>
                     <div className="book-card-author">{book.author}</div>
-                    {view === 'large' && book.format !== 'external' ? (
-                      <div className="book-card-progress" aria-hidden="true">
-                        <span style={{ width: `${Math.round(book.progress)}%` }} />
+                    {book.format !== 'external' ? (
+                      <div className="catalog-reading-status">
+                        {book.finished ? 'Read' : book.progress > 0 ? `${Math.round(book.progress)}% read` : 'Not started'}
+                        {book.progress > 0 && !book.finished ? (
+                          <div className="book-card-progress" aria-hidden="true">
+                            <span style={{ width: `${Math.round(book.progress)}%` }} />
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                     {book.review ? (
@@ -4899,7 +4922,7 @@ function BookSection({
   )
 }
 function useWideScreen() {
-  const query = '(min-width: 1000px)'
+  const query = '(min-width: 1280px)'
   const [wide, setWide] = useState(() => window.matchMedia(query).matches)
   useEffect(() => {
     const list = window.matchMedia(query)
