@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { Group, Row, Segmented, Toggle } from './settings/controls'
 import { LibraryChooser } from './PublicLibrary'
 import { clearCustomFont, customFontName, saveCustomFont } from './lib/customFont'
 import { canEmbedOnDevice } from './lib/embeddings'
+import { SCENES, IMAGE_PRESETS, readImages, saveImage, applySidebarImage, shrinkPicture } from './lib/images'
 import { SETTINGS_SECTIONS, normalizeSection, type SettingsSectionId } from './settings/sections'
 import {
   ACCENTS,
@@ -405,6 +406,14 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
           ))}
         </div>
       </Row>
+      <Row title="Sidebar picture">
+        <Toggle
+          checked={appearance.scenery}
+          onChange={(value) => set('appearance', 'scenery', value)}
+          label="Show sidebar picture"
+        />
+      </Row>
+      {appearance.scenery ? <SidebarImagePicker /> : null}
       <details className="settings-more">
         <summary>More</summary>
         <Row title="Reduce motion">
@@ -423,6 +432,57 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
         </Row>
       </details>
     </Group>
+  )
+}
+
+function SidebarImagePicker() {
+  const [current, setCurrent] = useState(() => readImages().sidebar)
+  const [note, setNote] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const choose = (value: string | null) => {
+    if (!saveImage('sidebar', value)) {
+      setNote('That picture is too large to keep on this device. Try a smaller one.')
+      return
+    }
+    setNote('')
+    setCurrent(value ?? undefined)
+    applySidebarImage()
+  }
+  return (
+    <Row title="Choose picture">
+      <div className="image-picker sidebar-picture-picker">
+        <div className="image-picker-options">
+          <button type="button" className={!current ? 'image-option image-option-on' : 'image-option'} aria-pressed={!current} onClick={() => choose(null)}>
+            Original
+          </button>
+          {SCENES.map((scene) => (
+            <button
+              key={scene.id}
+              type="button"
+              aria-label={scene.label}
+              title={scene.label}
+              className={current === scene.id ? 'image-option image-option-on' : 'image-option'}
+              aria-pressed={current === scene.id}
+              style={{ background: `center bottom / cover url("${scene.sidebar}")`, minWidth: 56, height: 64 }}
+              onClick={() => choose(scene.id)}
+            />
+          ))}
+          {IMAGE_PRESETS.map((preset) => (
+            <button key={preset.id} type="button" aria-label={preset.label} title={preset.label}
+              className={current === preset.id ? 'image-option image-option-on' : 'image-option'}
+              aria-pressed={current === preset.id} style={{ background: preset.css }} onClick={() => choose(preset.id)} />
+          ))}
+          <button type="button" className={current?.startsWith('data:') ? 'image-option image-option-on' : 'image-option'}
+            onClick={() => input.current?.click()}>Upload</button>
+          <input ref={input} type="file" accept="image/*" hidden onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void shrinkPicture(file).then(choose, () => setNote('That file could not be read as a picture.'))
+          }} />
+        </div>
+        {note ? <small role="status">{note}</small> : null}
+      </div>
+    </Row>
   )
 }
 

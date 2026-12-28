@@ -22,9 +22,9 @@ export const SETTINGS_SECTIONS: Array<{
   {
     id: 'appearance',
     title: 'Appearance',
-    subtitle: 'Colors, layout and motion',
+    subtitle: 'Colors, sidebar picture and layout',
     icon: Palette,
-    keywords: 'accent color gold blue green rose background motion compact theme density',
+    keywords: 'accent color gold blue green rose background motion compact theme density sidebar picture wallpaper',
   },
   {
     id: 'library',

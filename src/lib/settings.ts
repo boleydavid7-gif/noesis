@@ -121,7 +121,7 @@ export const ACCENTS: Record<
 > = {
   gold: {
     label: 'Gold',
-    main: '#c7a36a',
+    main: '#d5b477',
     soft: '#ead4a2',
     light: '#e2bc69',
     fill: '#b48b4e',
@@ -131,7 +131,7 @@ export const ACCENTS: Record<
   },
   ember: {
     label: 'Ember',
-    main: '#ffa47a',
+    main: '#e79a76',
     soft: '#ffcab3',
     light: '#ffb28e',
     fill: '#c7805f',
@@ -141,7 +141,7 @@ export const ACCENTS: Record<
   },
   rose: {
     label: 'Rose',
-    main: '#fba0b0',
+    main: '#e89aaf',
     soft: '#fec7cf',
     light: '#fcaebc',
     fill: '#c47d89',
@@ -151,7 +151,7 @@ export const ACCENTS: Record<
   },
   heather: {
     label: 'Heather',
-    main: '#d8abe2',
+    main: '#bca6eb',
     soft: '#e8cdee',
     light: '#deb8e6',
     fill: '#a885b0',
@@ -161,7 +161,7 @@ export const ACCENTS: Record<
   },
   ink: {
     label: 'Ink',
-    main: '#9bbeff',
+    main: '#76b9ed',
     soft: '#c3d8ff',
     light: '#aac8ff',
     fill: '#7994c7',
@@ -171,7 +171,7 @@ export const ACCENTS: Record<
   },
   tide: {
     label: 'Tide',
-    main: '#71cfd9',
+    main: '#68c6c0',
     soft: '#aee2e8',
     light: '#86d6df',
     fill: '#58a1a9',
@@ -181,7 +181,7 @@ export const ACCENTS: Record<
   },
   sage: {
     label: 'Sage',
-    main: '#9ccd9c',
+    main: '#8cc69b',
     soft: '#c3e1c3',
     light: '#abd4ab',
     fill: '#7aa07a',
@@ -191,7 +191,7 @@ export const ACCENTS: Record<
   },
   pewter: {
     label: 'Pewter',
-    main: '#c5bcb1',
+    main: '#b5bdc8',
     soft: '#dcd7d0',
     light: '#cec6bd',
     fill: '#9a938a',

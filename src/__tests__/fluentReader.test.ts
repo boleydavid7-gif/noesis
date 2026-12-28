@@ -13,17 +13,19 @@ describe('Fluent reader design contracts', () => {
   it('only uses defined Lamplight and shared control tokens', () => {
     const vars = new Set(Object.keys(noesisVars(noesisScheme('gold', 'midnight'))))
     for (const css of [tokens, finish, shell, legacy, design]) {
-      for (const match of css.matchAll(/(--[\\w-]+)\\s*:/g)) vars.add(match[1])
+      for (const match of css.matchAll(/(--[\w-]+)\s*:/g)) vars.add(match[1])
     }
-    const missing = [...new Set([...shell.matchAll(/var\\((--(?:ll|nx)-[\\w-]+)\\s*\\)/g)].map((m) => m[1]))]
+    const missing = [...new Set([...shell.matchAll(/var\((--(?:ll|nx)-[\w-]+)\s*\)/g)].map((m) => m[1]))]
       .filter((key) => !vars.has(key))
     expect(missing).toEqual([])
   })
 
-  it('does not load scenic or hero images in the application shell', () => {
-    expect([legacy, design, finish, shell, app].join('\\n')).not.toMatch(/\\/noesis-(hero|header|sidebar)\\.(jpg|webp)/)
+  it('keeps the top and Home image-free while allowing sidebar artwork', () => {
+    expect([legacy, design, finish, shell, app].join('\n')).not.toMatch(/\/noesis-(hero|header)\.(jpg|webp)/)
     expect(app).not.toContain('noesisWallpaper(')
     expect(legacy).not.toContain('.no-scenery .app-shell')
+    expect(app).toContain('applySidebarImage(root)')
+    expect(shell).toContain('.sidebar-with-picture .sidebar-image')
   })
 
   it('keeps phone reader breakpoints aligned and provides the reading tools panel', () => {

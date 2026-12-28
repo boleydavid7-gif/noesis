@@ -94,6 +94,7 @@ import {
 import { LibraryFolderPicker } from './LibraryFolderPicker'
 import { Reader, type NoteAction, type ReaderTutorContext, type TutorHandler } from './Reader'
 import { useLatest } from './lib/useLatest'
+import { applySidebarImage } from './lib/images'
 import { moveTo, oneAtATime, tap } from './lib/device'
 import { cloudLabel, downloadById, filesInFolder } from './lib/cloudFind'
 import {
@@ -745,6 +746,7 @@ function App() {
       root.style.removeProperty(key)
     }
     for (const [key, value] of Object.entries(vars)) root.style.setProperty(key, value)
+    applySidebarImage(root)
   }, [settings])
   useEffect(() => {
     const count = dueCount
@@ -3644,7 +3646,8 @@ function App() {
     )
   return (
     <div className={`app-shell fluent-reader-shell${selectedBook && activeNav === 'Read' ? ' fluent-reading-workspace' : ''}`}>
-      <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
+      <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}${settings.appearance.scenery ? ' sidebar-with-picture' : ''}`}>
+        {settings.appearance.scenery ? <div className="sidebar-image" aria-hidden="true" /> : null}
         <div className="sidebar-content">
           <div className="brand-row brand-lockup">
             <NoesisMark size={32} color="var(--mark-accent, #d5ab61)" />

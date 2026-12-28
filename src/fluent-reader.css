@@ -1,4 +1,4 @@
-/* Fluent reader shell. App chrome uses the room and lamp; only reading content supplies artwork. */
+/* Fluent reader shell. Manual colors and optional sidebar artwork are independent. */
 :root .fluent-reader-shell {
   background: var(--ll-mica-surface);
 }
@@ -15,9 +15,33 @@
 }
 
 :root .fluent-reader-shell .sidebar::after,
-:root .fluent-reader-shell .sidebar-image,
 :root .fluent-reader-shell .ambient {
   display: none;
+}
+
+:root .fluent-reader-shell .sidebar-with-picture .sidebar-image {
+  display: block;
+  background: var(--img-sidebar, url('/noesis-sidebar.webp')) center bottom / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent 8%, #000 65%);
+  mask-image: linear-gradient(180deg, transparent 8%, #000 65%);
+  opacity: 0.42;
+  filter: none;
+  box-shadow: none;
+}
+:root .fluent-reader-shell .sidebar-with-picture::after {
+  display: block;
+  background: linear-gradient(180deg, var(--ll-mica-surface) 0%, color-mix(in srgb, var(--ll-mica-surface) 78%, transparent) 40%, color-mix(in srgb, var(--ll-mica-surface) 25%, transparent) 72%, var(--ll-mica-surface) 100%);
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root .fluent-reader-shell .sidebar-with-picture .sidebar-image {
+    opacity: 0.12;
+  }
+}
+@media (forced-colors: active) {
+  :root .fluent-reader-shell .sidebar-with-picture .sidebar-image,
+  :root .fluent-reader-shell .sidebar-with-picture::after {
+    display: none;
+  }
 }
 
 :root .fluent-reader-shell .brand-lockup {

@@ -107,6 +107,17 @@ export function applyImages(root: HTMLElement = document.documentElement): void 
   }
 }
 
+// The reader only applies sidebar artwork. Older banner preferences remain saved but inactive.
+export function applySidebarImage(root: HTMLElement = document.documentElement): void {
+  const saved = readImages()
+  const css = saved.sidebar ? cssForImage(saved.sidebar, 'sidebar') : undefined
+  root.style.removeProperty('--img-banner')
+  if (css) root.style.setProperty('--img-sidebar', css)
+  else root.style.removeProperty('--img-sidebar')
+  root.style.removeProperty('--sidebar-mask')
+  root.style.removeProperty('--sidebar-shade')
+}
+
 // Shrinks a chosen photo so it fits in local storage.
 export async function shrinkPicture(file: File, maxWidth = 1600): Promise<string> {
   const bitmap = await createImageBitmap(file)

@@ -167,11 +167,11 @@ export function makeScheme(room: RoomSeed, lamp: LampSeed, mode: Mode, depth: De
   const tones =
     deep && dark
       ? {
-          wall: oklch(0.12, c * 1.1, h),
-          page: oklch(0.15, c * 1.15, h),
-          card: oklch(0.195, c * 1.05, h),
-          inset: oklch(0.235, c, h),
-          raised: oklch(0.275, c, h),
+          wall: oklch(0.205, c, h),
+          page: oklch(0.235, c, h),
+          card: oklch(0.275, c, h),
+          inset: oklch(0.31, c, h),
+          raised: oklch(0.345, c, h),
         }
       : dark
         ? {
@@ -224,7 +224,7 @@ export function makeScheme(room: RoomSeed, lamp: LampSeed, mode: Mode, depth: De
   // bar reads as part of the room rather than a pane of frosted glass. Blur renders unevenly on phones; this never does.
   const mica =
     deep && dark
-      ? oklch(0.17, c * 1.6 + 0.006, h)
+      ? oklch(0.225, c * 1.15 + 0.003, h)
       : dark
         ? oklch(0.195, c * 1.6 + 0.006, h)
         : oklch(0.978, c * 1.4 + 0.006, h)
