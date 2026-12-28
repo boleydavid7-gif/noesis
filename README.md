@@ -49,11 +49,11 @@ again. The reader saves its CFI and percentage as you move through a book.
 Explore searches Open Library, Project Gutenberg, OpenAlex, and Internet
 Archive. Downloadable files are imported locally; borrowed or hosted items open
 their official reader inside Noesis with a source-page fallback. Notes persist
-in the browser and sync to Supabase after email sign-in. Cloud Backup can
+in the browser and sync to Supabase after sign-in. Settings can
 connect a signed-in learner's own Google Drive, OneDrive, or Dropbox through
-OAuth. Noesis stores a manifest plus separate EPUB files in that provider and
-merges changes when the learner signs in on another device. A ZIP is available
-only as an optional manual export; it is not the live cloud format. Noesis
+OAuth. Noesis stores a manifest plus separate book files in that provider and
+merges changes when the learner signs in on another device. A backup file (a ZIP,
+or the same locked with a passphrase) is an optional manual export. Noesis
 keeps `GEMINI_API_KEY` on the Worker.
 
 ## Direction
@@ -82,15 +82,19 @@ This repository uses a static-assets Worker. Keep the build command as
 `src/worker.ts` (`GEMINI_MODELS`: Gemini 3.5 Flash-Lite, the balance of quality and cost, then the cheaper 2.5 Flash-Lite);
 no setting or person chooses it. Set
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build variables and
-enable email/password accounts in Supabase. Anonymous sign-in is optional for
-local-first use; a learner can create an account from the Account page. Apply
-the knowledge migration in `supabase/migrations/` to enable note sync.
+enable email/password accounts in Supabase. Guests keep everything on the device; an
+anonymous session is made only when a guest asks Noema and agrees, so anonymous
+sign-in is needed only for that. Apply every migration in `supabase/migrations/`, in order,
+**before** deploying the Worker that goes with it.
 
 For personal cloud sync, add these public build variables in Cloudflare when
 you configure the corresponding OAuth apps: `VITE_GOOGLE_DRIVE_CLIENT_ID`,
 `VITE_ONEDRIVE_CLIENT_ID`, and `VITE_DROPBOX_APP_KEY`. Noesis never receives the
-provider password or client secret. Connect the provider from Cloud Backup after
-signing in. A ZIP export remains available for one-off manual transfers.
+provider password. The Worker holds the client secrets (`GOOGLE_DRIVE_CLIENT_SECRET`,
+`ONEDRIVE_CLIENT_SECRET`) and exchanges and renews codes with them for signed-in people
+(`/api/cloud-token`); it stores no tokens, which stay in the browser. Google is asked for
+`drive.file`, and `drive.readonly` only when someone chooses a library folder; Microsoft for
+`Files.ReadWrite.AppFolder offline_access`, and `Files.Read` in the same case.
 
 ### OAuth redirect URIs
 
@@ -105,18 +109,24 @@ adding your local one (for example `http://localhost:5173`) as well:
 | OneDrive     | `https://YOUR-NOESIS-HOST/oauth/onedrive`     |
 | Dropbox      | `https://YOUR-NOESIS-HOST/oauth/dropbox`      |
 
-For OneDrive, register it in Microsoft Entra under Authentication as a
-"Single-page application" platform URI and enable the implicit grant for access
-tokens.
+For OneDrive, register it in Microsoft Entra under Authentication as a "Web"
+platform URI when `ONEDRIVE_CLIENT_SECRET` is set (otherwise as a "Single-page
+application"). Leave the implicit grant off: Noesis uses the code flow with PKCE.
 
-### Worker protection
+### Security
 
-`/api/tutor`, `/api/search`, and `/api/resource` are rate limited per client
-(best effort, per Worker isolate; add a Cloudflare rate-limiting rule for a hard
-limit). Set `TUTOR_REQUIRE_AUTH=true` as a Worker variable to require a valid
-Supabase session before Noema calls Gemini. `/api/models` returns 404 unless
-`ADMIN_TOKEN` is set and sent as `x-admin-token`. `/api/resource` follows
-redirects only to allowlisted hosts and refuses files over 80 MB.
+`docs/SECURITY_REPORT.md` has the audit, its evidence, what remains, and the production steps.
+
+- **Headers** (`public/_headers`): Content-Security-Policy, HSTS, nosniff, referrer and permissions policies. Only
+  Noesis itself and `https://proairetos.com` may frame it. A new outside script, worker or frame needs an entry there.
+- **Limits**: `API_LIMIT` and `STRICT_LIMIT` in `wrangler.jsonc` (Cloudflare rate limiting), plus limits kept in the
+  database for sign-in and guests.
+- **Noema** always needs a session, and refuses when the allowance cannot be checked. `/api/models` returns 404 unless
+  `ADMIN_TOKEN` is set and sent as `x-admin-token`.
+- **Outside addresses** go through `fetchPublic` in `src/workerSafe.ts`, never plain `fetch`, when a person or a page
+  supplied them.
+- **Accounts on one device** each have their own storage (`src/lib/profile.ts`). Use `store` from there, not
+  `localStorage`, and `profileDatabase()` for IndexedDB names.
 
 ### Passkeys and review reminders
 
@@ -127,8 +137,9 @@ sign-in; it is never sent to the app.
 
 - **Passkeys** (Account): sign in with Face ID, a fingerprint or the device's PIN. A passkey is offered in the email
   field's suggestions and by "Sign in with a passkey". Signed in, Account lists them with Add a passkey and Remove.
-  The Worker checks the passkey's signature (`/api/passkey/begin`, `/api/passkey/finish`) and returns a one-time
-  sign-in; no email is sent. Passkeys belong to the site they were made on.
+  The Worker makes the challenges and verifies both registration (`register-begin`, `register-finish`) and sign-in
+  (`begin`, `finish`) with SimpleWebAuthn, then returns a one-time sign-in; no email is sent. Passkeys added before the
+  server verified registration must be added again. Passkeys belong to the site they were made on.
 - **Review reminders with Noesis closed**: generate keys once with `npx web-push generate-vapid-keys`, then add the
   Worker variable `VAPID_PUBLIC_KEY`, and the secrets `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (for example
   `mailto:you@example.com`). `wrangler.jsonc` runs the Worker every 15 minutes (`triggers.crons`); it sends one
@@ -140,7 +151,8 @@ sign-in; it is never sent to the app.
 Everyone signed in may ask Noema 15 times a month; Noesis Plus ($5.99 a month or $49.99 a year, the first 7 days
 free) raises that to 300. Every AI route counts one use (`takeNoema` in `src/workerPlus.ts`, called by `guardAi`).
 Prices, the free week and the two allowances are fixed in `workerPlus.ts`; the app reads them from `GET /api/plus`.
-Until the steps below are done, Noema is not counted and Subscribe says subscriptions aren't available yet.
+Until the first step below is done Noema refuses to answer, and until the rest are Subscribe says subscriptions aren't
+available yet.
 
 1. Apply `supabase/migrations/20261029000000_noesis_plus.sql` (tables `noesis_plus`, `noesis_noema_use` and the
    counting function, callable only with the service role). `SUPABASE_SERVICE_ROLE_KEY` must already be a Worker secret.

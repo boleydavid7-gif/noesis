@@ -77,9 +77,13 @@ export async function updatePassword(password: string): Promise<void> {
  * sign-in is still taken off this device, and false says the server has not heard.
  */
 export async function signOut(): Promise<boolean> {
-  const result = await getAuthClient().auth.signOut({ scope: 'local' }).catch(() => ({ error: true }))
+  const result = await getAuthClient()
+    .auth.signOut({ scope: 'local' })
+    .catch(() => ({ error: true }))
   if (!result.error) return true
-  await getAuthClient().auth.stopAutoRefresh().catch(() => undefined)
+  await getAuthClient()
+    .auth.stopAutoRefresh()
+    .catch(() => undefined)
   localStorage.removeItem(sessionKey())
   return false
 }

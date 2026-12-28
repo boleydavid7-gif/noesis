@@ -59,7 +59,7 @@ export function activeProfile(): string {
 }
 
 /** For tests: works as this profile from here on, or decides again when none is given. */
-export function useProfileForTests(profile?: string): void {
+export function setProfileForTests(profile?: string): void {
   active = profile
 }
 

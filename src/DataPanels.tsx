@@ -6,7 +6,14 @@ import { Group, Row } from './settings/controls'
 import { createBackup, isLocked, openBackup, saveBackupFile, type OpenedBackup } from './lib/backup'
 import { PASSPHRASE_MIN } from './lib/lockedFile'
 import { deleteAccount, getCurrentSession, signInWithPassword, signOutElsewhere } from './lib/auth'
-import { addGuestData, answerOffer, describeHoldings, guestHoldings, offerAnswered, type GuestHoldings } from './lib/guestData'
+import {
+  addGuestData,
+  answerOffer,
+  describeHoldings,
+  guestHoldings,
+  offerAnswered,
+  type GuestHoldings,
+} from './lib/guestData'
 import { holdPage } from './lib/profile'
 import { deleteGuestCopy, hasGuestCopy } from './lib/knowledge'
 
@@ -64,7 +71,10 @@ export function BackupRows(props: {
 
   return (
     <>
-      <Row title="Export a backup" detail="Your library, notes and the book files on this device. The ZIP is not encrypted.">
+      <Row
+        title="Export a backup"
+        detail="Your library, notes and the book files on this device. The ZIP is not encrypted."
+      >
         <button className="secondary-button" disabled={busy} onClick={() => void exportNow()}>
           <Download size={15} /> Export
         </button>
@@ -239,51 +249,51 @@ export function AccountSafety(props: { email?: string; plus: boolean; onDeleted:
   }
   return (
     <div id="settings-security">
-    <Group title="Security">
-      <Row title="Other devices" detail="Each is signed out within the hour.">
-        <button
-          className="secondary-button"
-          onClick={() =>
-            void signOutElsewhere().then(
-              () => props.onNotice('Your other devices are being signed out.'),
-              (reason: unknown) => props.onNotice(said(reason, 'Could not sign out your other devices.')),
-            )
-          }
-        >
-          Sign out
-        </button>
-      </Row>
-      <Row title="Delete my account">
-        <button
-          className="secondary-button setting-danger"
-          aria-expanded={deleting}
-          onClick={() => setDeleting(!deleting)}
-        >
-          Delete
-        </button>
-      </Row>
-      {deleting ? (
-        <form className="data-form" onSubmit={(event) => void remove(event)}>
-          <p className="setting-note">
-            Deletes your account, everything synced to it and this device’s copy of it
-            {props.plus ? ', and ends Noesis Plus' : ''}. Files in your own cloud storage stay. This cannot be undone, so
-            export a backup first if you want one.
-          </p>
-          <label>
-            Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          <button className="secondary-button setting-danger" type="submit" disabled={busy}>
-            {busy ? 'Deleting…' : 'Delete my account'}
+      <Group title="Security">
+        <Row title="Other devices" detail="Each is signed out within the hour.">
+          <button
+            className="secondary-button"
+            onClick={() =>
+              void signOutElsewhere().then(
+                () => props.onNotice('Your other devices are being signed out.'),
+                (reason: unknown) => props.onNotice(said(reason, 'Could not sign out your other devices.')),
+              )
+            }
+          >
+            Sign out
           </button>
-        </form>
-      ) : null}
-    </Group>
+        </Row>
+        <Row title="Delete my account">
+          <button
+            className="secondary-button setting-danger"
+            aria-expanded={deleting}
+            onClick={() => setDeleting(!deleting)}
+          >
+            Delete
+          </button>
+        </Row>
+        {deleting ? (
+          <form className="data-form" onSubmit={(event) => void remove(event)}>
+            <p className="setting-note">
+              Deletes your account, everything synced to it and this device’s copy of it
+              {props.plus ? ', and ends Noesis Plus' : ''}. Files in your own cloud storage stay. This cannot be undone,
+              so export a backup first if you want one.
+            </p>
+            <label>
+              Password
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <button className="secondary-button setting-danger" type="submit" disabled={busy}>
+              {busy ? 'Deleting…' : 'Delete my account'}
+            </button>
+          </form>
+        ) : null}
+      </Group>
     </div>
   )
 }

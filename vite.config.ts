@@ -42,6 +42,23 @@ const ocrFiles = () => ({
   },
 })
 
+// The store apps open the built pages from inside the app, where no server adds headers (public/_headers), so the rule
+// that matters most is in the page as well. Left out while developing: Vite's own page script is inline.
+const scriptRule = () => ({
+  name: 'script-rule',
+  apply: 'build' as const,
+  transformIndexHtml: () => [
+    {
+      tag: 'meta',
+      attrs: {
+        'http-equiv': 'Content-Security-Policy',
+        content: "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'",
+      },
+      injectTo: 'head-prepend' as const,
+    },
+  ],
+})
+
 // Workers Builds runs the same build command on main and branch previews. Keep the
 // preview browser bundle away from config.ts's production Supabase fallback and OAuth clients.
 const isolatedPreview = Boolean(process.env.WORKERS_CI_BRANCH && process.env.WORKERS_CI_BRANCH !== 'main')
@@ -55,7 +72,7 @@ if (isolatedPreview) {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), ocrFiles()],
+  plugins: [react(), ocrFiles(), scriptRule()],
   // Two pages: Noesis, and Noesis Notes at /notes/.
   build: {
     rollupOptions: {

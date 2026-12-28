@@ -9,7 +9,8 @@ const REMOVE = 'script,iframe,frame,object,embed,applet,portal,noscript,meta[htt
 const LOADS = ['src', 'poster', 'data', 'background', 'srcset']
 const XLINK = 'http://www.w3.org/1999/xlink'
 /** An address with a scheme or a host of its own, other than the book's own unpacked files. */
-const outside = (value: string) => /^\s*(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(value) && !/^\s*(?:blob:|data:(?:image|font|audio|video)\/)/i.test(value)
+const outside = (value: string) =>
+  /^\s*(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(value) && !/^\s*(?:blob:|data:(?:image|font|audio|video)\/)/i.test(value)
 const runs = (value: string) =>
   // eslint-disable-next-line no-control-regex
   /^(?:javascript|vbscript|data):/i.test(value.replace(/[\x00-\x20]+/g, ''))
@@ -18,7 +19,18 @@ export function makePageSafe(document: Document): void {
   const root = document.documentElement
   if (!root) return
   // By local name as well, since a book's XHTML can put these under any prefix.
-  const banned = new Set(['script', 'iframe', 'frame', 'object', 'embed', 'applet', 'portal', 'noscript', 'form', 'foreignobject'])
+  const banned = new Set([
+    'script',
+    'iframe',
+    'frame',
+    'object',
+    'embed',
+    'applet',
+    'portal',
+    'noscript',
+    'form',
+    'foreignobject',
+  ])
   for (const element of [...root.querySelectorAll('*')]) {
     const name = element.localName.toLowerCase()
     // A form's words are part of the book; only the form itself goes.
@@ -26,7 +38,8 @@ export function makePageSafe(document: Document): void {
     // epub.js has already pointed the first at this page, for the book's own links; no other base counts.
     else if (name === 'base' && element !== root.querySelector('base')) element.remove()
     else if (banned.has(name) || element.matches(REMOVE)) element.remove()
-    else if (name === 'link' && !/^(?:alternate\s+)?stylesheet$/i.test(element.getAttribute('rel') ?? '')) element.remove()
+    else if (name === 'link' && !/^(?:alternate\s+)?stylesheet$/i.test(element.getAttribute('rel') ?? ''))
+      element.remove()
   }
   for (const element of [root, ...root.querySelectorAll('*')]) {
     for (const attribute of [...element.attributes]) {

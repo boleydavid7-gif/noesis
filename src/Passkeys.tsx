@@ -141,7 +141,11 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
         <KeyRound size={20} aria-hidden="true" /> Passkeys
       </h3>
       <p className="passkeys-detail">Sign in with Face ID, a fingerprint or your device PIN.</p>
-      {problem ? <p className="passkeys-problem" role="status">{problem}</p> : null}
+      {problem ? (
+        <p className="passkeys-problem" role="status">
+          {problem}
+        </p>
+      ) : null}
       {rows && rows.length > 0 ? (
         <ul className="passkeys-list">
           {rows.map((row) => (
@@ -181,9 +185,8 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
             setBusy(true)
             const held = options.current
             options.current = undefined
-            void (held && Date.now() - held.at < CHALLENGE_MS + 20_000
-              ? Promise.resolve(held.value)
-              : newPasskeyOptions()
+            void (
+              held && Date.now() - held.at < CHALLENGE_MS + 20_000 ? Promise.resolve(held.value) : newPasskeyOptions()
             )
               .then(addPasskey)
               .then(() => {

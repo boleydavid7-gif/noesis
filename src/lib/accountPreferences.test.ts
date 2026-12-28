@@ -23,7 +23,7 @@ vi.mock('./auth', () => ({
 
 import { syncAccountPreferences } from './accountLibrary'
 import { writeDiary, readDiary } from './diary'
-import { useProfileForTests } from './profile'
+import { setProfileForTests } from './profile'
 
 function device() {
   const data = new Map<string, string>()
@@ -40,7 +40,7 @@ const NAME = 'noesis:profile:first-name:v1'
 describe('preferences follow the account', () => {
   beforeEach(() => {
     cloud.files.clear()
-    useProfileForTests('u1')
+    setProfileForTests('u1')
     const store = device()
     vi.stubGlobal('window', { localStorage: store.storage })
     vi.stubGlobal('localStorage', store.storage)

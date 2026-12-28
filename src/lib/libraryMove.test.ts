@@ -27,7 +27,10 @@ describe('the library list in IndexedDB', () => {
     expect(store.has('noesis:library:v2')).toBe(false)
 
     // Far more than browser storage could hold, with big covers.
-    const many = Array.from({ length: 60 }, (_, index) => ({ ...book(`b${index}`), coverDataUrl: `data:image/png;base64,${'x'.repeat(200_000)}` }))
+    const many = Array.from({ length: 60 }, (_, index) => ({
+      ...book(`b${index}`),
+      coverDataUrl: `data:image/png;base64,${'x'.repeat(200_000)}`,
+    }))
     library.writeLibraryBooks(many)
     await library.libraryIdle()
     expect(library.readLibraryBooks()).toHaveLength(60)

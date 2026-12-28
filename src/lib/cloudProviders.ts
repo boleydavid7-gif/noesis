@@ -37,7 +37,10 @@ function env(name: string): string {
   return (import.meta.env[name] as string | undefined)?.trim() ?? ''
 }
 
-const configs: Record<CloudProviderId, { clientId: string; scopes: string; readScopes: string; authUrl: string; tokenUrl: string }> = {
+const configs: Record<
+  CloudProviderId,
+  { clientId: string; scopes: string; readScopes: string; authUrl: string; tokenUrl: string }
+> = {
   'google-drive': {
     clientId: env('VITE_GOOGLE_DRIVE_CLIENT_ID'),
     // Only files Noesis itself made. Reading the rest of the Drive is asked for with a library folder.
@@ -602,7 +605,8 @@ async function tokenRequest(
   if (!response.ok || !accessToken) {
     const error = new Error(String(body.error ?? `Token request failed (${response.status}).`))
     // Only a plain refusal (a used-up or withdrawn grant) counts; a busy or rate-limited provider is tried again later.
-    ;(error as Error & { rejected?: boolean }).rejected = !body.signIn && (response.status === 400 || response.status === 401)
+    ;(error as Error & { rejected?: boolean }).rejected =
+      !body.signIn && (response.status === 400 || response.status === 401)
     throw error
   }
   const refreshToken = (body.refresh_token ?? body.refreshToken) as string | undefined

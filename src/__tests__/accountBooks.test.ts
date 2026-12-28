@@ -63,8 +63,8 @@ const memory = new Map<string, string>()
   removeItem: (key: string) => void memory.delete(key),
 }
 
-const { useProfileForTests } = await import('../lib/profile')
-useProfileForTests('u1')
+const { setProfileForTests } = await import('../lib/profile')
+setProfileForTests('u1')
 const { syncAccountLibrary } = await import('../lib/accountLibrary')
 
 const book = (id: string, extra: Record<string, unknown> = {}) => ({

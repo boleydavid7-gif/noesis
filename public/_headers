@@ -1,0 +1,17 @@
+# Sent with every page and file by Cloudflare (the Worker sets its own on /api). Checked by src/__tests__/headers.test.ts.
+#
+# script-src: only this site's own files; no inline scripts and no eval (WebAssembly is for reading scanned pages).
+# img, media and connect allow https: covers, podcasts and a person's own book catalog live on any host.
+# frame-ancestors: ProairetOS shows Noesis inside itself; nobody else may.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob: https:; font-src 'self' data: blob:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https: wss://*.supabase.co http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' blob: https://archive.org https://*.archive.org https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://embed.podcasts.apple.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; frame-ancestors 'self' https://proairetos.com
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), accelerometer=(), gyroscope=(), display-capture=(), publickey-credentials-get=(self), publickey-credentials-create=(self)
+  Cross-Origin-Resource-Policy: same-site
+
+# "Find related passages" loads its model's code and weights from outside, so only that worker may.
+/assets/embedWorker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' blob: data: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src blob:

@@ -41,5 +41,6 @@ Run `npm run cap:sync` again after every change to the web app.
    (a share extension on iPhone, an intent filter on Android).
 4. **App Store review.** Apple asks for more than a website in a frame. Offline reading, file import,
    on-device search and highlights count, so describe them in the review notes.
-5. **Privacy answers.** Use `public/privacy.html` as the basis for the store's privacy questions.
+5. **Privacy answers.** Use `public/privacy.html` as the basis for the store's privacy questions. Do not claim
+   end-to-end encryption for synced data; only the backup with a passphrase is encrypted before it leaves the device.
 6. Set the version and build numbers in Xcode and in `android/app/build.gradle`.

@@ -26,7 +26,12 @@ export function Toggle({
   )
 }
 
-export function Row({ title, detail, children, wide = false }: {
+export function Row({
+  title,
+  detail,
+  children,
+  wide = false,
+}: {
   title: string
   detail?: ReactNode
   children?: ReactNode
@@ -73,7 +78,17 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Group({ title, icon, children, className }: { title: string; icon?: ReactNode; children: ReactNode; className?: string }) {
+export function Group({
+  title,
+  icon,
+  children,
+  className,
+}: {
+  title: string
+  icon?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
   return (
     <section className={`setting-group panel-card${className ? ' ' + className : ''}`}>
       <h3>

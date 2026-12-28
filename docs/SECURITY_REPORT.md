@@ -1,0 +1,113 @@
+# Noesis security report
+
+December 28, 2026. Branch `security-hardening`. Nothing here is live until the production steps below are done.
+
+How to read the evidence: **Test** means an automated test in this repository. **Browser** means it was tried in
+Chromium against the production build served by `wrangler dev`, with a stand-in for Supabase. **Database** means the
+migrations were run on a real Postgres (PGlite) with stand-ins for Supabase's own tables. **Production, read only** means
+it was looked up in the live project without changing anything.
+
+## Results
+
+| Check            | Result                                                              |
+| ---------------- | ------------------------------------------------------------------- |
+| Type check       | Passes                                                              |
+| Lint             | No errors (warnings that were there before remain)                  |
+| Tests            | 548 pass, 73 files                                                  |
+| Production build | Succeeds                                                            |
+| `npm audit`      | 0 known vulnerabilities; 15 before (2 critical, 9 high, 4 moderate) |
+
+## What was found and fixed
+
+| #   | Severity | Finding                                                                                                                                                     | Fix                                                                                                                                                                                                                              | Evidence                                                                |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | High     | Every account on a device shared one storage area. Someone signing in after another person saw their books and notes, and the first sync could upload them. | Each account, and the guest, has its own storage and database (`lib/profile.ts`). Signing out keeps the data for that account. A page left open for one account stops syncing when another signs in.                             | Test `accountIsolation`; Browser                                        |
+| 2   | High     | Guests were given an online account without being asked, and their notes were uploaded. In production all 16 stored notes belong to guests.                 | Guests make no account request. A guest session is made only to ask Noema, after a question. Notes already online come back to the device, and Settings can delete the online copy.                                              | Test `accountIsolation`, `noemaConsent`; Browser; Production, read only |
+| 3   | High     | Guest data joined whichever account signed in next.                                                                                                         | Noesis asks; it copies only after Add.                                                                                                                                                                                           | Test; Browser                                                           |
+| 4   | High     | Passkey registration was not verified by the server: the browser wrote the key straight to the database.                                                    | SimpleWebAuthn on the server checks challenge, site, origin, signature and user verification. Challenges work once, expire, and belong to one person and purpose. Older unverified keys no longer sign in (production had none). | Test `passkeyServer`; Database                                          |
+| 5   | High     | Noema answered without counting when the allowance or subscription could not be checked.                                                                    | It refuses (401, 402, 429 or 503) before any paid request.                                                                                                                                                                       | Test `plus`, `workerSecurity`                                           |
+| 6   | High     | Addresses for catalogs, articles and WebDAV could be steered at private networks, including through redirects.                                              | Public addresses only, checked again at each redirect; limits on size and time; WebDAV logins never follow a redirect.                                                                                                           | Test `workerSecurity`                                                   |
+| 7   | High     | Fetched pages could be served from Noesis's own address as documents.                                                                                       | Picture and book types come from a short list; listings are plain text; every API answer is sealed with its own policy.                                                                                                          | Test `workerSecurity`                                                   |
+| 8   | High     | Cloud connections could pass to another account, and a folder holding someone else's library was merged.                                                    | Connections carry their owner. A folder belonging to another library is neither read nor overwritten until the person confirms.                                                                                                  | Test `accountIsolation`, `oauthSecurity`                                |
+| 9   | Medium   | Google and Microsoft were always asked for read access to every file, while the privacy page said otherwise.                                                | Only Noesis's own files by default. Reading everything is a separate, explained step for a library folder.                                                                                                                       | Test `oauthSecurity`                                                    |
+| 10  | Medium   | `/api/cloud-token` used the app's secrets for anyone.                                                                                                       | It needs an account, and exchanges only for Noesis's own address.                                                                                                                                                                | Test `workerSecurity`                                                   |
+| 11  | Medium   | Books could load remote trackers, and imports had no limits: a small archive could unpack without end.                                                      | Scripts, frames, forms and remote loads are removed and each page has its own policy. Archives are limited by files, declared size and actual size, and unsafe paths are refused. PDF scripting and `eval` are off.              | Test `unsafeContent`; Browser                                           |
+| 12  | Medium   | No security headers were sent (production still sends none).                                                                                                | Content-Security-Policy, HSTS, nosniff, referrer and permissions policies. Only Noesis and `https://proairetos.com` can frame it.                                                                                                | Test `headers`; Browser                                                 |
+| 13  | Medium   | Account files had no delete policy, so deletions silently failed; browsers held every right on every table.                                                 | Rights cut to what the app uses, and an owner's delete policy added.                                                                                                                                                             | Database                                                                |
+| 14  | Medium   | There was no way to delete an account in the app.                                                                                                           | Delete my account: needs a recent sign-in, ends the subscription, then removes files and the account.                                                                                                                            | Test `workerSecurity`; Database                                         |
+| 15  | Medium   | A late or replayed Stripe event could change a plan wrongly.                                                                                                | Signature and age checked, then the subscription is read from Stripe again.                                                                                                                                                      | Test `workerSecurity`, `plus`                                           |
+| 16  | Medium   | Restoring a backup was not checked, and could replace what was there.                                                                                       | Checksums for every part; restoring only adds. A passphrase backup uses AES-256-GCM with PBKDF2 (600,000 rounds).                                                                                                                | Test `backupSafety`; Browser                                            |
+| 17  | Low      | Links in synced data and backups could be `javascript:`; catalog passwords could follow a link to another server.                                           | Web addresses only; the password goes only to the catalog's own server over HTTPS.                                                                                                                                               | Test `unsafeContent`                                                    |
+| 18  | Low      | Limits were kept per server instance only.                                                                                                                  | Cloudflare rate limiting, and limits kept in the database for sign-in and guests.                                                                                                                                                | Test; Database. Cloudflare's own limiter was not exercised live         |
+
+## The six anonymous-account advisories
+
+Supabase warns when a policy for `authenticated` also covers anonymous sessions.
+
+- Reminders, passkeys, plan and Noema use: anonymous sessions are now excluded.
+- Notes and account files: anonymous sessions can no longer add or change anything. They can still **read and delete
+  their own**, on purpose, so guests can recover the notes an earlier version put online.
+
+Some advisories may stay listed for that last reason, and because the check does not always recognize a policy that tests
+the session. They can be cleared later by removing guest reading, once those notes have been recovered.
+
+## Encryption
+
+- **In transit:** all connections use HTTPS.
+- **On the device:** Noesis does not encrypt. Separate storage per account stops the app from mixing accounts; it does not
+  stop someone who can open the browser's developer tools.
+- **In the account and cloud storage:** not end-to-end encrypted, and the app and privacy page say so.
+- **Backup with a passphrase:** encrypted on the device, and tested, including tampering and a wrong passphrase.
+
+End-to-end encryption for synced data was evaluated and not built. It needs a key only the person holds, a recovery
+method, a way to move the key between devices and a migration, and it would change password reset (a reset would lose the
+data without the recovery key). It should be its own project; nothing in the app claims it.
+
+## What remains
+
+1. A signed-out or deleted account's token works until it expires, up to an hour. Account deletion removes the data at once.
+2. Cloud keys and saved catalog and WebDAV passwords sit unencrypted in the browser. The policy against outside scripts is
+   the main protection.
+3. WebDAV logins pass through the Worker. They are not stored.
+4. The leaked-password check runs in the browser and lets a password through if the service cannot be reached. The
+   Supabase setting below is the real enforcement.
+5. The Gemini key's billing plan could not be checked. On an unpaid plan Google may use and review what is sent, so the
+   privacy page advises against sending anything confidential.
+6. Images, media and connections are allowed to any HTTPS address, because covers and personal catalogs can be anywhere. A
+   script that got past the policy could send data out.
+7. "Find related passages" runs code from jsDelivr in a worker with its own policy. It is pinned to a version but not
+   checked by hash.
+8. Adding a passkey does not ask for the password again.
+9. Two checkouts opened at once could make two subscriptions.
+10. Folders synced by older versions have no account mark. Noesis judges by their contents and asks when unsure.
+11. Backups from the first version have no checksums, so only their format can be checked.
+12. Withdrawing Google access affects every device. Microsoft access can only be withdrawn on Microsoft's page.
+13. Only `https://proairetos.com` may embed Noesis, not `www.proairetos.com`.
+14. Not tried live: a real passkey on a phone, real Google, Microsoft and Dropbox consent screens, a real Stripe payment,
+    Cloudflare's limiter, and the iPhone and Android apps.
+
+## Production steps, in order
+
+**Do steps 1 to 3 before merging.** A push to `main` can deploy, and the new Worker refuses Noema and passkeys until the
+migration is in place.
+
+1. **Back up** the Supabase database.
+2. **Apply** `supabase/migrations/20261228000000_security_hardening.sql`. It deletes no books, notes, accounts or files.
+   From then until the deploy, the old app cannot save guests' notes online (they stay on the device) or add passkeys.
+3. **Check the Worker's secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GOOGLE_DRIVE_CLIENT_SECRET`,
+   `ONEDRIVE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Without the first, Noema, passkeys and account
+   deletion refuse.
+4. **Merge and deploy.** The rate limits are created from `wrangler.jsonc`.
+5. **Supabase, Authentication:** minimum password length 10; turn on leaked-password protection (needs the Pro plan).
+   Keep anonymous sign-ins on only if guests should be able to use Noema, and add a CAPTCHA if they are abused.
+6. **Google Cloud console:** list `drive.file` and `drive.readonly` on the consent screen. `drive.readonly` is a restricted
+   scope and may need Google's review.
+7. **Microsoft Entra:** permissions `Files.ReadWrite.AppFolder`, `Files.Read` and `offline_access`; implicit grant off.
+8. **Gemini:** confirm that the key's project has paid billing, then update the last paragraph under "Noema and AI" in
+   `public/privacy.html`.
+9. **Verify:** `curl -sI https://noesis.proairetos.com` shows the headers; open Noesis inside ProairetOS; add and use a
+   passkey; ask Noema; run Supabase's security advisor again.
+10. **Later, with your approval:** delete old guest accounts. 240 of 292 were more than 30 days old, but some own notes, so
+    those should be kept until their owners have had time to open Noesis.
+
+People who connected Drive or OneDrive earlier stay connected with the wider permission until they reconnect.

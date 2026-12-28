@@ -165,7 +165,10 @@ async function syncCloudStateHere(connection: CloudConnection, local: CloudSyncS
     const here = new Set([...durableLocalBooks, ...local.notes].map((item) => item.id))
     const theirs = [...remote.books, ...remote.notes]
     const strange =
-      theirs.length > 0 && readUploaded(connection).size === 0 && here.size > 0 && !theirs.some((item) => here.has(item.id))
+      theirs.length > 0 &&
+      readUploaded(connection).size === 0 &&
+      here.size > 0 &&
+      !theirs.some((item) => here.has(item.id))
     if (remote.account ? remote.account !== mark : strange) throw new OtherLibraryError()
   }
   const unfiltered: CloudSyncState = remote
@@ -184,7 +187,13 @@ async function syncCloudStateHere(connection: CloudConnection, local: CloudSyncS
     bundle: local.bundle ? mergeBundles(local.bundle, remote?.bundle, tombstones) : remote?.bundle,
   }
   writeTombstones(tombstones)
-  const manifest: CloudManifest = { version: 2, updatedAt: new Date().toISOString(), account: mark, ...merged, tombstones }
+  const manifest: CloudManifest = {
+    version: 2,
+    updatedAt: new Date().toISOString(),
+    account: mark,
+    ...merged,
+    tombstones,
+  }
   await writeCloudFile(connection, 'manifest.json', jsonBlob(manifest), 'application/json')
   await uploadLocalBooks(connection, merged.books)
   writeLibraryBooks(merged.books)

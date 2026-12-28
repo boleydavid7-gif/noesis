@@ -24,7 +24,11 @@ describe('saving the library when browser storage is nearly full', () => {
   it('keeps every book by letting go of the biggest covers first', () => {
     vi.stubGlobal('window', {})
     vi.stubGlobal('localStorage', fakeStorage(1500))
-    const books = [book('a', picture + 'x'.repeat(1000)), book('b', picture + 'y'.repeat(300)), book('c', picture + 'z'.repeat(900))]
+    const books = [
+      book('a', picture + 'x'.repeat(1000)),
+      book('b', picture + 'y'.repeat(300)),
+      book('c', picture + 'z'.repeat(900)),
+    ]
     writeLibraryBooks(books)
     const saved = readLibraryBooks()
     expect(saved.map((item) => item.id)).toEqual(['a', 'b', 'c'])
