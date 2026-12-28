@@ -423,6 +423,7 @@ export function SecondBrainPage({
                       <button
                         key={item.name}
                         className={tagFilter === item.name ? 'brain-tag-on' : ''}
+                        aria-pressed={tagFilter === item.name}
                         onClick={() => setTagFilter(tagFilter === item.name ? '' : item.name)}
                       >
                         #{item.name} <small>{item.count}</small>
@@ -436,6 +437,7 @@ export function SecondBrainPage({
                       <button
                         key={item}
                         className={query === item ? 'brain-tag-on' : ''}
+                        aria-pressed={query === item}
                         onClick={() => setQuery(query === item ? '' : item)}
                         onContextMenu={(event) => {
                           event.preventDefault()
@@ -463,7 +465,7 @@ export function SecondBrainPage({
                 ) : null}
               </div>
             ) : null}
-            <small className="brain-page-count">
+            <small className="brain-page-count" role="status">
               {shown.length} {shown.length === 1 ? 'note' : 'notes'}
             </small>
             {shown.length === 0 ? (
@@ -474,6 +476,7 @@ export function SecondBrainPage({
                   <li key={note.id}>
                     <button
                       className={`brain-page-item${selectedId === note.id ? ' brain-page-item-active' : ''}`}
+                      aria-pressed={selectedId === note.id}
                       onClick={() => pick(note)}
                     >
                       <strong>
@@ -532,7 +535,7 @@ export function SecondBrainPage({
                     ) : null}
                   </span>
                 </div>
-                <label>
+                <label className="brain-editor-title">
                   Title
                   <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
                 </label>
@@ -559,7 +562,7 @@ export function SecondBrainPage({
                     />
                   </label>
                 </div>
-                <label>
+                <label className="brain-editor-content">
                   Content
                   <textarea
                     value={draft.body}
@@ -749,6 +752,7 @@ export function SecondBrainPage({
                     <span />
                   )}
                   <span className="brain-page-save">
+                    {dirty ? <small className="brain-edit-status" role="status">Unsaved changes</small> : null}
                     <button
                       className="text-button"
                       disabled={!dirty}
