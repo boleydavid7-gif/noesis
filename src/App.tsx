@@ -36,6 +36,7 @@ import {
   MessageCircleQuestion,
   MoreVertical,
   Pause,
+  PanelRight,
   Play,
   Plus,
   RotateCcw,
@@ -58,6 +59,7 @@ import './lamplight/components.css'
 import './lamplight/motion.css'
 import './lamplight/noesis.css'
 import './lamplight/glide.css'
+import './fluent-reader.css'
 import { pageDirection, useGlide, useScrollBars } from './lamplight/glide'
 import {
   hydrateRemoteNotes,
@@ -120,7 +122,6 @@ import { IMPORT_ACCEPT, convertToEpub, isImportable } from './lib/convert'
 import { onIncoming } from './lib/incoming'
 import { syncReviewPush } from './lib/reviewPush'
 import { PasskeySignIn, PasskeysPanel } from './Passkeys'
-import { applyImages } from './lib/images'
 import { notesToZip } from './lib/exportNotes'
 import { bookmarkletCode, decodeCollection, encodeCollection, readIncoming, type SharedCollection } from './lib/share'
 import { excerpt, searchLibrary, searchPhrase, type LibraryHit } from './lib/librarySearch'
@@ -278,13 +279,6 @@ function readPaths(): LearningPath[] {
 function writePaths(paths: LearningPath[]) {
   localStorage.setItem(PATHS_KEY, JSON.stringify(paths))
 }
-function greetingFor(date: Date): string {
-  const hour = date.getHours()
-  if (hour < 5) return 'Good night'
-  if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
-  return 'Good evening'
-}
 function readProfileName(userId?: string): string {
   try {
     return localStorage.getItem(userId ? `${PROFILE_NAME_KEY}:${userId}` : PROFILE_NAME_KEY)?.trim() ?? ''
@@ -417,6 +411,13 @@ function App() {
   const [readerJump, setReaderJump] = useState<BrainNoteLocation | null>(null)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [contextOpen, setContextOpen] = useState(() => {
+    try {
+      return localStorage.getItem('noesis:context-open') === 'true'
+    } catch {
+      return false
+    }
+  })
   const [notice, setNotice] = useState('')
   // A notice can carry one action (Undo); it stays a little longer then.
   const [noticeAction, setNoticeAction] = useState<{ label: string; run: () => void } | null>(null)
@@ -611,7 +612,6 @@ function App() {
   const overallProgress = books.length
     ? Math.round(books.reduce((sum, book) => sum + book.progress, 0) / books.length)
     : 0
-  const timeGreeting = greetingFor(now)
   const showKeepBanner =
     !keepDismissed &&
     (paths.length > 0 || notes.length > 0) &&
@@ -738,6 +738,7 @@ function App() {
   const fresh = books.length + paths.length + notes.length === 0
   // Casual readers see reading only. Planning a path switches on the learning side.
   const learner = settings.ui.mode === 'learner' || (settings.ui.mode === 'auto' && paths.length > 0)
+  const canShowContext = activeNav !== 'Settings' && activeNav !== 'Read' && !fresh && learner
   useEffect(() => {
     const root = document.documentElement
     const { classes, vars } = rootAppearance(settings)
@@ -759,7 +760,6 @@ function App() {
     const wall = wallpaperColors(settings)
     root.style.setProperty('--lamplight', noesisWallpaper(wall.page, wall.accent, wall.hue))
     root.style.setProperty('--lamplight-wide', noesisWallpaper(wall.page, wall.accent, wall.hue, true))
-    applyImages(root)
   }, [settings])
   useEffect(() => {
     const count = dueCount
@@ -2452,66 +2452,65 @@ function App() {
     )
   }
   function homePage() {
-    const current = books.find((book) => isStarted(book) && book.progress < 100) ?? books[0]
+    const current =
+      books
+        .filter((book) => isStarted(book) && !book.finished && book.progress < 100)
+        .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))[0] ??
+      books
+        .filter((book) => !book.finished && book.progress < 100)
+        .sort((a, b) => (b.added ?? b.updated ?? '').localeCompare(a.added ?? a.updated ?? ''))[0]
+    const started = current ? isStarted(current) : false
     return (
-      <div className="reading-home">
-        <section className="home-reading-hero">
-          <div className="home-hero-content">
-            <h2>
-              {timeGreeting}
-              {displayName ? `, ${displayName}` : ''}
-            </h2>
-
-            {current ? (
-              <div className="hero-continue">
-                <div className="continue-cover-wrap">
-                  <BookCover book={current} />
+      <div className="reading-home fluent-home">
+        {current ? (
+          <section className="current-reading" aria-labelledby="current-reading-heading">
+            <div className="section-heading">
+              <h2 id="current-reading-heading">{started ? 'Continue reading' : 'Ready to read'}</h2>
+              <button className="text-button" onClick={() => selectNav('My Library')}>
+                Library <ChevronRight size={14} />
+              </button>
+            </div>
+            <article className="current-reading-card">
+              <button className="current-reading-cover" onClick={() => openSavedBook(current)} aria-label={`Open ${current.title}`}>
+                <BookCover book={current} />
+              </button>
+              <div className="current-reading-details">
+                <h3>{current.title}</h3>
+                <p className="current-reading-author">{current.author}</p>
+                <p className="current-reading-location">{started ? resumeLine(current) : 'Not started'}</p>
+                <div className="current-reading-progress">
+                  <div
+                    className="progress-track"
+                    role="progressbar"
+                    aria-label="Reading progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(current.progress)}
+                  >
+                    <span style={{ width: `${current.progress}%` }} />
+                  </div>
+                  <span aria-hidden="true">{Math.round(current.progress)}%</span>
                 </div>
-                <div className="continue-details">
-                  <p className="eyebrow">{isStarted(current) ? 'Continue reading' : 'Ready to read'}</p>
-                  <h2>{current.title}</h2>
-                  <p className="muted">{current.author}</p>
-                  <p className="chapter-line">
-                    <BookOpen size={14} />{' '}
-                    {isStarted(current) ? resumeLine(current) : current.chapter || 'Not started yet.'}
-                  </p>
-                  <div className="progress-row">
-                    <div
-                      className="progress-track"
-                      role="progressbar"
-                      aria-label="Reading progress"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(current.progress)}
-                    >
-                      <span style={{ width: `${current.progress}%` }} />
-                    </div>
-                    <span className="hero-progress-label" aria-hidden="true">
-                      {Math.round(current.progress)}%
-                    </span>
-                  </div>
-                  <div className="hero-continue-actions">
-                    <button className="primary-button" onClick={() => openSavedBook(current)}>
-                      {isStarted(current) ? 'Continue reading' : 'Start reading'} <ArrowRight size={16} />
+                <div className="current-reading-actions">
+                  <button className="primary-button" onClick={() => openSavedBook(current)}>
+                    {started ? 'Continue reading' : 'Start reading'} <ArrowRight size={16} />
+                  </button>
+                  {current.format === 'epub' && started ? (
+                    <button className="secondary-button" onClick={() => void recap(current)}>
+                      Where was I?
                     </button>
-                    {current.format === 'epub' && isStarted(current) ? (
-                      <button className="secondary-button" onClick={() => void recap(current)}>
-                        Where was I?
-                      </button>
-                    ) : null}
-                    <button className="icon-button" onClick={() => openNotePanel('', 'note')} aria-label="Add a note">
-                      <NotebookPen size={16} />
-                    </button>
-                  </div>
+                  ) : null}
+                  <button className="icon-button" onClick={() => openNotePanel('', 'note')} aria-label="Add a note">
+                    <NotebookPen size={16} />
+                  </button>
                 </div>
               </div>
-            ) : (
-              <button className="hero-empty-reading" onClick={() => fileInput.current?.click()}>
-                <Plus size={18} /> Add your first book
-              </button>
-            )}
-          </div>
-        </section>
+            </article>
+          </section>
+        ) : null}
+        {!fresh && books.length > 0 ? (
+          <ReadingShelfSection books={books} onOpen={openSavedBook} onImport={() => fileInput.current?.click()} />
+        ) : null}
         {dueCount > 0 ? (
           <button className="due-card panel-card" onClick={() => selectNav('Review')}>
             <RotateCcw size={16} />
@@ -2570,7 +2569,7 @@ function App() {
         ) : null}
         {books.length + paths.length + notes.length === 0 ? (
           <section className="start-card panel-card">
-            <h2>Start</h2>
+            <h2>Get started</h2>
             <div className="start-choices">
               <button
                 className="start-choice"
@@ -2580,8 +2579,8 @@ function App() {
                 }}
               >
                 <BookOpen size={20} />
-                <strong>Just read</strong>
-                <span>Add a book and read</span>
+                <strong>Add a book</strong>
+                <span>Import an EPUB, PDF or document.</span>
               </button>
               <button className="start-choice" onClick={() => selectNav('Learning Paths')}>
                 <ListChecks size={20} />
@@ -2615,7 +2614,6 @@ function App() {
               />
             ) : null}
             <Borrowed books={books} onOpenBook={openSavedBook} compact />
-            <ReadingShelfSection books={books} onOpen={openSavedBook} onImport={() => fileInput.current?.click()} />
             {learner ? (
               <FreeCopyContext.Provider value={addResource}>
                 <PathSection
@@ -3663,14 +3661,13 @@ function App() {
       <div className="empty-state">Choose a page from the navigation.</div>
     )
   return (
-    <div className="app-shell">
+    <div className="app-shell fluent-reader-shell">
       <div className="ambient ambient-top" />
       <div className="ambient ambient-bottom" />
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-image" aria-hidden="true" />
         <div className="sidebar-content">
           <div className="brand-row brand-lockup">
-            <NoesisMark size={56} color="var(--mark-accent, #d5ab61)" />
+            <NoesisMark size={32} color="var(--mark-accent, #d5ab61)" />
             <strong>Noesis</strong>
             <button
               className="icon-button sidebar-close"
@@ -3695,6 +3692,7 @@ function App() {
                   className={`nav-item ${activeNav === label || (label === 'My Library' && activeNav === 'Read') ? 'nav-item-active' : ''}`}
                   onClick={() => selectNav(label)}
                   title={text}
+                  aria-current={activeNav === label || (label === 'My Library' && activeNav === 'Read') ? 'page' : undefined}
                 >
                   <Icon size={17} />
                   <span>{text}</span>
@@ -3758,10 +3756,29 @@ function App() {
           </span>
           <div className="greeting">
             <h1>
-              {activeNav === 'Home' ? 'Noesis' : (navItems.find((item) => item.label === activeNav)?.text ?? activeNav)}
+              {navItems.find((item) => item.label === activeNav)?.text ?? activeNav}
             </h1>
           </div>
           <div className="topbar-actions">
+            {canShowContext ? (
+              <button
+                className="icon-button context-toggle"
+                aria-label={contextOpen ? 'Hide daily context' : 'Show daily context'}
+                aria-expanded={contextOpen}
+                title={contextOpen ? 'Hide daily context' : 'Show daily context'}
+                onClick={() => {
+                  const next = !contextOpen
+                  setContextOpen(next)
+                  try {
+                    localStorage.setItem('noesis:context-open', String(next))
+                  } catch {
+                    // Keep the choice for this visit.
+                  }
+                }}
+              >
+                <PanelRight size={17} />
+              </button>
+            ) : null}
             <button
               className="icon-button compact-tool-button"
               onClick={() => setOverlay('brain')}
@@ -4267,7 +4284,7 @@ function App() {
           </div>
         ) : null}
       </main>
-      {activeNav !== 'Settings' && activeNav !== 'Read' && !fresh && learner ? (
+      {canShowContext && contextOpen ? (
         <ContextSidebar
           now={now}
           focus={focusState}
@@ -5081,9 +5098,9 @@ function ReadingShelfSection({
 }) {
   const [mode, setMode] = useState<ShelfMode>(() => {
     try {
-      return localStorage.getItem(SHELF_KEY) === 'added' ? 'added' : 'reading'
+      return localStorage.getItem(SHELF_KEY) === 'reading' ? 'reading' : 'added'
     } catch {
-      return 'reading'
+      return 'added'
     }
   })
   const change = (next: ShelfMode) => {
@@ -5138,8 +5155,6 @@ function ReadingShelfSection({
     </section>
   )
 }
-const TILE_IMAGES = ['/noesis-hero.jpg', '/noesis-header.webp', '/noesis-sidebar.webp']
-const hashOf = (value: string) => [...value].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7)
 function pathIcon(title: string) {
   const text = title.toLowerCase()
   if (/psych|mind|brain|cogni|neuro/.test(text)) return Brain
@@ -5224,7 +5239,6 @@ function PathSection({
           {paths.map((path) => {
             const reading = readingFor(path)
             const Icon = pathIcon(path.title)
-            const seed = hashOf(path.id)
             return (
               <button
                 key={path.id}
@@ -5232,14 +5246,6 @@ function PathSection({
                 onClick={() => setSelected(selected === path.id ? null : path.id)}
                 aria-expanded={selected === path.id}
               >
-                <span
-                  className="path-tile-art"
-                  style={{
-                    backgroundImage: `url(${TILE_IMAGES[seed % TILE_IMAGES.length]})`,
-                    backgroundPosition: `${seed % 100}% ${(seed >> 3) % 100}%`,
-                  }}
-                  aria-hidden="true"
-                />
                 <span className="path-tile-body">
                   <span className="path-tile-icon">
                     <Icon size={16} />

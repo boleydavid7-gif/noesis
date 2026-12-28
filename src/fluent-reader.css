@@ -1,0 +1,355 @@
+/* Fluent reader shell. App chrome uses the room and lamp; only reading content supplies artwork. */
+:root .fluent-reader-shell {
+  background: var(--ll-mica-surface);
+}
+
+:root .fluent-reader-shell .main-column {
+  min-width: 0;
+  background: var(--ll-page);
+  box-shadow: none;
+}
+
+:root .fluent-reader-shell .sidebar {
+  border: 0;
+  background: var(--ll-mica-surface);
+}
+
+:root .fluent-reader-shell .sidebar::after,
+:root .fluent-reader-shell .sidebar-image,
+:root .fluent-reader-shell .ambient {
+  display: none;
+}
+
+:root .fluent-reader-shell .brand-lockup {
+  min-height: 64px;
+  padding: 12px 16px;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+}
+
+:root .fluent-reader-shell .brand-lockup .noesis-mark {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+}
+
+:root .fluent-reader-shell .brand-lockup strong {
+  font: 600 16px/1.3 var(--ll-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ll-ink);
+}
+
+:root .fluent-reader-shell .brand-lockup .sidebar-close {
+  margin-inline-start: auto;
+}
+
+:root .fluent-reader-shell .main-nav {
+  padding-inline: 8px;
+}
+
+:root .fluent-reader-shell .nav-item {
+  min-height: 42px;
+  gap: 12px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+:root .fluent-reader-shell .topbar {
+  min-height: 54px;
+  gap: 12px;
+}
+
+:root .fluent-reader-shell .greeting h1 {
+  margin: 0;
+  font: 600 clamp(23px, 2.5vw, 30px)/1.25 var(--ll-sans);
+  letter-spacing: -0.02em;
+  color: var(--ll-ink);
+}
+
+:root .fluent-reader-shell .topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+:root .fluent-reader-shell .context-toggle[aria-expanded='true'] {
+  background: var(--ll-glow);
+  color: var(--ll-lamp);
+}
+
+:root .fluent-reader-shell .section-heading h2,
+:root .fluent-reader-shell .context-section-heading h2,
+:root .fluent-reader-shell .settings-panel-head h2,
+:root .fluent-reader-shell .setting-group > h3 {
+  font-family: var(--ll-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+:root .fluent-reader-shell .section-heading h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  margin: 0;
+}
+
+:root .fluent-home {
+  display: grid;
+  gap: var(--ll-space-6);
+  padding-block: var(--ll-space-4);
+}
+
+:root .fluent-home .section-block {
+  margin: 0;
+  min-width: 0;
+}
+
+:root .current-reading {
+  display: grid;
+  gap: var(--ll-space-3);
+}
+
+:root .current-reading-card {
+  display: grid;
+  grid-template-columns: minmax(84px, 120px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ll-space-5);
+  padding: var(--ll-space-5);
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+}
+
+:root .current-reading-cover {
+  display: block;
+  width: 100%;
+  align-self: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+}
+
+:root .current-reading-cover .book-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+  box-shadow: var(--ll-light-2);
+}
+
+:root .current-reading-details {
+  min-width: 0;
+}
+
+:root .current-reading-details h3 {
+  font: 500 clamp(24px, 3.2vw, 34px)/1.12 var(--ll-serif);
+  color: var(--ll-ink);
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+:root .current-reading-author,
+:root .current-reading-location {
+  color: var(--ll-ink-2);
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:root .current-reading-location {
+  margin-top: var(--ll-space-3);
+}
+
+:root .current-reading-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--ll-space-3);
+  max-width: 440px;
+  margin-top: var(--ll-space-2);
+  color: var(--ll-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+:root .current-reading-progress .progress-track {
+  flex: 1;
+  width: auto;
+  height: 4px;
+  margin: 0;
+  background: var(--ll-raised);
+}
+
+:root .current-reading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-space-2);
+  margin-top: var(--ll-space-4);
+}
+
+:root .current-reading-actions :is(button, .icon-button) {
+  min-height: 40px;
+  border-radius: var(--ll-radius-xs);
+}
+
+:root .current-reading-actions .icon-button {
+  width: 40px;
+  background: var(--ll-inset);
+}
+
+:root .fluent-home .bookshelf-row {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+:root .fluent-home .bookshelf-row::after {
+  display: none;
+}
+
+:root .fluent-home .start-card {
+  background: var(--ll-card);
+  border-radius: var(--ll-radius-sm);
+}
+
+:root .fluent-home .start-card h2 {
+  font: 600 20px/1.3 var(--ll-sans);
+}
+
+:root .fluent-reader-shell .path-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: var(--ll-space-3);
+}
+
+:root .fluent-reader-shell .path-tile {
+  min-height: 112px;
+  grid-template-rows: auto;
+  align-content: start;
+  background: var(--ll-card);
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-xs);
+  box-shadow: none;
+}
+
+:root .fluent-reader-shell .path-tile-body {
+  margin: 0;
+  padding: 16px 32px 16px 56px;
+  gap: 6px;
+  min-width: 0;
+}
+
+:root .fluent-reader-shell .path-tile-body strong {
+  font: 600 15px/1.4 var(--ll-sans);
+  overflow-wrap: anywhere;
+}
+
+:root .fluent-reader-shell .path-tile-icon {
+  top: 16px;
+  left: 14px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
+  color: var(--ll-lamp);
+}
+
+:root .fluent-reader-shell .path-tile:hover {
+  transform: none;
+  background: var(--ll-raised);
+}
+
+:root .fluent-reader-shell .path-tile-active {
+  border-color: var(--ll-lamp);
+}
+
+:root .fluent-reader-shell .path-tile-new {
+  align-content: center;
+  border-style: dashed;
+  background: transparent;
+}
+
+@media (min-width: 901px) {
+  :root .fluent-reader-shell .main-column {
+    margin: 8px 8px 8px 0;
+    height: calc(100vh - 16px);
+    padding: 12px clamp(24px, 3.4vw, 48px) 36px;
+    border: 1px solid var(--ll-hair);
+    border-radius: var(--ll-radius-sm);
+  }
+
+  :root .fluent-reader-shell .sidebar {
+    width: 224px;
+    flex-basis: 224px;
+  }
+}
+
+@media (max-width: 1180px) {
+  :root .fluent-reader-shell .context-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  :root .fluent-reader-shell .topbar {
+    gap: 6px;
+  }
+
+  :root .fluent-reader-shell .topbar-actions {
+    gap: 2px;
+  }
+
+  :root .fluent-home {
+    gap: var(--ll-space-5);
+  }
+
+  :root .current-reading-card {
+    grid-template-columns: minmax(70px, 92px) minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root .current-reading-card {
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  :root .current-reading-details h3 {
+    font-size: 24px;
+  }
+
+  :root .current-reading-actions .primary-button {
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  :root .current-reading-actions .secondary-button {
+    flex: 1;
+    white-space: normal;
+  }
+}
+
+@media (pointer: coarse) {
+  :root .current-reading-actions button {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root .fluent-reader-shell .path-tile-active,
+  :root .fluent-reader-shell .context-toggle[aria-expanded='true'] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

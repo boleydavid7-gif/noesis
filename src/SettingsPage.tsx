@@ -16,16 +16,6 @@ import {
   type Settings,
   type SurfaceName,
 } from './lib/settings'
-import {
-  IMAGE_PRESETS,
-  SCENES,
-  applyImages,
-  cssForImage,
-  readImages,
-  saveImage,
-  shrinkPicture,
-  type ImageSlot,
-} from './lib/images'
 import { formatBytes, rebuildTextIndex } from './lib/reindex'
 import type { LibraryBook } from './lib/library'
 
@@ -415,17 +405,8 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
           ))}
         </div>
       </Row>
-      <ImagePicker slot="banner" title="Home banner" />
-      <ImagePicker slot="sidebar" title="Sidebar picture" />
       <details className="settings-more">
         <summary>More</summary>
-        <Row title="Scenery">
-          <Toggle
-            checked={appearance.scenery}
-            onChange={(value) => set('appearance', 'scenery', value)}
-            label="Scenery backgrounds"
-          />
-        </Row>
         <Row title="Reduce motion">
           <Toggle
             checked={appearance.reduceMotion}
@@ -442,82 +423,6 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
         </Row>
       </details>
     </Group>
-  )
-}
-
-function ImagePicker({ slot, title }: { slot: ImageSlot; title: string }) {
-  const [current, setCurrent] = useState<string | undefined>(() => readImages()[slot])
-  const [note, setNote] = useState('')
-  const choose = (value: string | null) => {
-    if (!saveImage(slot, value)) {
-      setNote('That picture is too large to keep on this device. Try a smaller one.')
-      return
-    }
-    setNote('')
-    setCurrent(value ?? undefined)
-    applyImages()
-  }
-  return (
-    <Row title={title}>
-      <div className="image-picker">
-        <div className="image-picker-options">
-          <button
-            type="button"
-            className={!current ? 'image-option image-option-on' : 'image-option'}
-            aria-pressed={!current}
-            onClick={() => choose(null)}
-          >
-            Original
-          </button>
-          {SCENES.filter((scene) => (slot === 'sidebar' ? !scene.banner : Boolean(scene.banner))).map((scene) => (
-            <button
-              key={scene.id}
-              type="button"
-              aria-label={scene.label}
-              title={scene.label}
-              className={current === scene.id ? 'image-option image-option-on' : 'image-option'}
-              aria-pressed={current === scene.id}
-              style={{
-                background:
-                  slot === 'sidebar'
-                    ? `center bottom / cover url("${scene.sidebar}")`
-                    : `center / cover url("${scene.banner ?? scene.sidebar}")`,
-                minWidth: 64,
-                height: slot === 'sidebar' ? 56 : undefined,
-              }}
-              onClick={() => choose(scene.id)}
-            />
-          ))}
-          {IMAGE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              aria-label={preset.label}
-              title={preset.label}
-              className={current === preset.id ? 'image-option image-option-on' : 'image-option'}
-              aria-pressed={current === preset.id}
-              style={{ background: cssForImage(preset.id) }}
-              onClick={() => choose(preset.id)}
-            />
-          ))}
-          <label className={current?.startsWith('data:') ? 'image-option image-option-on' : 'image-option'}>
-            Upload
-            <input
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (!file) return
-                shrinkPicture(file).then(choose, () => setNote('That file could not be read as a picture.'))
-              }}
-            />
-          </label>
-        </div>
-        {note ? <small role="status">{note}</small> : null}
-      </div>
-    </Row>
   )
 }
 
