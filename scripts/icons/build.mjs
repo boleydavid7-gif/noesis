@@ -1,4 +1,7 @@
 /*
+ * No longer run: Noesis's icon is now the owner's artwork, written by from-artwork.py. Kept for GLYPH, which the
+ * in-app mark still uses.
+ *
  * Noesis's icon, drawn on the same system as the Proairetos family's: a 1024 canvas, a tile lit by Lamplight's lamp
  * from the upper right (a glow and one faint ring; shadows fall down-left), one
  * solid glyph on shared keylines inside the circle a maskable crop keeps (radius 410). The glyph is the open book
