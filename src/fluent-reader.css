@@ -927,3 +927,65 @@
     border-color: var(--ll-ink-2);
   }
 }
+
+/* Manual color selectors: a continuous hue track and a preview of the selected color. */
+:root .custom-color-selector {
+  display: grid;
+  grid-template-columns: 34px minmax(88px, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 260px);
+  min-height: 40px;
+}
+:root .custom-color-selector .custom-color-sample {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-xs);
+  cursor: pointer;
+}
+:root .custom-color-selector .custom-color-sample-on {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+:root .custom-color-selector .hue-strip {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #dc6b6b, #dcc66b, #6bbf80, #6bcaca, #6b83dc, #c16bdc, #dc6b6b);
+  cursor: pointer;
+}
+:root .custom-color-selector .hue-strip::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--ll-ink);
+  border-radius: 50%;
+  background: var(--ll-page);
+  box-shadow: 0 0 0 1px var(--ll-page);
+}
+:root .custom-color-selector .hue-strip::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ll-ink);
+  border-radius: 50%;
+  background: var(--ll-page);
+  box-shadow: 0 0 0 1px var(--ll-page);
+}
+:root .custom-color-selector .custom-color-value {
+  text-align: right;
+  color: var(--ll-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  :root .custom-color-selector { min-height: 44px; }
+  :root .custom-color-selector .custom-color-sample { width: 34px; height: 34px; }
+}

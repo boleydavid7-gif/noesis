@@ -24,7 +24,7 @@ export const SETTINGS_SECTIONS: Array<{
     title: 'Appearance',
     subtitle: 'Colors, sidebar picture and layout',
     icon: Palette,
-    keywords: 'accent color gold blue green rose background motion compact theme density sidebar picture wallpaper',
+    keywords: 'accent color custom hue app color gold blue green rose background motion compact theme density sidebar picture wallpaper',
   },
   {
     id: 'library',

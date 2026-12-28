@@ -47,7 +47,8 @@ export type Settings = {
   appearance: {
     accent: AccentName | 'own'
     ownHue: number
-    surface: SurfaceName
+    surface: SurfaceName | 'own'
+    ownSurfaceHue: number
     strength: Strength
     scenery: boolean
     reduceMotion: boolean
@@ -96,6 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
     accent: 'gold',
     ownHue: 250,
     surface: 'midnight',
+    ownSurfaceHue: 220,
     strength: 'medium',
     scenery: true,
     reduceMotion: false,
@@ -283,7 +285,8 @@ export function sanitizeSettings(input: unknown): Settings {
       ),
       ownHue: Math.round(num(appearance.ownHue, 0, 359, d.appearance.ownHue)),
       strength: pick(appearance.strength, ['subtle', 'medium', 'strong'] as Strength[], d.appearance.strength),
-      surface: pick(appearance.surface, Object.keys(SURFACES) as SurfaceName[], d.appearance.surface),
+      surface: pick(appearance.surface, [...(Object.keys(SURFACES) as SurfaceName[]), 'own' as const], d.appearance.surface),
+      ownSurfaceHue: Math.round(num(appearance.ownSurfaceHue, 0, 359, d.appearance.ownSurfaceHue)),
       scenery: bool(appearance.scenery, d.appearance.scenery),
       reduceMotion: bool(appearance.reduceMotion, d.appearance.reduceMotion),
       compact: bool(appearance.compact, d.appearance.compact),
@@ -513,12 +516,22 @@ export function updateSetting<S extends keyof Settings, K extends keyof Settings
   return { ...settings, [section]: { ...settings[section], [key]: value } }
 }
 
+// Update both the hue and its selection in a single settings write.
+export function setCustomColor(settings: Settings, target: 'accent' | 'surface', value: number): Settings {
+  const hue = Number.isFinite(value) ? Math.max(0, Math.min(359, Math.round(value))) : 0
+  const appearance: Settings['appearance'] = target === 'accent'
+    ? { ...settings.appearance, accent: 'own', ownHue: hue }
+    : { ...settings.appearance, surface: 'own', ownSurfaceHue: hue }
+  return { ...settings, appearance }
+}
+
 // The scheme (Lamplight, deep cut) for the chosen color and background.
 export type Strength = 'subtle' | 'medium' | 'strong'
 
 export function appearanceScheme(settings: Settings) {
-  const { accent, surface, ownHue, strength } = settings.appearance
-  return noesisScheme(accent, surface, SURFACES[surface].vars['--surface-shell'], { ownHue, strength })
+  const { accent, surface, ownHue, ownSurfaceHue, strength } = settings.appearance
+  const shell = surface === 'own' ? surfaceFrom(ownSurfaceHue, 0.85)['--surface-shell'] : SURFACES[surface].vars['--surface-shell']
+  return noesisScheme(accent, surface, shell, { ownHue, strength })
 }
 
 // What the document root needs so appearance settings take effect everywhere: every color is made by Lamplight's
@@ -537,5 +550,5 @@ export function rootAppearance(settings: Settings): { classes: string[]; vars: R
 /** The colors Noesis's drawn wallpaper is made from: the page, the chosen color and the background's own hue. */
 export function wallpaperColors(settings: Settings): { page: string; accent: string; hue: string } {
   const scheme = appearanceScheme(settings)
-  return { page: scheme.page, accent: scheme.lamp, hue: SURFACE_SWATCH[settings.appearance.surface] }
+  return { page: scheme.page, accent: scheme.lamp, hue: settings.appearance.surface === 'own' ? surfaceFrom(settings.appearance.ownSurfaceHue)['--surface-shell'] : SURFACE_SWATCH[settings.appearance.surface] }
 }

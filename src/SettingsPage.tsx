@@ -13,6 +13,8 @@ import {
   SURFACES,
   SURFACE_SWATCH,
   updateSetting,
+  appearanceScheme,
+  setCustomColor,
   type AccentName,
   type Settings,
   type SurfaceName,
@@ -103,7 +105,7 @@ export function SettingsPage(props: Props) {
             </>
           ) : null}
           {section === 'reading' ? <ReadingSection settings={settings} set={set} learner={props.learner} /> : null}
-          {section === 'appearance' ? <AppearanceSection settings={settings} set={set} /> : null}
+          {section === 'appearance' ? <AppearanceSection settings={settings} set={set} onChange={onChange} /> : null}
           {section === 'library' ? (
             <>
               <LibrarySection settings={settings} set={set} books={props.books} onNotice={onNotice} />
@@ -337,8 +339,9 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
   )
 }
 
-function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }) {
+function AppearanceSection({ settings, set, onChange }: { settings: Settings; set: SetFn; onChange: (settings: Settings) => void }) {
   const appearance = settings.appearance
+  const scheme = appearanceScheme(settings)
   return (
     <Group title="Look and feel">
       <Row title="Accent color">
@@ -358,20 +361,10 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
           ))}
         </div>
       </Row>
-      <Row title="Your own color">
-        <input
-          type="range"
-          min={0}
-          max={359}
-          value={appearance.ownHue}
-          aria-label="Your own color"
-          className="hue-strip"
-          style={{ accentColor: `hsl(${appearance.ownHue} 70% 60%)` }}
-          onChange={(event) => {
-            set('appearance', 'ownHue', Number(event.target.value))
-            set('appearance', 'accent', 'own')
-          }}
-        />
+      <Row title="Custom accent">
+        <ColorSelector label="Custom accent" hue={appearance.ownHue} active={appearance.accent === 'own'}
+          color={appearance.accent === 'own' ? scheme.lamp : `hsl(${appearance.ownHue} 55% 65%)`}
+          onChange={(hue) => onChange(setCustomColor(settings, 'accent', hue))} />
       </Row>
       <Row title="Color strength">
         <div className="segmented" role="radiogroup" aria-label="Color strength">
@@ -389,7 +382,7 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
           ))}
         </div>
       </Row>
-      <Row title="Background">
+      <Row title="App color">
         <div className="swatches" role="radiogroup" aria-label="App colors">
           {(Object.keys(SURFACES) as SurfaceName[]).map((name) => (
             <button
@@ -405,6 +398,11 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
             />
           ))}
         </div>
+      </Row>
+      <Row title="Custom app color">
+        <ColorSelector label="Custom app color" hue={appearance.ownSurfaceHue} active={appearance.surface === 'own'}
+          color={appearance.surface === 'own' ? scheme.page : `hsl(${appearance.ownSurfaceHue} 25% 22%)`}
+          onChange={(hue) => onChange(setCustomColor(settings, 'surface', hue))} />
       </Row>
       <Row title="Sidebar picture">
         <Toggle
@@ -432,6 +430,26 @@ function AppearanceSection({ settings, set }: { settings: Settings; set: SetFn }
         </Row>
       </details>
     </Group>
+  )
+}
+
+function ColorSelector({ label, hue, active, color, onChange }: {
+  label: string
+  hue: number
+  active: boolean
+  color: string
+  onChange: (hue: number) => void
+}) {
+  return (
+    <div className="custom-color-selector">
+      <button type="button" className={active ? 'custom-color-sample custom-color-sample-on' : 'custom-color-sample'}
+        aria-label={`Use ${label.toLowerCase()}`} aria-pressed={active}
+        style={{ backgroundColor: color }} onClick={() => onChange(hue)} />
+      <input type="range" min={0} max={359} step={1} value={hue}
+        aria-label={label} aria-valuetext={`${hue} degrees`}
+        className="hue-strip" onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
+      <output className="custom-color-value">{hue}°</output>
+    </div>
   )
 }
 

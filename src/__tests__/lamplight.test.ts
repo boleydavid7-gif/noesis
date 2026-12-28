@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../lamplight/color'
 import { noesisScheme } from '../lamplight/noesis'
-import { ACCENTS, SURFACES } from '../lib/settings'
+import { ACCENTS, SURFACES, DEFAULT_SETTINGS, appearanceScheme, sanitizeSettings, setCustomColor } from '../lib/settings'
 
 describe('Noesis in Lamplight', () => {
   it('reads in every background with every color', () => {
@@ -67,5 +67,36 @@ describe('appearance strength and own color', () => {
     const subtle = noesisScheme('own', 'midnight', undefined, { ownHue: 150, strength: 'subtle' })
     const strong = noesisScheme('own', 'midnight', undefined, { ownHue: 150, strength: 'strong' })
     expect(subtle.page).not.toBe(strong.page)
+  })
+})
+
+
+describe('manual custom colors', () => {
+  it('selects and saves the accent hue in one update', () => {
+    const first = setCustomColor(DEFAULT_SETTINGS, 'accent', 30)
+    const next = setCustomColor(first, 'accent', 210)
+    expect(next.appearance.accent).toBe('own')
+    expect(next.appearance.ownHue).toBe(210)
+    expect(appearanceScheme(first).lamp).not.toBe(appearanceScheme(next).lamp)
+    expect(appearanceScheme(first).page).toBe(appearanceScheme(next).page)
+    expect(sanitizeSettings(next).appearance).toEqual(next.appearance)
+  })
+  it('selects and saves a custom app color without changing the accent', () => {
+    const first = setCustomColor(DEFAULT_SETTINGS, 'surface', 35)
+    const next = setCustomColor(first, 'surface', 215)
+    expect(next.appearance.surface).toBe('own')
+    expect(next.appearance.ownSurfaceHue).toBe(215)
+    expect(next.appearance.accent).toBe(DEFAULT_SETTINGS.appearance.accent)
+    expect(appearanceScheme(first).page).not.toBe(appearanceScheme(next).page)
+    expect(sanitizeSettings(next).appearance).toEqual(next.appearance)
+  })
+  it('preserves readable contrast for custom app hues', () => {
+    for (let hue = 0; hue < 360; hue += 30) {
+      const s = appearanceScheme(setCustomColor(DEFAULT_SETTINGS, 'surface', hue))
+      for (const bg of [s.page, s.card, s.inset]) {
+        expect(contrast(s.ink, bg)).toBeGreaterThanOrEqual(7)
+        expect(contrast(s.lamp, bg)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
   })
 })
