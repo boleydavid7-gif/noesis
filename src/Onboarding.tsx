@@ -49,103 +49,103 @@ type Page = { title: string; lead: string; rows?: Row[] }
 
 const PAGES: Page[] = [
   {
-    title: 'Noesis',
-    lead: 'Your books, highlights and notes in one place.',
+    title: 'Welcome to Noesis',
+    lead: 'Read, take notes and explore what interests you.',
   },
   {
-    title: 'Read what you own',
-    lead: 'Every book in one library.',
+    title: 'Your library',
+    lead: 'Bring your books together in one place.',
     rows: [
       {
         icon: BookOpen,
         tone: 'blue',
         title: 'EPUB and PDF',
-        text: 'Add files from your phone or computer.',
+        text: 'Import books and documents from your device.',
       },
       {
         icon: ExternalLink,
         tone: 'teal',
-        title: 'Books you read elsewhere',
-        text: 'Kindle, Kobo and Apple Books, opened from their covers.',
+        title: 'Books from other apps',
+        text: 'Add links to your Kindle, Kobo and Apple Books titles.',
       },
       {
         icon: CalendarClock,
         tone: 'orange',
         title: 'Library loans',
-        text: 'Due dates and renewals in one list.',
+        text: 'Track due dates and renewals.',
       },
     ],
   },
   {
-    title: 'Keep what you read',
-    lead: 'Highlight a line, add a thought, find it later.',
+    title: 'Make reading your own',
+    lead: 'Save ideas as you read and return to them anytime.',
     rows: [
       {
         icon: Highlighter,
         tone: 'yellow',
         title: 'Highlights and notes',
-        text: 'On any passage, in any book.',
+        text: 'Save passages and add your own thoughts.',
       },
-      { icon: Brain, tone: 'indigo', title: 'Second Brain', text: 'Everything you keep, searchable.' },
+      { icon: Brain, tone: 'indigo', title: 'Second Brain', text: 'Organize and search your saved ideas.' },
       {
         icon: NotebookPen,
         tone: 'green',
         title: 'Noesis Notes',
-        text: 'For paper books and everything else you read.',
+        text: 'Take notes from print books and other sources.',
       },
     ],
   },
   {
-    title: 'Go down a rabbit hole',
-    lead: 'Start from a question.',
+    title: 'Explore your interests',
+    lead: 'Follow a question and discover more at your own pace.',
     rows: [
       {
         icon: MessageCircleQuestion,
         tone: 'pink',
-        title: 'Books, articles and videos',
-        text: 'Found for each question.',
+        title: 'Discover resources',
+        text: 'Find relevant books, articles and videos.',
       },
       {
         icon: ArrowDown,
         tone: 'indigo',
-        title: 'Go deeper',
-        text: 'Follow the next question as far as you like.',
+        title: 'Rabbit Holes',
+        text: 'Explore related questions and build on what you learn.',
       },
       {
         icon: Library,
         tone: 'teal',
         title: 'Libraries near you',
-        text: 'See if your library has a copy.',
+        text: 'Find books at your local library.',
       },
       {
         icon: Sparkles,
         tone: 'blue',
         title: 'Noema',
-        text: 'Ask about a passage as you read. It sees only what you share.',
+        text: 'Ask questions about what you read with AI assistance.',
       },
     ],
   },
   {
-    title: 'Private by default',
-    lead: 'No account needed. One adds sync.',
+    title: 'Your data, your choice',
+    lead: 'Start without an account or sign in to sync.',
     rows: [
       {
         icon: Smartphone,
         tone: 'green',
         title: 'On this device',
-        text: 'Books and notes stay here and work offline.',
+        text: 'Keep your books and notes on this device for offline use.',
       },
       {
         icon: Cloud,
         tone: 'blue',
-        title: 'Sync',
-        text: 'Your library and notes on every device.',
+        title: 'Account sync',
+        text: 'Sync your reading progress, library and notes across devices.',
       },
       {
         icon: HardDrive,
         tone: 'orange',
-        title: 'Your own storage',
-        text: 'Keep books in Google Drive, OneDrive or Dropbox.',
+        title: 'Cloud storage',
+        text: 'Connect Google Drive, OneDrive or Dropbox for backup.',
       },
     ],
   },
@@ -210,7 +210,7 @@ export function Onboarding({
   const page = PAGES[step]
   const primary =
     step === 0
-      ? 'Begin'
+      ? 'Get started'
       : step === ACCOUNT
         ? signedIn
           ? 'Continue'
@@ -290,8 +290,8 @@ export function Onboarding({
               <span className="intro-tile intro-tile-blue intro-tile-big" aria-hidden="true">
                 <Cloud size={30} />
               </span>
-              <h1 className="intro-title">Create your account</h1>
-              <p className="intro-lead">Your library and notes on your phone, tablet and computer.</p>
+              <h1 className="intro-title">Sign in to Noesis</h1>
+              <p className="intro-lead">Access your library and notes across devices, or continue without an account.</p>
               {signedIn ? (
                 <div className="intro-done">
                   <Check size={20} />
@@ -307,7 +307,7 @@ export function Onboarding({
                 <Gem size={30} />
               </span>
               <h1 className="intro-title">Noesis Plus</h1>
-              <p className="intro-lead">More time with Noema. Reading, notes and sync stay free.</p>
+              <p className="intro-lead">Get more access to Noema with Plus. Reading, notes and account sync remain free.</p>
               <div className="intro-plus">{plus(() => go(ACCOUNT))}</div>
             </>
           ) : (
@@ -315,9 +315,9 @@ export function Onboarding({
               <span className="intro-tile intro-tile-orange intro-tile-big" aria-hidden="true">
                 <HardDrive size={30} />
               </span>
-              <h1 className="intro-title">Your own storage</h1>
+              <h1 className="intro-title">Connect your cloud storage</h1>
               <p className="intro-lead">
-                Back up your library to Google Drive, OneDrive or Dropbox, and read the books you keep there.
+                Back up your library to a cloud service you already use. You can also set this up later.
               </p>
               <div className="intro-storage">{storage}</div>
               <a className="intro-sibling" href="https://proairetos.com/" target="_blank" rel="noopener">
@@ -325,9 +325,7 @@ export function Onboarding({
                 <span className="intro-row-text">
                   <strong>Proairetos</strong>
                   <span className="intro-sibling-about">
-                    <b>Adjust your sails</b>
-                    The sea isn’t yours to control. Your sails are. Bring your plans, people, money, health and home
-                    into one calm place, and steer by what matters to you.
+                    Plan your days, manage everyday responsibilities and make time for what matters.
                   </span>
                 </span>
                 <span className="intro-sibling-open">Open</span>
