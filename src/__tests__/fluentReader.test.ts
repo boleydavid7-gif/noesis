@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { noesisScheme, noesisVars } from '../lamplight/noesis'
-import shell from '../fluent-reader.css?raw'
-import legacy from '../App.css?raw'
-import design from '../design.css?raw'
-import finish from '../lamplight/noesis.css?raw'
-import tokens from '../lamplight/tokens.css?raw'
-import app from '../App.tsx?raw'
-import reader from '../Reader.tsx?raw'
-import phone from '../readerPhone.css?raw'
+
+
+
+
+
+
+
+
+
+// Read actual source; Vitest's CSS stub otherwise returns an empty string for ?raw styles.
+const shell = readFileSync(resolve(process.cwd(), 'src/fluent-reader.css'), 'utf8')
+const legacy = readFileSync(resolve(process.cwd(), 'src/App.css'), 'utf8')
+const design = readFileSync(resolve(process.cwd(), 'src/design.css'), 'utf8')
+const finish = readFileSync(resolve(process.cwd(), 'src/lamplight/noesis.css'), 'utf8')
+const tokens = readFileSync(resolve(process.cwd(), 'src/lamplight/tokens.css'), 'utf8')
+const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8')
+const reader = readFileSync(resolve(process.cwd(), 'src/Reader.tsx'), 'utf8')
+const phone = readFileSync(resolve(process.cwd(), 'src/readerPhone.css'), 'utf8')
 
 describe('Fluent reader design contracts', () => {
   it('only uses defined Lamplight and shared control tokens', () => {
