@@ -464,6 +464,7 @@ function ImagePicker({ slot, title }: { slot: ImageSlot; title: string }) {
           <button
             type="button"
             className={!current ? 'image-option image-option-on' : 'image-option'}
+            aria-pressed={!current}
             onClick={() => choose(null)}
           >
             Original
@@ -475,6 +476,7 @@ function ImagePicker({ slot, title }: { slot: ImageSlot; title: string }) {
               aria-label={scene.label}
               title={scene.label}
               className={current === scene.id ? 'image-option image-option-on' : 'image-option'}
+              aria-pressed={current === scene.id}
               style={{
                 background:
                   slot === 'sidebar'
@@ -493,6 +495,7 @@ function ImagePicker({ slot, title }: { slot: ImageSlot; title: string }) {
               aria-label={preset.label}
               title={preset.label}
               className={current === preset.id ? 'image-option image-option-on' : 'image-option'}
+              aria-pressed={current === preset.id}
               style={{ background: cssForImage(preset.id) }}
               onClick={() => choose(preset.id)}
             />
