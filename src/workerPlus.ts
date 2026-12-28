@@ -44,13 +44,20 @@ export function nextMonthStart(now = new Date()): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString()
 }
 
+const PAYMENT_SETTINGS = [
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'VITE_SUPABASE_URL',
+] as const
+
+/** The names of the settings payments need that this Worker does not have (names only, never values). */
+export function missingPaymentSettings(env: PlusEnv): string[] {
+  return PAYMENT_SETTINGS.filter((name) => !env[name]?.trim())
+}
+
 export function paymentsReady(env: PlusEnv): boolean {
-  return Boolean(
-    env.STRIPE_SECRET_KEY?.trim() &&
-    env.STRIPE_WEBHOOK_SECRET?.trim() &&
-    env.SUPABASE_SERVICE_ROLE_KEY?.trim() &&
-    env.VITE_SUPABASE_URL?.trim(),
-  )
+  return missingPaymentSettings(env).length === 0
 }
 
 function admin(env: PlusEnv, fetcher: Fetcher) {
@@ -209,6 +216,8 @@ async function status(request: Request, env: PlusEnv, fetcher: Fetcher): Promise
   const now = new Date()
   const base = {
     payments: paymentsReady(env),
+    // Until payments are open, which settings this Worker is missing, by name, so setting up can be checked.
+    ...(paymentsReady(env) ? {} : { missing: missingPaymentSettings(env) }),
     trialDays: TRIAL_DAYS,
     prices: { month: PLANS.month.label, year: PLANS.year.label },
     free: NOEMA_FREE,
