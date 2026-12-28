@@ -7,7 +7,6 @@
   --nx-control-radius: var(--ll-radius-xs);
   --nx-action-radius: var(--ll-radius-sm);
   --nx-hover: rgba(var(--ll-ink-rgb), 0.06);
-  --nx-pressed: rgba(var(--ll-lamp-rgb), 0.12);
   --nx-sheen: linear-gradient(135deg, rgba(var(--ll-ink-rgb), 0.025), transparent 55%);
   --ll-light-1: inset 0 1px 0 rgba(var(--ll-ink-rgb), 0.035);
   --ll-light-2: 0 12px 32px -16px rgba(0, 0, 0, 0.64);
@@ -45,7 +44,7 @@
 }
 
 :root .primary-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ll-lamp-fill), var(--ll-on-lamp) 7%);
+  background: color-mix(in srgb, var(--ll-lamp-fill), white 7%);
 }
 
 :root .primary-button:disabled {
@@ -85,7 +84,7 @@
   color: var(--ll-lamp);
 }
 
-/* ---------- Where you are: a soft pill of the lamp's light ---------- */
+/* ---------- Where you are: a quiet selected surface ---------- */
 :root :is(.main-nav .nav-item-active, .main-nav button[aria-current='page']) {
   background: var(--ll-glow);
   color: var(--ll-ink);
@@ -111,7 +110,7 @@
   box-shadow: var(--ll-focus);
 }
 
-/* ---------- Icons: Lamplight's weight; the one for where you are is lit from inside ---------- */
+/* ---------- Icons: Lamplight's weight; the active glyph uses the lamp ---------- */
 :root .lucide {
   stroke-width: 1.7;
 }
@@ -126,33 +125,18 @@
   letter-spacing: -0.01em;
 }
 
-/* ---------- Bars and sheets: glass with depth ---------- */
-:root .mobile-bottom-nav {
-  background: var(--ll-bar);
-  box-shadow:
-    inset 0 1px 0 var(--ll-hair),
-    0 -12px 30px -18px rgba(0, 0, 0, 0.6);
-}
-
+/* ---------- Sheets and opaque mica bars ---------- */
 :root :is(dialog, [role='dialog']) {
   box-shadow: var(--ll-light-3);
 }
 
-/* ---------- Materials: no blur anywhere (it renders unevenly on phones) ---------- */
-/* Bars are mica: opaque, the room's hue a little stronger than the page, the lamp washing in faintly from above;
-   where content passes under a bar it fades into it rather than meeting a hard line. */
+/* Mica is a stable room tint. The scrolling phone header remains the shared exception. */
 :root {
   --ll-mica-surface: var(--ll-mica, var(--ll-page, #0c1622));
 }
 
 :root :is(.mobile-bottom-nav, .notes-topbar, .ll-bar) {
   background: var(--ll-mica-surface);
-}
-
-:root .mobile-bottom-nav {
-  box-shadow:
-    inset 0 1px 0 var(--ll-hair),
-    0 -12px 16px -6px var(--ll-mica, #0c1622);
 }
 
 /* Words over a bright picture get a deeper scrim now that nothing blurs behind them. */
@@ -439,4 +423,19 @@
   :root :where(button, a, summary, [role='switch'], [tabindex]):focus-visible {
     outline-color: Highlight;
   }
+}
+
+/* A touch changes the material's light, without the old decorative drop-shadow. */
+:root :is(.primary-button, .secondary-button, .nav-item, .mobile-bottom-nav button, .chip):active:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.primary-button, .secondary-button, .nav-item, .mobile-bottom-nav button, .chip):active:not(:disabled) {
+    filter: none;
+  }
+}
+
+:root.reduce-motion :is(.primary-button, .secondary-button, .nav-item, .mobile-bottom-nav button, .chip):active:not(:disabled) {
+  filter: none;
 }
