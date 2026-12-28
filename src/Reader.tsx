@@ -1922,7 +1922,14 @@ export function Reader({
         {book.format === 'epub' ? (
           <div className="reader-progress-row">
             <span>{pageNumber ? `Page ${pageNumber}` : 'Progress'}</span>
-            <div className="reader-progress">
+            <div
+              className="reader-progress"
+              role="progressbar"
+              aria-label="Reading progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={visibleProgress}
+            >
               <span style={{ width: String(visibleProgress) + '%' }} />
             </div>
             <strong>{visibleProgress}%</strong>
@@ -1954,6 +1961,7 @@ export function Reader({
                       (index === chapterIndex ? 'reader-chapter-active' : '') +
                       (isChapter ? '' : ' reader-chapter-section')
                     }
+                    aria-current={index === chapterIndex ? 'location' : undefined}
                     onClick={() => goToChapterRef.current(index)}
                   >
                     <span>{isChapter ? String(number).padStart(2, '0') : '·'}</span>

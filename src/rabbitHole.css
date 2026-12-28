@@ -757,3 +757,210 @@
 .hole-shared-list summary::marker {
   color: var(--muted);
 }
+
+/* Premium study materials: the question remains the focus, with the map and
+   source controls using the same adaptive surfaces as the reader. */
+:root .hole-start {
+  padding: clamp(18px, 3vw, 30px);
+}
+
+:root .hole-start h3 {
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.15;
+}
+
+:root .hole-start-row textarea {
+  padding: 12px 14px;
+  font-family: var(--ll-serif);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+:root .hole-examples button {
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .hole-examples button:hover {
+  background: var(--ll-raised);
+  color: var(--ll-ink);
+}
+
+:root .hole-origin {
+  padding: 12px 16px;
+  border-left-color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .hole-origin blockquote {
+  font-size: 19px;
+}
+
+:root .hole-tabs {
+  border-radius: var(--ll-radius-sm);
+}
+
+:root .hole-tabs button {
+  position: relative;
+  min-height: 38px;
+  border-radius: var(--ll-radius-xs);
+  color: var(--ll-ink-2);
+}
+
+:root .hole-tabs button[aria-selected='true'] {
+  background: var(--ll-glow);
+  color: var(--ll-ink);
+}
+
+:root .hole-tabs button[aria-selected='true']::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .hole-group h5 {
+  color: var(--ll-ink-2);
+}
+
+:root .hole-row button {
+  border-radius: var(--ll-radius-xs);
+}
+
+:root .hole-row button:hover,
+:root .hole-door-list button:hover {
+  background: var(--nx-hover);
+}
+
+:root .hole-row[aria-current='true'] button {
+  background: var(--ll-glow);
+}
+
+:root .hole-row--open .hole-row-text,
+:root .hole-row--door .hole-row-text {
+  color: var(--ll-ink-2);
+}
+
+:root .hole-question {
+  gap: var(--ll-space-5);
+}
+
+:root .hole-question .question-head h3 {
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+:root .hole-question .q-card {
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+:root .hole-question .q-answer p {
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--ll-ink);
+}
+
+:root .hole-question .q-label {
+  color: var(--ll-ink-2);
+}
+
+:root .hole-own textarea {
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+:root .hole-door-list button {
+  border-radius: var(--ll-radius-xs);
+}
+
+:root .hole-door-kind {
+  color: var(--ll-ink-2);
+}
+
+:root .hole-door-text strong {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+:root .hole-door-text small,
+:root .hole-door-been {
+  color: var(--ll-ink-3);
+}
+
+:root .hole-climb.panel-card,
+:root .hole-source.panel-card {
+  background: var(--ll-page);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+}
+
+:root .hole-source-head,
+:root .hole-source-pick {
+  background: var(--ll-mica-surface);
+}
+
+:root .hole-source-text {
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+:root .hole-source-body h3,
+:root .hole-source-meta {
+  margin-inline: auto;
+  max-width: 660px;
+}
+
+@media (max-width: 560px) {
+  :root .hole-start-row {
+    flex-wrap: wrap;
+  }
+
+  :root .hole-start-row textarea {
+    flex: 1 1 100%;
+  }
+
+  :root .hole-start-row .primary-button {
+    margin-left: auto;
+  }
+
+  :root .hole-question .question-head {
+    padding-right: 0;
+  }
+
+  :root .hole-question .question-tools {
+    position: static;
+    justify-content: flex-end;
+  }
+
+  :root .hole-source-pick {
+    flex-wrap: wrap;
+  }
+}
+
+@media (pointer: coarse) {
+  :root .hole-tabs button,
+  :root .hole-examples button {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root .hole-tabs button[aria-selected='true'],
+  :root .hole-row[aria-current='true'] button {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

@@ -1,9 +1,9 @@
 /*
  * Noesis's motion between places (glide.ts), the premium cut of Lamplight 1.3. Loaded last.
  *
- * - One light marks where you are, in the dock and the sidebar, and slides to the new place on a lively spring.
+ * - One light marks where you are, in the dock and the sidebar, and slides to the new place with a short, settled transition.
  * - Pages slide in the direction of travel; the dock, sidebar and bar hold still while they do.
- * - On phones the sidebar drawer glides in on a spring while the page steps back into the room.
+ * - On phones the sidebar drawer glides in as the page recedes slightly.
  * - On phones the top bar stays: clear over the page at rest, mica with a hairline once the page scrolls, its large
  *   title settling smaller; the dock steps aside reading down and comes back on the way up.
  * Motion turned down (the phone's setting or Noesis's own) keeps every change, without the travel.
@@ -33,13 +33,8 @@
   width: var(--glide-w, 0);
   height: var(--glide-h, 0);
   border-radius: 12px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 60%),
-    var(--ll-glow, rgba(230, 179, 102, 0.16));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 0 0 1px rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.2),
-    0 8px 22px -12px rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.55);
+  background: rgba(var(--ll-lamp-rgb), 0.10);
+  box-shadow: none;
   opacity: var(--glide-on, 0);
   transform: translate(var(--glide-x, 0), var(--glide-y, 0));
   pointer-events: none;
@@ -47,10 +42,23 @@
 
 :root .nx-glide-ready > .nx-glide {
   transition:
-    transform 520ms var(--ll-spring-lively),
-    width 520ms var(--ll-spring-lively),
-    height 520ms var(--ll-spring-lively),
+    transform 280ms var(--ll-ease-out),
+    width 280ms var(--ll-ease-out),
+    height 280ms var(--ll-ease-out),
     opacity var(--ll-calm) var(--ll-ease-out);
+}
+
+/* One moving marker anchors the selected place without glowing or outlining it. */
+:root .nx-glide::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
 }
 
 /* The light replaces each place's own background; the place keeps its lit ink and icon. */
@@ -68,19 +76,19 @@
   border-radius: 10px;
 }
 
-/* The place's icon rises a hair as the light arrives, and settles back as it leaves. */
+/* Icons stay at their original size; the moving selection carries the motion. */
 :root :is(.mobile-bottom-nav, .main-nav) button .lucide {
   transition:
-    transform 420ms var(--ll-spring-lively),
+    transform 180ms var(--ll-ease-out),
     fill var(--ll-calm) var(--ll-ease-out);
 }
 
 :root .mobile-bottom-nav .mobile-bottom-active .lucide {
-  transform: translateY(-1px) scale(1.08);
+  transform: none;
 }
 
 :root .main-nav .nav-item-active .lucide {
-  transform: scale(1.06);
+  transform: none;
 }
 
 /* ---------- Pages slide toward where they sit ---------- */
@@ -117,13 +125,13 @@
 
 ::view-transition-old(nx-page),
 ::view-transition-new(nx-page) {
-  animation-duration: 460ms;
+  animation-duration: 220ms;
   animation-timing-function: var(--ll-spring);
   animation-fill-mode: both;
 }
 
 ::view-transition-group(nx-page) {
-  animation-duration: 460ms;
+  animation-duration: 220ms;
   animation-timing-function: var(--ll-spring);
 }
 
@@ -147,38 +155,38 @@
 @keyframes nx-enter-right {
   from {
     opacity: 0;
-    transform: translateX(64px);
+    transform: translateX(14px);
   }
 }
 
 @keyframes nx-enter-left {
   from {
     opacity: 0;
-    transform: translateX(-64px);
+    transform: translateX(-14px);
   }
 }
 
 @keyframes nx-leave-left {
   to {
     opacity: 0;
-    transform: translateX(-28px) scale(0.985);
+    transform: translateX(-8px);
   }
 }
 
 @keyframes nx-leave-right {
   to {
     opacity: 0;
-    transform: translateX(28px) scale(0.985);
+    transform: translateX(8px);
   }
 }
 
 /* ---------- Phones: the drawer, the top bar, the dock ---------- */
 @media (max-width: 900px) {
-  /* The drawer glides in on a spring and the page steps back into the room behind it. */
+  /* The drawer and page move together with restrained travel. */
   :root .sidebar {
     transition:
-      transform 520ms var(--ll-spring),
-      box-shadow 520ms var(--ll-ease-out);
+      transform 300ms var(--ll-ease-out),
+      box-shadow 300ms var(--ll-ease-out);
     will-change: transform;
   }
 
@@ -190,43 +198,18 @@
   :root .page-content,
   :root .topbar {
     transition:
-      transform 520ms var(--ll-spring),
-      filter 520ms var(--ll-ease-out);
+      transform 300ms var(--ll-ease-out),
+      filter 300ms var(--ll-ease-out);
     transform-origin: 0% 40%;
   }
 
   :root .app-shell:has(.sidebar-open) :is(.page-content, .topbar) {
     filter: brightness(0.72);
-    transform: translateX(26px) scale(0.965);
+    transform: translateX(10px);
   }
 
   :root .mobile-scrim {
     animation: nx-scrim-in 320ms var(--ll-ease-out) both;
-  }
-
-  /* Its places arrive one after another, a few milliseconds apart. */
-  :root .sidebar-open .main-nav .nav-item {
-    animation: nx-place-in 480ms var(--ll-spring) both;
-  }
-
-  :root .sidebar-open .main-nav .nav-item:nth-of-type(2) {
-    animation-delay: 30ms;
-  }
-
-  :root .sidebar-open .main-nav .nav-item:nth-of-type(3) {
-    animation-delay: 60ms;
-  }
-
-  :root .sidebar-open .main-nav .nav-item:nth-of-type(4) {
-    animation-delay: 90ms;
-  }
-
-  :root .sidebar-open .main-nav .nav-item:nth-of-type(5) {
-    animation-delay: 120ms;
-  }
-
-  :root .sidebar-open .main-nav .nav-item:nth-of-type(n + 6) {
-    animation-delay: 150ms;
   }
 
   /* The top bar stays with you: clear at rest, mica once the page moves under it. */
@@ -270,7 +253,7 @@
     z-index: 1;
   }
 
-  /* The tools share one pill, as in the family's bars. */
+  /* The tools share one compact tonal surface. */
   :root .topbar-actions {
     display: inline-flex;
     flex: none;
@@ -278,16 +261,16 @@
     gap: 2px;
     margin-inline-start: auto;
     padding: 3px;
-    border: 1px solid color-mix(in srgb, var(--ll-hair, rgba(255, 255, 255, 0.12)) 100%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--ll-mica, #0c1622) 90%, transparent);
+    border: 0;
+    border-radius: var(--ll-radius-sm);
+    background: var(--ll-mica-surface);
   }
 
   :root .topbar-actions .icon-button {
     width: 40px;
     height: 40px;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--ll-radius-xs);
     background: transparent;
     box-shadow: none;
   }
@@ -310,7 +293,7 @@
 
   /* The dock steps aside reading down a page and comes back on the way up. */
   :root .mobile-bottom-nav {
-    transition: translate 520ms var(--ll-spring);
+    transition: translate 300ms var(--ll-ease-out);
     will-change: translate;
   }
 
@@ -329,13 +312,6 @@
 @media (min-width: 901px) {
   :root .topbar-mark {
     display: none;
-  }
-}
-
-@keyframes nx-place-in {
-  from {
-    opacity: 0;
-    transform: translateX(-18px);
   }
 }
 
@@ -363,7 +339,6 @@
     transition: none;
   }
 
-  :root .sidebar-open .main-nav .nav-item,
   :root .mobile-scrim {
     animation: none;
   }
@@ -374,7 +349,7 @@
   transition: none;
 }
 
-:root.reduce-motion :is(.sidebar-open .main-nav .nav-item, .mobile-scrim) {
+:root.reduce-motion .mobile-scrim {
   animation: none;
 }
 
@@ -383,5 +358,9 @@
   :root .nx-glide {
     border: 2px solid Highlight;
     background: none;
+  }
+
+  :root .nx-glide::after {
+    background: Highlight;
   }
 }

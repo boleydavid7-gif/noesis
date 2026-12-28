@@ -1,5 +1,4 @@
-/* The first visit: full-screen pages in the iOS manner (large title, grouped inset rows with tinted tiles, one pill
-   button at the foot), on Noesis's own surface. */
+/* The first visit: full-screen Lamplight pages with editorial titles, quiet grouped rows and one clear action. */
 .intro {
   position: fixed;
   inset: 0;
@@ -311,4 +310,174 @@
   color: var(--gold-warm, #d5ab61);
   font-size: 0.88rem;
   font-weight: 600;
+}
+
+/* Use the same room and lamp as the rest of Noesis, even on the first visit. */
+:root .intro {
+  background: var(--ll-page);
+  color: var(--ll-ink);
+}
+
+:root .intro-bar,
+:root .intro-foot {
+  background: var(--ll-page);
+}
+
+:root :is(.intro-back, .intro-skip) {
+  color: var(--ll-lamp);
+  border-radius: var(--ll-radius-xs);
+}
+
+:root .intro-dot {
+  height: 3px;
+  width: 12px;
+  background: var(--ll-ink-3);
+  transition:
+    width var(--ll-calm) var(--ll-ease-out),
+    background var(--ll-calm) var(--ll-ease-out);
+}
+
+:root .intro-dot-on {
+  width: 24px;
+  background: var(--ll-lamp);
+}
+
+:root .intro-page {
+  padding-top: clamp(24px, 5vh, 52px);
+  animation-duration: var(--ll-calm);
+  animation-timing-function: var(--ll-ease-out);
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes intro-back {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
+:root .intro-mark {
+  border-radius: var(--ll-radius-lg);
+  background: var(--ll-card);
+  color: var(--ll-lamp);
+}
+
+:root .intro-title {
+  font-family: var(--ll-serif);
+  font-size: clamp(32px, 6vw, 42px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+:root .intro-title-big {
+  font-size: clamp(40px, 8vw, 56px);
+}
+
+:root .intro-lead {
+  color: var(--ll-ink-2);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+:root :is(.intro-rows, .intro-done, .intro-sibling) {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+  color: var(--ll-ink);
+}
+
+:root .intro-rows li + li::before {
+  background: var(--ll-hair);
+}
+
+:root .intro-tile {
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .intro-tile-big {
+  border-radius: var(--ll-radius-md);
+  color: var(--ll-lamp);
+}
+
+:root .intro-row-text strong {
+  color: var(--ll-ink);
+}
+
+:root :is(.intro-row-text span, .intro-sibling small) {
+  color: var(--ll-ink-2);
+}
+
+:root :is(.intro-primary, .intro-secondary) {
+  border-radius: var(--ll-radius-sm);
+  transition: background var(--ll-calm) var(--ll-ease-out);
+}
+
+:root .intro-primary {
+  color: var(--ll-on-lamp);
+  background: var(--ll-lamp-fill);
+}
+
+:root .intro-primary:hover {
+  background: color-mix(in srgb, var(--ll-lamp-fill), white 7%);
+}
+
+:root .intro-secondary {
+  border: 0;
+  color: var(--ll-ink);
+  background: var(--ll-inset);
+}
+
+:root .intro-secondary:hover {
+  background: var(--ll-raised);
+}
+
+:root :is(.intro-primary, .intro-secondary):active {
+  transform: none;
+}
+
+:root .intro-account .auth-form,
+:root .intro-storage .setting-group {
+  border-radius: var(--ll-radius-md);
+}
+
+:root .intro-sibling-open {
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+@media (max-width: 480px) {
+  :root .intro-storage .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .intro-storage .setting-control {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+
+  :root .intro-mark {
+    margin-top: 3vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.intro-page, .intro-dot, .intro-primary, .intro-secondary) {
+    animation: none;
+    transition: none;
+  }
+}
+
+:root.reduce-motion :is(.intro-page, .intro-dot, .intro-primary, .intro-secondary) {
+  animation: none;
+  transition: none;
 }

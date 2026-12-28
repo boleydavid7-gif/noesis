@@ -24,9 +24,9 @@
 .daily-card-head small {
   min-width: 24px;
   padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(var(--lamp-rgb, 226, 184, 110), 0.16);
-  color: var(--lamp, #e2b86e);
+  border-radius: 8px;
+  background: var(--ll-inset, rgba(var(--lamp-rgb, 226, 184, 110), 0.16));
+  color: var(--ll-ink-2, var(--lamp, #e2b86e));
   font-size: 0.8rem;
   font-weight: 600;
   text-align: center;
@@ -37,8 +37,8 @@
   overflow: hidden;
   color: var(--paper, #eef3fa);
   font-family: var(--ll-serif);
-  font-size: 1.15rem;
-  line-height: 1.45;
+  font-size: 1.3rem;
+  line-height: 1.4;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
 }
@@ -78,13 +78,11 @@ body.daily-open {
   inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background:
-    radial-gradient(80% 50% at 70% 0%, rgba(var(--lamp-rgb, 226, 184, 110), 0.1), transparent 70%),
-    var(--tone-1, #08111c);
+  background: var(--ll-page, var(--tone-1, #08111c));
   color: var(--paper, #eef3fa);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   overscroll-behavior: contain;
-  animation: daily-in 0.28s ease-out;
+  animation: daily-in 0.22s var(--ll-ease-out, ease-out);
 }
 @keyframes daily-in {
   from {
@@ -134,7 +132,7 @@ body.daily-open {
   margin: 0 auto;
   padding: 12px 24px 24px;
   overflow-y: auto;
-  animation: daily-page 0.32s ease-out;
+  animation: daily-page 0.22s var(--ll-ease-out, ease-out);
 }
 @keyframes daily-page {
   from {
@@ -189,10 +187,10 @@ body.daily-open {
 .daily-often button {
   min-height: 40px;
   padding: 0 14px;
-  border: 1px solid var(--line-strong, rgba(200, 220, 245, 0.16));
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
+  border: 0;
+  border-radius: var(--ll-radius-xs, 8px);
+  background: var(--ll-card);
+  color: var(--ll-ink-2, #aebccd);
   font: inherit;
   font-size: 0.9rem;
   cursor: pointer;
@@ -229,7 +227,7 @@ body.daily-open {
 }
 .daily-review-foot .primary-button {
   min-height: 48px;
-  border-radius: 999px;
+  border-radius: var(--ll-radius-sm, 12px);
 }
 .daily-end {
   display: grid;
@@ -249,6 +247,16 @@ body.daily-open {
   .daily-review,
   .daily-review-page {
     animation: none;
+  }
+}
+
+:root.reduce-motion :is(.daily-review, .daily-review-page) {
+  animation: none;
+}
+
+@media (pointer: coarse) {
+  .daily-often button {
+    min-height: 44px;
   }
 }
 
@@ -296,11 +304,12 @@ body.daily-open {
   width: min(420px, calc(100% - 24px));
   max-width: none;
   padding: 12px 14px;
-  border: 1px solid var(--line-strong, rgba(200, 220, 245, 0.16));
-  border-radius: 20px;
-  background: #0c1520;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  animation: pick-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-raised);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+  animation: pick-in var(--ll-calm, 240ms) var(--ll-ease-out);
 }
 @keyframes pick-in {
   from {
@@ -312,9 +321,9 @@ body.daily-open {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  color: var(--paper-2, #aebccd);
+  color: var(--ll-ink-2, #aebccd);
   font-family: var(--ll-serif);
-  font-size: 0.95rem;
+  font-size: 1.1rem;
   line-height: 1.4;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -346,8 +355,8 @@ body.daily-open {
   margin-left: auto;
   place-items: center;
   border: 0;
-  border-radius: 999px;
-  background: var(--tone-3, rgba(255, 255, 255, 0.08));
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
   color: inherit;
   cursor: pointer;
 }
@@ -380,5 +389,56 @@ body.daily-open {
   body.reading-focus:has(.reader-pick-sheet) .toast-notice {
     top: calc(env(safe-area-inset-top) + 12px);
     bottom: auto;
+  }
+}
+
+/* Shared EPUB and PDF selection tools. Keep the chosen annotation swatch
+   independent of the application accent and avoid moving the anchored picker. */
+:root .reader-page .reader-pick {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-raised);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+}
+
+:root .reader-page .reader-pick-action {
+  border: 0;
+  border-radius: var(--ll-radius-xs);
+  color: var(--ll-ink);
+  background: transparent;
+}
+
+:root .reader-page .reader-pick-action:hover {
+  background: var(--ll-inset);
+}
+
+:root .reader-page .reader-pick-remove {
+  color: var(--ll-remove);
+}
+
+:root .reader-page .reader-pick-dot-on {
+  box-shadow: 0 0 0 2px var(--ll-raised), 0 0 0 4px var(--ll-ink);
+}
+
+:root.reduce-motion .reader-pick.reader-pick-sheet {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-pick-sheet .reader-pick-dot:active {
+    transform: none;
+  }
+}
+
+:root.reduce-motion .reader-pick-sheet .reader-pick-dot:active {
+  transform: none;
+}
+
+@media (pointer: coarse) {
+  :root .reader-page .reader-pick-action,
+  :root .reader-page .reader-pick-close {
+    min-height: 44px;
+    min-width: 44px;
   }
 }

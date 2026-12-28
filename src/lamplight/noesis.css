@@ -1,27 +1,22 @@
 /*
- * Noesis in Lamplight, on the premium side. The colors come from the scheme's deep cut (noesis.ts); this layer
- * gives Noesis's own pieces Lamplight's shape, light and motion, finished a step further than the family: surfaces
- * with a faint sheen along their top, a lamp pill that holds its own light, finer hairlines, and icons drawn at
- * Lamplight's weight that light up where you are. Loaded after design.css; :root-prefixed so it wins.
+ * Noesis's premium Lamplight finish. The shared room and lamp remain the source
+ * of color; editorial typography, solid materials and restrained depth provide
+ * the distinction. Keep decorative light for artwork and meaningful actions.
  */
-
 :root {
-  /* The premium light: deeper shade under a surface, and a sheen where the lamp catches its top edge. */
-  --nx-sheen: linear-gradient(
-    180deg,
-    rgba(var(--ll-ink-rgb, 238, 243, 250), 0.035),
-    rgba(var(--ll-ink-rgb, 238, 243, 250), 0) 42%
-  );
-  --ll-light-1: inset 0 1px 0 rgba(var(--ll-ink-rgb, 238, 243, 250), 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --ll-light-2: inset 0 1px 0 rgba(var(--ll-ink-rgb, 238, 243, 250), 0.07), 0 14px 34px -18px rgba(0, 0, 0, 0.7);
-  --ll-light-3:
-    inset 0 1px 0 rgba(var(--ll-ink-rgb, 238, 243, 250), 0.08), 0 30px 70px -28px rgba(0, 0, 0, 0.8),
-    0 0 0 1px var(--ll-hair);
+  --nx-control-radius: var(--ll-radius-xs);
+  --nx-action-radius: var(--ll-radius-sm);
+  --nx-hover: rgba(var(--ll-ink-rgb), 0.06);
+  --nx-sheen: linear-gradient(135deg, rgba(var(--ll-ink-rgb), 0.025), transparent 55%);
+  --ll-light-1: inset 0 1px 0 rgba(var(--ll-ink-rgb), 0.035);
+  --ll-light-2: 0 12px 32px -16px rgba(0, 0, 0, 0.64);
+  --ll-light-3: 0 24px 64px -24px rgba(0, 0, 0, 0.76), 0 0 0 1px var(--ll-hair);
+  --ll-lamp-light: none;
 }
 
 /* ---------- Surfaces: lit along the top, resting on the page ---------- */
 :root :is(.panel-card, .rail-card) {
-  border-color: var(--ll-hair);
+  border-color: transparent;
   border-radius: var(--ll-radius-md);
   background: var(--nx-sheen), var(--ll-card);
   box-shadow: var(--ll-light-1);
@@ -35,38 +30,36 @@
 :root .empty-state {
   border-radius: var(--ll-radius-md);
   background: rgba(var(--ll-ink-rgb), 0.03);
-  box-shadow: inset 0 0 0 1px var(--ll-hair);
+  box-shadow: none;
 }
 
-/* ---------- The one lit action: the lamp's pill holds its own light ---------- */
+/* ---------- The one lit action: a solid editorial control ---------- */
 :root :is(.primary-button, .hero-empty-reading) {
-  border-radius: var(--ll-radius-pill);
+  border-radius: var(--nx-action-radius);
   color: var(--ll-on-lamp);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%), var(--ll-lamp-fill);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    var(--ll-lamp-light);
+  background: var(--ll-lamp-fill);
+  box-shadow: none;
   font-weight: 600;
   letter-spacing: 0.005em;
 }
 
 :root .primary-button:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%), var(--ll-lamp-fill);
+  background: color-mix(in srgb, var(--ll-lamp-fill), white 7%);
 }
 
 :root .primary-button:disabled {
   box-shadow: none;
 }
 
-/* Everything else is tonal, with one hairline. */
+/* Secondary actions rest on a quiet tonal surface. */
 :root .secondary-button {
-  border-radius: var(--ll-radius-pill);
-  background: rgba(var(--ll-ink-rgb), 0.055);
-  box-shadow: inset 0 0 0 1px var(--ll-hair);
+  border-radius: var(--nx-action-radius);
+  background: var(--ll-inset);
+  box-shadow: none;
 }
 
 :root .secondary-button:hover:not(:disabled) {
-  background: rgba(var(--ll-ink-rgb), 0.09);
+  background: var(--ll-raised);
 }
 
 :root .text-button {
@@ -75,8 +68,8 @@
 
 /* ---------- Chips: chosen is tonal, so the lamp stays the one light ---------- */
 :root .chip {
-  border-radius: var(--ll-radius-pill);
-  background: rgba(var(--ll-ink-rgb), 0.05);
+  border-radius: var(--nx-control-radius);
+  background: var(--nx-hover);
   color: var(--ll-ink-2);
 }
 
@@ -91,11 +84,11 @@
   color: var(--ll-lamp);
 }
 
-/* ---------- Where you are: a soft pill of the lamp's light ---------- */
+/* ---------- Where you are: a quiet selected surface ---------- */
 :root :is(.main-nav .nav-item-active, .main-nav button[aria-current='page']) {
   background: var(--ll-glow);
   color: var(--ll-ink);
-  box-shadow: inset 0 0 0 1px rgba(var(--ll-lamp-rgb), 0.18);
+  box-shadow: none;
 }
 
 /* ---------- Fields: filled, the lamp's ring on focus ---------- */
@@ -117,13 +110,14 @@
   box-shadow: var(--ll-focus);
 }
 
-/* ---------- Icons: Lamplight's weight; the one for where you are is lit from inside ---------- */
+/* ---------- Icons: Lamplight's weight; the active glyph uses the lamp ---------- */
 :root .lucide {
   stroke-width: 1.7;
 }
 
 :root :is([aria-current='page'], .nav-item-active, .mobile-bottom-active, [aria-selected='true']) .lucide {
-  fill: rgba(var(--ll-lamp-rgb), 0.2);
+  fill: none;
+  color: var(--ll-lamp);
 }
 
 /* ---------- Type: the serif titles sit a touch tighter, as set type does at size ---------- */
@@ -131,38 +125,18 @@
   letter-spacing: -0.01em;
 }
 
-/* ---------- Bars and sheets: glass with depth ---------- */
-:root .mobile-bottom-nav {
-  background: var(--ll-bar);
-  box-shadow:
-    inset 0 1px 0 var(--ll-hair),
-    0 -12px 30px -18px rgba(0, 0, 0, 0.6);
-}
-
+/* ---------- Sheets and opaque mica bars ---------- */
 :root :is(dialog, [role='dialog']) {
   box-shadow: var(--ll-light-3);
 }
 
-/* ---------- Materials: no blur anywhere (it renders unevenly on phones) ---------- */
-/* Bars are mica: opaque, the room's hue a little stronger than the page, the lamp washing in faintly from above;
-   where content passes under a bar it fades into it rather than meeting a hard line. */
+/* Mica is a stable room tint. The scrolling phone header remains the shared exception. */
 :root {
-  --ll-mica-surface: radial-gradient(
-      150% 130% at 70% -70%,
-      rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.07),
-      transparent 62%
-    )
-    var(--ll-mica, var(--ll-page, #0c1622));
+  --ll-mica-surface: var(--ll-mica, var(--ll-page, #0c1622));
 }
 
 :root :is(.mobile-bottom-nav, .notes-topbar, .ll-bar) {
   background: var(--ll-mica-surface);
-}
-
-:root .mobile-bottom-nav {
-  box-shadow:
-    inset 0 1px 0 var(--ll-hair),
-    0 -12px 16px -6px var(--ll-mica, #0c1622);
 }
 
 /* Words over a bright picture get a deeper scrim now that nothing blurs behind them. */
@@ -311,5 +285,2027 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+  }
+}
+
+/* ---------- The study: shared Lamplight materials, Noesis's own editorial rhythm ---------- */
+:root .app-shell {
+  background: var(--ll-page);
+}
+
+:root .sidebar {
+  background: var(--ll-wall);
+  border-right-color: var(--ll-hair);
+}
+
+/* Keep explicitly chosen sidebar artwork, but give the default a quiet solid room. */
+:root .sidebar-image {
+  background-image: var(--img-sidebar, none);
+  box-shadow: none;
+}
+
+:root .sidebar-bottom {
+  background: transparent;
+}
+
+:root .desktop-context-sidebar {
+  background: var(--ll-mica-surface);
+  border-left-color: var(--ll-hair);
+}
+
+:root .main-nav :is(.nav-item, button) {
+  border-radius: var(--nx-control-radius);
+  font-weight: 500;
+  color: var(--ll-ink-2);
+}
+
+:root .main-nav :is(.nav-item:hover, button:hover) {
+  background: var(--nx-hover);
+}
+
+:root .main-nav :is(.nav-item-active, button[aria-current='page']) {
+  color: var(--ll-ink);
+}
+
+:root :is(.greeting h1, .page-heading h2, .section-heading h2, .rail-heading h2) {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--ll-ink);
+}
+
+:root :is(.section-heading p, .book-card-author, .book-row-state) {
+  color: var(--ll-ink-3);
+}
+
+:root .book-card-title {
+  color: var(--ll-ink);
+  font-weight: 600;
+}
+
+:root :is(.view-switch, .sidebar-search, .top-search, .settings-search, .shelf-menu-button) {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  box-shadow: none;
+}
+
+:root :is(.sidebar-search, .top-search, .settings-search):focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root :is(.view-switch button, .settings-menu button, .shelf-menu-item, .shelf-chips button, .pick-filter button) {
+  border-radius: var(--nx-control-radius);
+}
+
+:root .view-switch button[aria-checked='true'] {
+  background: var(--ll-raised);
+  color: var(--ll-lamp);
+  box-shadow: none;
+}
+
+:root :is(.shelf-menu-list, .shelf-picker-pop, .buy-menu) {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-raised);
+  box-shadow: var(--ll-light-2);
+}
+
+:root .mobile-bottom-nav {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-md);
+  box-shadow: var(--ll-light-2);
+}
+
+:root .mobile-bottom-nav button {
+  color: var(--ll-ink-3);
+}
+
+:root .mobile-bottom-nav .mobile-bottom-active {
+  color: var(--ll-ink);
+}
+
+:root .book-card:hover .book-cover {
+  border-color: var(--ll-hair);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.48);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root .book-card:hover .book-cover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .book-card:hover .book-cover {
+    transform: none;
+  }
+}
+
+:root.reduce-motion .book-card:hover .book-cover {
+  transform: none;
+}
+
+/* The study shell stays quiet; the book cover and chosen home scene carry the imagery. */
+:root .home-reading-hero {
+  border-radius: var(--ll-radius-lg);
+  box-shadow: none;
+}
+
+/* Keep keyboard focus visible independently of the surface's depth. */
+:root :where(button, a, summary, [role='switch'], [tabindex]):focus-visible {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :root :where(button, a, summary, [role='switch'], [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* A touch changes the material's light, without the old decorative drop-shadow. */
+:root :is(.primary-button, .secondary-button, .nav-item, .mobile-bottom-nav button, .chip):active:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.primary-button, .secondary-button, .nav-item, .mobile-bottom-nav button, .chip):active:not(:disabled) {
+    filter: none;
+  }
+}
+
+:root.reduce-motion :is(.primary-button, .secondary-button, .nav-item, .mobile-bottom-nav button, .chip):active:not(:disabled) {
+  filter: none;
+}
+
+/* ---------- Home: a quiet reading room, with the book as the main object ---------- */
+:root .reading-home .home-reading-hero {
+  align-items: center;
+  margin-bottom: var(--ll-space-5);
+  padding: clamp(20px, 3.4vw, 40px);
+  background-color: var(--ll-card);
+  background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ll-wall) 92%, transparent),
+      color-mix(in srgb, var(--ll-wall) 72%, transparent) 60%,
+      color-mix(in srgb, var(--ll-wall) 48%, transparent)
+    ),
+    var(--img-banner, var(--lamplight-wide, var(--lamplight)));
+}
+
+:root .home-reading-hero > .home-hero-content {
+  max-width: 680px;
+}
+
+:root .home-hero-content > h2 {
+  margin: 0 0 var(--ll-space-5);
+  font-size: clamp(30px, 3.6vw, 46px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--ll-ink);
+  overflow-wrap: anywhere;
+}
+
+:root .hero-continue {
+  grid-template-columns: minmax(88px, 118px) minmax(0, 1fr);
+  gap: var(--ll-space-5);
+  margin-top: 0;
+}
+
+:root .hero-continue .continue-cover-wrap .book-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 5px;
+  box-shadow: var(--ll-light-2);
+}
+
+:root .hero-continue .continue-details {
+  min-width: 0;
+  padding: var(--ll-space-4);
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+:root .hero-continue .continue-details .eyebrow {
+  margin: 0;
+  color: var(--ll-lamp);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: none;
+}
+
+:root .hero-continue .continue-details h2 {
+  margin: 6px 0;
+  font-size: clamp(23px, 2.6vw, 32px);
+  line-height: 1.1;
+  color: var(--ll-ink);
+  overflow-wrap: anywhere;
+}
+
+:root .hero-continue .continue-details p:not(.eyebrow) {
+  color: var(--ll-ink-2);
+}
+
+:root .hero-continue .chapter-line {
+  margin-top: var(--ll-space-2);
+  overflow-wrap: anywhere;
+}
+
+:root .hero-continue .progress-row {
+  margin: var(--ll-space-4) 0 0;
+  gap: var(--ll-space-3);
+}
+
+:root .hero-continue .progress-track {
+  flex: 1;
+  width: auto;
+  height: 4px;
+  background: var(--ll-raised);
+}
+
+:root .hero-progress-label {
+  flex: none;
+  color: var(--ll-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+:root .hero-continue-actions {
+  flex-wrap: wrap;
+  gap: var(--ll-space-2);
+  margin-top: var(--ll-space-4);
+}
+
+:root .hero-continue-actions .icon-button {
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+}
+
+:root .reading-home .section-block {
+  margin-top: var(--ll-space-6);
+  gap: var(--ll-space-4);
+}
+
+:root .reading-home .due-card {
+  color: var(--ll-ink);
+}
+
+:root .reading-home .due-card > svg:first-child {
+  color: var(--ll-lamp);
+}
+
+:root .reading-home .start-choice:hover {
+  background: var(--nx-hover);
+}
+
+:root .reading-home .start-choice + .start-choice {
+  border-color: var(--ll-hair);
+}
+
+/* Books sit on the shelf, not in individual outlined containers. */
+:root .shelf-section .shelf-book {
+  gap: var(--ll-space-2);
+  padding: 0 0 var(--ll-space-2);
+  border: 0;
+  border-radius: var(--ll-radius-xs);
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .shelf-section .shelf-book:hover {
+  background: transparent;
+}
+
+:root .shelf-section .shelf-book strong {
+  color: var(--ll-ink);
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+:root .shelf-section .shelf-book span {
+  color: var(--ll-ink-2);
+}
+
+:root .shelf-section .shelf-book small {
+  color: var(--ll-ink-3);
+}
+
+:root .shelf-section :is(.shelf-add-cover, .shelf-add-frame) {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink-2);
+  background: var(--ll-card);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root .shelf-section .shelf-book:hover .book-cover {
+    transform: translateY(-2px);
+    box-shadow: var(--ll-light-2);
+  }
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  :root .shelf-section .shelf-book:hover .book-cover {
+    transform: none;
+  }
+}
+
+:root.reduce-motion .shelf-section .shelf-book:hover .book-cover {
+  transform: none;
+}
+
+@media (max-width: 560px) {
+  :root .reading-home .home-reading-hero {
+    min-height: 0;
+    padding: var(--ll-space-5) var(--ll-space-4);
+  }
+
+  :root .hero-continue {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ll-space-3);
+  }
+
+  :root .hero-continue .continue-details {
+    padding: var(--ll-space-4);
+  }
+
+  :root .hero-continue-actions .primary-button {
+    flex: 1 1 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  :root .hero-continue-actions .secondary-button {
+    flex: 1;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root .hero-continue .continue-details {
+    background: var(--ll-card) !important;
+  }
+}
+
+/* ---------- Library: clear tools, catalog typography, one useful detail surface ---------- */
+:root .library-drop .page-toolbar {
+  gap: var(--ll-space-3);
+}
+
+:root .library-drop .field-with-icon {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .library-drop .field-with-icon:focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root .library-drop .page-toolbar-actions {
+  gap: var(--ll-space-2);
+}
+
+:root .library-section {
+  gap: var(--ll-space-4);
+}
+
+:root .library-section .library-sort {
+  border-radius: var(--nx-control-radius);
+  background-color: var(--ll-inset);
+}
+
+:root .library-section .shelf-chips button {
+  min-height: 36px;
+  padding: 6px 12px;
+  color: var(--ll-ink-2);
+  background: var(--ll-card);
+}
+
+:root .library-section .shelf-chips button[aria-selected='true'] {
+  color: var(--ll-lamp);
+  background: var(--ll-glow);
+}
+
+:root .library-section .book-card {
+  width: 100%;
+}
+
+:root .library-section .book-card-title {
+  font-family: var(--ll-serif);
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+:root .library-section .book-card-author {
+  font-size: 13px;
+  color: var(--ll-ink-2);
+}
+
+:root .library-section .book-list {
+  background: var(--ll-card);
+  border-radius: var(--ll-radius-md);
+}
+
+:root .library-section .book-row-main {
+  min-height: 76px;
+}
+
+:root .library-section .book-row-selected {
+  background: var(--ll-glow);
+}
+
+:root .library-section .book-row-text strong {
+  color: var(--ll-ink);
+  font-weight: 600;
+}
+
+:root .library-section :is(.book-row-progress, .book-card-progress) {
+  background: var(--ll-raised);
+}
+
+:root .library-section .book-detail {
+  padding: var(--ll-space-5);
+  gap: var(--ll-space-3);
+}
+
+:root .book-detail h3 {
+  font-size: 25px;
+  line-height: 1.15;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+:root .book-detail :is(.book-detail-author, .book-detail-about, small) {
+  opacity: 1;
+  color: var(--ll-ink-2);
+}
+
+:root .book-detail .book-detail-about {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+:root .book-detail .book-detail-cover {
+  width: min(70%, 152px);
+}
+
+:root .book-detail .book-detail-actions {
+  gap: var(--ll-space-2);
+}
+
+@media (max-width: 620px) {
+  :root .library-section .book-card-title {
+    font-size: 15px;
+  }
+
+  :root .library-section .book-card-author {
+    font-size: 12px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root .library-section :is(.shelf-chips button, .view-switch button, .library-sort) {
+    min-height: 44px;
+  }
+}
+
+/* ---------- The daily context rail: secondary tools stay quiet beside the reading area ---------- */
+:root .desktop-context-sidebar .context-section {
+  border-color: var(--ll-hair);
+  padding-block: var(--ll-space-4);
+}
+
+:root .desktop-context-sidebar .context-section:first-child {
+  border-top: 0;
+}
+
+:root .context-section-heading h2 {
+  color: var(--ll-ink);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+:root .context-section-heading button {
+  color: var(--ll-ink-2);
+}
+
+:root .desktop-context-sidebar :is(.focus-session, .quick-actions button) {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+}
+
+:root .desktop-context-sidebar .focus-play {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .desktop-context-sidebar .focus-start {
+  color: var(--ll-ink);
+  background: var(--ll-inset);
+}
+
+:root .desktop-context-sidebar .focus-start:hover:not(:disabled) {
+  background: var(--ll-raised);
+}
+
+:root .desktop-context-sidebar :is(.focus-session strong, .weather-now strong, .quick-actions strong, .weather-days span) {
+  color: var(--ll-ink);
+}
+
+:root .desktop-context-sidebar :is(.context-empty, .focus-item, .weather-now span, .weather-days small) {
+  color: var(--ll-ink-2);
+}
+
+:root .desktop-context-sidebar :is(.weather-now, .weather-days li, .quick-actions button) {
+  color: var(--ll-ink-2);
+}
+
+:root .desktop-context-sidebar .quick-actions button:hover {
+  background: var(--ll-raised);
+}
+
+:root .desktop-context-sidebar .focus-add button {
+  border: 0;
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+}
+
+/* ---------- Reader: a quiet instrument around an untouched reading canvas ---------- */
+/* Only the chrome uses the room palette. EPUB iframe text, PDF canvases, page
+   themes, dimming and the reader's highlight colors keep their own settings. */
+:root .reader-page.panel-card {
+  background: var(--ll-wall);
+  color: var(--ll-ink);
+  box-shadow: none;
+}
+
+:root .reader-page .reader-toolbar {
+  gap: var(--ll-space-3);
+  padding-bottom: var(--ll-space-2);
+}
+
+:root .reader-page .reader-title strong {
+  font-size: 21px;
+  line-height: 1.2;
+  color: var(--ll-ink);
+}
+
+:root .reader-page .reader-title span {
+  color: var(--ll-ink-2);
+}
+
+:root .reader-page :is(.reader-controls, .reader-more) {
+  gap: var(--ll-space-1);
+}
+
+:root .reader-page :is(.reader-toolbar, .reader-more, .pdf-toolbar) .icon-button {
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .reader-page :is(.reader-toolbar, .reader-more, .pdf-toolbar) .icon-button:hover:not(:disabled) {
+  background: var(--nx-hover);
+  color: var(--ll-ink);
+}
+
+:root .reader-page :is(.reader-toolbar, .reader-more) .icon-button:is(
+  [aria-pressed='true'], [aria-expanded='true'], .reader-bookmarked, .reader-listening
+) {
+  background: var(--ll-glow);
+  color: var(--ll-lamp);
+}
+
+:root .reader-page :is(.reader-contents-select, .reader-search, .pdf-search) {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .reader-page :is(.reader-search, .pdf-search):focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root .reader-page .reader-settings {
+  color: var(--ll-ink-2);
+}
+
+:root .reader-page :is(.reader-settings, .reader-controls-pop, .reader-ambient-pop) input[type='range'] {
+  accent-color: var(--ll-lamp);
+}
+
+:root .reader-page .reader-progress-row {
+  color: var(--ll-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .reader-page .reader-progress {
+  height: 3px;
+  background: var(--ll-raised);
+}
+
+:root .reader-page .reader-progress span {
+  background: var(--ll-lamp);
+  box-shadow: none;
+}
+
+/* Contents and reading context share the same material, not separate gradients. */
+:root .reader-page :is(.reader-chapter-rail, .reader-context-rail) {
+  background: var(--ll-mica-surface);
+  border-color: var(--ll-hair);
+  color: var(--ll-ink);
+}
+
+:root .reader-page .reader-rail-book {
+  border-color: var(--ll-hair);
+  gap: var(--ll-space-3);
+}
+
+:root .reader-page .reader-rail-book strong {
+  color: var(--ll-ink);
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+:root .reader-page .reader-rail-book span {
+  color: var(--ll-ink-2);
+}
+
+:root .reader-page :is(.reader-rail-heading, .reader-context-head, .reader-notes-heading) {
+  color: var(--ll-ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+:root .reader-page :is(.reader-rail-heading small, .reader-notes-heading small, .reader-rail-empty) {
+  color: var(--ll-ink-3);
+}
+
+:root .reader-page .reader-chapter-list button {
+  position: relative;
+  min-height: 36px;
+  align-items: center;
+  padding-block: var(--ll-space-2);
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+}
+
+:root .reader-page .reader-chapter-list button > span {
+  color: var(--ll-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .reader-page .reader-chapter-list button:hover {
+  background: var(--nx-hover);
+}
+
+:root .reader-page .reader-chapter-list button.reader-chapter-active {
+  color: var(--ll-ink);
+  background: var(--ll-glow);
+}
+
+:root .reader-page .reader-chapter-list button.reader-chapter-active::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .reader-page .reader-chapter-list button.reader-chapter-active > span {
+  color: var(--ll-lamp);
+}
+
+:root .reader-page .reader-chapter-list .reader-chapter-section {
+  padding-left: 26px;
+}
+
+:root .reader-page :is(.reader-context-actions button, .reader-ask-button) {
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-card);
+  color: var(--ll-ink);
+}
+
+:root .reader-page :is(.reader-context-actions button, .reader-ask-button):hover {
+  background: var(--ll-raised);
+}
+
+:root .reader-page :is(.reader-context-actions button svg, .reader-ask-button svg, .reader-note-kind) {
+  color: var(--ll-lamp);
+}
+
+:root .reader-page .reader-note-list article {
+  padding: var(--ll-space-3);
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-card);
+}
+
+:root .reader-page .reader-note-list p {
+  color: var(--ll-ink);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+:root .reader-page .reader-note-list small {
+  color: var(--ll-ink-2);
+}
+
+/* Floating tools share one depth ladder and stay readable over light paper. */
+:root .reader-page :is(
+  .reader-ambient-pop, .reader-footnote, .reader-chapter-end, .reader-source-note, .reader-define, .pdf-results
+) {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-raised);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-2);
+}
+
+:root .reader-page .reader-controls-pop {
+  gap: var(--ll-space-3);
+  padding: var(--ll-space-4);
+}
+
+:root .reader-page .reader-controls-pop :is(select, .secondary-button) {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+}
+
+:root .reader-page .reader-search-results {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+  color: var(--ll-ink);
+}
+
+:root .reader-page :is(.reader-search-results button, .pdf-result):hover {
+  background: var(--nx-hover);
+}
+
+:root .reader-page .reader-pager {
+  border-color: var(--ll-hair);
+  color: var(--ll-ink-2);
+}
+
+:root .reader-page .reader-pager .reader-page-button {
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+  box-shadow: none;
+}
+
+:root .reader-page .reader-pager .reader-page-button:hover:not(:disabled) {
+  background: var(--ll-raised);
+}
+
+:root .reader-page .reader-pager-place {
+  min-width: 0;
+}
+
+:root .reader-page .reader-pager-place select {
+  max-width: 100%;
+  color: var(--ll-ink);
+  background-color: var(--ll-inset);
+  border-radius: var(--nx-control-radius);
+}
+
+@media (max-width: 899px) {
+  :root .reader-page .reader-toolbar {
+    gap: var(--ll-space-2);
+  }
+
+  :root .reader-page .reader-title strong {
+    font-size: 18px;
+  }
+
+  :root .reader-page .reader-pager {
+    border-radius: var(--ll-radius-md);
+    background: var(--ll-mica-surface);
+    box-shadow: var(--ll-light-2);
+  }
+}
+
+/* PDF controls use the shell material; the PDF scroll and page themes are untouched. */
+:root .reader-page .pdf-toolbar {
+  border-bottom-color: var(--ll-hair);
+  background: var(--ll-mica-surface);
+  color: var(--ll-ink);
+}
+
+:root .reader-page .pdf-toolbar :is(input, select) {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink);
+}
+
+:root .reader-page .pdf-toolbar :is(.pdf-page-input input, select) {
+  background: var(--ll-inset);
+}
+
+:root .reader-page .pdf-page-input span,
+:root .reader-page .pdf-zoom {
+  color: var(--ll-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .reader-page .pdf-result {
+  border-radius: var(--nx-control-radius);
+  padding: var(--ll-space-3);
+}
+
+:root .reader-page .pdf-result small {
+  color: var(--ll-lamp);
+}
+
+:root .reader-page .pdf-scan-text {
+  color: var(--ll-ink);
+}
+
+@media (max-width: 620px) {
+  :root .reader-page .pdf-toolbar .pdf-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  :root .reader-page .pdf-search input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  :root .reader-page :is(.reader-toolbar .icon-button, .pdf-toolbar .icon-button, .reader-pager .reader-page-button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  :root .reader-page :is(.reader-chapter-list button, .reader-controls-pop button, .pdf-result) {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root .reader-page .reader-chapter-list button.reader-chapter-active {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  :root .reader-page .reader-chapter-list button.reader-chapter-active::after {
+    background: Highlight;
+  }
+}
+
+/* ---------- Second Brain: a catalog of ideas beside a quiet writing desk ---------- */
+:root .brain-page {
+  gap: var(--ll-space-4);
+}
+
+:root .brain-page .brain-notes-link {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink);
+  background: var(--ll-card);
+}
+
+:root .brain-page .brain-notes-link:hover {
+  background: var(--ll-raised);
+}
+
+:root .brain-page-tabs button,
+:root .brain-filter-row button,
+:root .book-browser-tabs button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: transparent;
+  box-shadow: none;
+}
+
+:root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button:hover {
+  background: var(--nx-hover);
+}
+
+:root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button[aria-selected='true'] {
+  position: relative;
+  color: var(--ll-ink);
+  background: var(--ll-glow);
+  box-shadow: none;
+}
+
+:root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button[aria-selected='true']::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .brain-page-body {
+  gap: var(--ll-space-4);
+}
+
+:root .brain-page :is(.brain-page-list, .brain-page-editor) {
+  min-width: 0;
+  padding: var(--ll-space-4);
+  box-shadow: none;
+}
+
+:root .brain-page .brain-page-list {
+  background: var(--ll-card);
+}
+
+:root .brain-page .brain-page-list ul {
+  gap: 0;
+}
+
+:root .brain-page-list li + li {
+  border-top: 1px solid var(--ll-hair);
+}
+
+:root .brain-page .brain-page-item {
+  position: relative;
+  gap: 6px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink);
+  background: transparent;
+}
+
+:root .brain-page .brain-page-item:hover {
+  background: var(--nx-hover);
+}
+
+:root .brain-page .brain-page-item-active {
+  background: var(--ll-glow);
+}
+
+:root .brain-page .brain-page-item-active::after {
+  position: absolute;
+  right: 12px;
+  bottom: 3px;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  content: '';
+}
+
+:root .brain-page-item strong {
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-item span {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ll-ink-2);
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-item :is(small, em i) {
+  color: var(--ll-ink-3);
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-item em i {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page-search {
+  flex-wrap: wrap;
+}
+
+:root .brain-page .brain-page-search .field-with-icon {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page-search .field-with-icon:focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root .brain-page :is(.brain-page-count, .brain-rail-empty) {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page :is(.brain-page-search, .brain-organize, .brain-merge) select {
+  min-height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+}
+
+:root .brain-page .brain-tag-chips button {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page .brain-tag-chips .brain-tag-on {
+  background: var(--ll-glow);
+  color: var(--ll-lamp);
+}
+
+/* The title and writing area take precedence over metadata and actions. */
+:root .brain-page .brain-page-editor {
+  gap: var(--ll-space-4);
+  padding: clamp(16px, 2.5vw, 28px);
+  background: var(--ll-card);
+}
+
+:root .brain-page-editor :is(.brain-page-editor-head, .brain-page-links, .brain-page-actions, .brain-page-save, .brain-page-confirm) {
+  flex-wrap: wrap;
+}
+
+:root .brain-page-editor .brain-page-links {
+  gap: var(--ll-space-2) var(--ll-space-3);
+}
+
+:root .brain-page-editor .plan-pill {
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+
+:root .brain-page-editor label {
+  gap: 6px;
+  color: var(--ll-ink-2);
+  font-size: 13px;
+}
+
+:root .brain-page-editor :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  color: var(--ll-ink);
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+}
+
+:root .brain-page-editor :is(input, select)[readonly] {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page-editor .brain-editor-title input {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+  font-size: clamp(22px, 2.5vw, 28px);
+  line-height: 1.2;
+}
+
+:root .brain-page-editor .brain-editor-content textarea {
+  min-height: 260px;
+  padding: var(--ll-space-4);
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  line-height: 1.55;
+}
+
+:root .brain-page-editor .brain-page-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root .brain-page-editor .brain-page-actions {
+  padding-top: var(--ll-space-3);
+  border-top: 1px solid var(--ll-hair);
+}
+
+:root .brain-edit-status {
+  color: var(--ll-ink-2);
+  font-size: 12px;
+}
+
+:root .brain-page-editor .brain-related {
+  padding: var(--ll-space-3);
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-editor .brain-related small {
+  color: var(--ll-ink-3);
+}
+
+:root :is(.brain-page-editor, .brain-form) .reader-note-quote {
+  padding: 12px 16px;
+  border-left-color: var(--ll-lamp);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+  font-family: var(--ll-serif);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+:root .brain-page .brain-page-placeholder {
+  min-height: 220px;
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page .brain-diary-day h4 {
+  font-family: var(--ll-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ll-ink);
+}
+
+:root .brain-page :is(.brain-diary-day small, .brain-capture p) {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page .year-stats {
+  border-color: var(--ll-hair);
+}
+
+/* Quick capture, Home notes and the reading-context notebook use the same roles. */
+:root .brain-panel {
+  background: var(--ll-mica-surface);
+  border-color: var(--ll-hair);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+}
+
+:root .brain-panel-head h2 {
+  color: var(--ll-ink);
+  font-family: var(--ll-serif);
+  font-weight: 500;
+}
+
+:root .brain-panel .brain-form {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+:root .brain-form label {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-form :is(input, textarea, select) {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink);
+  background: var(--ll-inset);
+}
+
+:root .brain-form textarea {
+  font-family: var(--ll-serif);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+:root .brain-list-item,
+:root .notes-grid .note-card {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink);
+  background: var(--ll-card);
+}
+
+:root :is(.brain-list-item, .note-card) p {
+  font-family: var(--ll-serif);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ll-ink);
+}
+
+:root :is(.brain-list-item small, .brain-source-hint, .note-footer) {
+  color: var(--ll-ink-2);
+}
+
+:root .note-tabs .note-tab {
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+  box-shadow: none;
+}
+
+:root .note-tabs .note-tab-active {
+  color: var(--ll-lamp);
+  background: var(--ll-glow);
+}
+
+:root .book-browser-list li {
+  padding: var(--ll-space-3);
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-card);
+}
+
+:root .book-browser-list p {
+  font-family: var(--ll-serif);
+  font-size: 16px;
+  color: var(--ll-ink);
+}
+
+:root .book-browser-where {
+  opacity: 1;
+  color: var(--ll-ink-2);
+}
+
+:root .book-browser-actions button {
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+
+:root .book-browser-actions button:hover {
+  color: var(--ll-ink);
+  background: var(--ll-raised);
+}
+
+@media (max-width: 620px) {
+  :root .brain-page-editor .brain-page-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .brain-page-bar-actions {
+    width: 100%;
+  }
+
+  :root .brain-page-bar-actions button {
+    flex: 1 1 auto;
+  }
+
+  :root .brain-page-editor .brain-page-save {
+    justify-content: flex-end;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  :root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button,
+  :root .brain-page :is(.brain-tag-chips button, .brain-page-search select, .brain-organize select) {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button[aria-selected='true'],
+  :root .brain-page .brain-page-item-active,
+  :root .brain-page .brain-tag-chips .brain-tag-on {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+/* ---------- Learning: research catalog, review desk and Noema ---------- */
+:root .path-tile {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+  box-shadow: none;
+  color: var(--ll-ink);
+}
+
+:root .path-tile-art::after {
+  background: linear-gradient(180deg, transparent, var(--ll-card));
+}
+
+:root .path-tile-icon {
+  border: 0;
+  color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .path-tile-body strong {
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+:root .path-tile-body small {
+  color: var(--ll-ink-2);
+}
+
+:root .path-tile:hover {
+  transform: none;
+  background: var(--ll-raised);
+}
+
+:root .path-tile-active {
+  outline: 1px solid var(--ll-lamp);
+  outline-offset: -1px;
+}
+
+:root .path-tile-new {
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .path-detail .path-detail-head h3 {
+  font-family: var(--ll-serif);
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+:root .path-detail-head p {
+  color: var(--ll-ink-2);
+}
+
+:root .question-tool,
+:root .pick-save {
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+
+:root .question-tool:hover,
+:root .pick-save:hover {
+  background: var(--ll-raised);
+}
+
+:root .pick-save.pick-saved {
+  color: var(--ll-lamp);
+}
+
+:root .pick-filter button {
+  position: relative;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .pick-filter button[aria-selected='true'] {
+  background: var(--ll-glow);
+  color: var(--ll-ink);
+}
+
+:root .pick-filter button[aria-selected='true']::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .pick-list .pick-body strong {
+  font-family: var(--ll-serif);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+:root .pick-body :is(p, small) {
+  color: var(--ll-ink-2);
+}
+
+:root .pick-list :is(.pick, .shelf-item) + :is(.pick, .shelf-item)::before {
+  background: var(--ll-hair);
+}
+
+:root .explore-search.panel-card {
+  background: var(--ll-card);
+  border-color: transparent;
+  color: var(--ll-ink-2);
+}
+
+:root .resource-card.panel-card {
+  padding: var(--ll-space-4);
+  background: var(--ll-card);
+}
+
+:root .resource-card h3 {
+  font-family: var(--ll-serif);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ll-ink);
+}
+
+:root .resource-card p {
+  color: var(--ll-ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+:root .resource-source {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ll-ink-3);
+}
+
+:root .resource-cover {
+  background: var(--ll-inset);
+  color: var(--ll-lamp);
+}
+
+:root .review-page .review-question {
+  font-family: var(--ll-serif);
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.35;
+  color: var(--ll-ink);
+}
+
+:root .review-page .review-answer {
+  border-left-color: var(--ll-lamp);
+  border-radius: 0 var(--nx-control-radius) var(--nx-control-radius) 0;
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  line-height: 1.55;
+}
+
+:root .review-page :is(.review-count, .review-origin) {
+  color: var(--ll-ink-2);
+}
+
+:root .review-page .review-card-row {
+  border-color: var(--ll-hair);
+}
+
+:root .review-page .review-draft {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-inset);
+}
+
+:root .study-panel {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+}
+
+/* Noema belongs to the same material family, not a separate glowing assistant. */
+:root .noema-panel {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-lg);
+  background: var(--ll-mica-surface);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+}
+
+:root .noema-head h2 {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+  color: var(--ll-ink);
+}
+
+:root .noema-orb {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-inset);
+  color: var(--ll-lamp);
+  box-shadow: none;
+}
+
+:root .noema-actions {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+:root .noema-action + .noema-action {
+  border-color: var(--ll-hair);
+}
+
+:root .noema-action:hover:not(:disabled) {
+  background: var(--nx-hover);
+}
+
+:root .noema-action-icon {
+  color: var(--ll-lamp);
+}
+
+:root .noema-action-text strong {
+  color: var(--ll-ink);
+}
+
+:root .noema-action-text small {
+  color: var(--ll-ink-2);
+}
+
+:root .noema-input textarea {
+  border: 1px solid transparent;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+:root .noema-input textarea:focus {
+  border-color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .noema-context-toggle {
+  color: var(--ll-ink);
+}
+
+:root .noema-context-toggle small,
+:root .noema-allowance {
+  color: var(--ll-ink-2);
+}
+
+:root .noema-quote {
+  border-left-color: var(--ll-lamp);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+  font-size: 17px;
+  opacity: 1;
+}
+
+:root .noema-ask {
+  border: 0;
+  border-radius: var(--nx-action-radius);
+  color: var(--ll-on-lamp);
+  background: var(--ll-lamp-fill);
+  box-shadow: none;
+}
+
+:root .noema-ask:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ll-lamp-fill), white 7%);
+}
+
+:root .noema-panel .tutor-reply {
+  padding: var(--ll-space-4);
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+  color: var(--ll-ink);
+}
+
+:root .noema-panel .tutor-reply p {
+  font-family: var(--ll-serif);
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ll-ink);
+  overflow-wrap: anywhere;
+}
+
+:root .noema-panel .tutor-reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-space-2);
+}
+
+@media (max-width: 620px) {
+  :root .noema-panel {
+    border-radius: var(--ll-radius-md);
+  }
+
+  :root .resource-card h3 {
+    font-size: 18px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root :is(.pick-filter button, .question-tool, .pick-save, .review-ratings button) {
+    min-height: 44px;
+  }
+
+  :root :is(.question-tool, .pick-save) {
+    min-width: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root .path-tile-active,
+  :root .pick-filter button[aria-selected='true'] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+/* ---------- Settings: a calm system control surface ---------- */
+:root .settings-page {
+  gap: var(--ll-space-5);
+}
+
+:root .settings-search {
+  width: min(100%, 380px);
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .app-shell .settings-search input,
+:root .app-shell .settings-search input:focus-visible {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .settings-search:focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root .settings-menu.panel-card {
+  background: var(--ll-mica-surface);
+  box-shadow: none;
+}
+
+:root .settings-menu button {
+  position: relative;
+  min-height: 46px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+}
+
+:root .settings-menu button:hover {
+  background: var(--nx-hover);
+}
+
+:root .settings-menu button.settings-menu-active {
+  color: var(--ll-ink);
+  background: var(--ll-glow);
+}
+
+:root .settings-menu button.settings-menu-active::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .settings-panel {
+  gap: var(--ll-space-4);
+}
+
+:root .settings-panel-head {
+  gap: var(--ll-space-3);
+  color: var(--ll-lamp);
+}
+
+:root .settings-panel-head :is(h2, h3) {
+  font-family: var(--ll-serif);
+  font-size: clamp(26px, 3.4vw, 34px);
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--ll-ink);
+}
+
+:root .settings-subhead {
+  margin: var(--ll-space-2) 0 0;
+  font-family: var(--ll-serif);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--ll-ink);
+}
+
+:root .setting-group.panel-card {
+  background: var(--ll-card);
+  box-shadow: none;
+}
+
+:root .setting-group > h3 {
+  font-family: var(--ll-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ll-ink);
+}
+
+:root .setting-row {
+  gap: var(--ll-space-4);
+  border-color: var(--ll-hair);
+}
+
+:root .setting-row strong {
+  font-size: 14px;
+  color: var(--ll-ink);
+}
+
+:root .setting-row p,
+:root .setting-note {
+  color: var(--ll-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+:root .setting-control {
+  min-width: 0;
+  gap: var(--ll-space-2);
+}
+
+:root .setting-control :is(.segmented, .image-picker, .image-picker-options) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+:root .setting-control .segmented {
+  flex-wrap: wrap;
+  gap: 2px;
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-inset);
+}
+
+:root .setting-control .segmented button {
+  position: relative;
+  min-height: 36px;
+  height: auto;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: transparent;
+  color: var(--ll-ink-2);
+}
+
+:root .setting-control .segmented button:is(.segmented-on, [aria-checked='true']) {
+  background: var(--ll-glow);
+  color: var(--ll-ink);
+}
+
+:root .setting-control .segmented button:is(.segmented-on, [aria-checked='true'])::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .setting-control .switch {
+  border-color: var(--ll-ink-3);
+  background: var(--ll-inset);
+}
+
+:root .setting-control .switch span {
+  background: var(--ll-ink-2);
+}
+
+:root .setting-control .switch-on {
+  border-color: transparent;
+  background: var(--ll-lamp-fill);
+}
+
+:root .setting-control .switch-on span {
+  background: var(--ll-on-lamp);
+}
+
+:root .setting-control input[type='range']:not(.hue-strip) {
+  accent-color: var(--ll-lamp);
+}
+
+:root .setting-pill {
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .setting-pill-good {
+  color: var(--ll-ink);
+}
+
+:root .setting-danger {
+  border-color: transparent !important;
+  color: var(--ll-remove, #ffb4b4) !important;
+}
+
+:root .setting-links {
+  flex-wrap: wrap;
+}
+
+/* Keep the real preview colors and custom imagery; only their frames adapt. */
+:root .settings-panel .swatch {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--nx-control-radius);
+}
+
+:root .settings-panel .swatch-on {
+  border-color: var(--ll-ink);
+  box-shadow: 0 0 0 2px var(--ll-card), 0 0 0 4px var(--ll-lamp);
+}
+
+:root .settings-panel .image-picker-options {
+  gap: var(--ll-space-2);
+}
+
+:root .settings-panel .image-option {
+  min-height: 36px;
+  border-radius: var(--nx-control-radius);
+  background-color: var(--ll-inset);
+  color: var(--ll-ink);
+}
+
+:root .settings-panel .image-option-on {
+  border-color: var(--ll-lamp);
+}
+
+:root .settings-panel .settings-more > summary {
+  color: var(--ll-ink-2);
+}
+
+:root .settings-panel .reading-preview {
+  border-radius: var(--ll-radius-md);
+  padding: var(--ll-space-5);
+}
+
+/* Account, sign-in and storage use the same roles, in Settings or onboarding. */
+:root :is(.auth-form, .account-signed, .profile-settings, .backup-hero, .cloud-provider-card).panel-card {
+  background: var(--ll-card);
+  box-shadow: none;
+}
+
+:root .auth-form {
+  max-width: 100%;
+}
+
+:root .auth-tabs {
+  gap: var(--ll-space-1);
+  padding: 4px;
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-inset);
+}
+
+:root .auth-tabs button {
+  flex: 1;
+  min-height: 40px;
+  color: var(--ll-ink-2);
+  border-radius: var(--nx-control-radius);
+}
+
+:root .auth-tabs .auth-tab-active {
+  position: relative;
+  color: var(--ll-ink);
+  background: var(--ll-glow);
+}
+
+:root .auth-tabs .auth-tab-active::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root :is(.auth-form, .profile-name-form) label {
+  color: var(--ll-ink-2);
+  font-size: 13px;
+}
+
+:root :is(.auth-form, .profile-name-form) input:not([type='checkbox']) {
+  min-height: 44px;
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink);
+  background: var(--ll-inset);
+}
+
+:root :is(.auth-form, .profile-name-form) input:focus-visible {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root .auth-callout {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+
+:root :is(.auth-footnote, .account-signed p, .profile-settings p, .backup-hero p, .backup-hero small, .cloud-provider-head p, .cloud-provider-note, .passkeys-detail) {
+  color: var(--ll-ink-2);
+}
+
+:root :is(.account-signed, .profile-settings, .backup-hero, .cloud-provider-head) h3 {
+  font-family: var(--ll-serif);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--ll-ink);
+  overflow-wrap: anywhere;
+}
+
+:root .account-avatar {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .account-signed > div:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root .account-signout-clear {
+  color: var(--ll-ink-2);
+}
+
+@media (max-width: 620px) {
+  :root .settings-page {
+    gap: var(--ll-space-4);
+  }
+
+  :root .settings-search {
+    width: 100%;
+  }
+
+  :root .settings-panel .setting-group {
+    padding: 16px !important;
+  }
+
+  :root .settings-panel .setting-control {
+    max-width: 100%;
+  }
+
+  :root .account-signed {
+    flex-wrap: wrap;
+  }
+
+  :root .account-signout {
+    width: 100%;
+    justify-items: start;
+  }
+}
+
+@media (pointer: coarse) {
+  :root .setting-control :is(.segmented button, .image-option) {
+    min-height: 44px;
+  }
+
+  :root .settings-panel .swatch {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root .settings-menu button.settings-menu-active,
+  :root .setting-control .segmented button[aria-checked='true'],
+  :root .auth-tabs .auth-tab-active,
+  :root .settings-panel .swatch-on,
+  :root .settings-panel .image-option-on {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
   }
 }
