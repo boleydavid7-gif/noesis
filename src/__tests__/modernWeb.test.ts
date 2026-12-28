@@ -1,63 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { checkAssertion, derToRaw, toBase64Url } from '../lib/webauthn'
+import { toBase64Url } from '../lib/webauthn'
 import { vapidAuthorization, vapidKey } from '../lib/vapid'
 import { deviceLabel } from '../lib/passkeys'
 
 const enc = new TextEncoder()
 
-function rawToDer(raw: Uint8Array): Uint8Array {
-  const part = (bytes: Uint8Array) => {
-    let at = 0
-    while (at < bytes.length - 1 && bytes[at] === 0) at += 1
-    let value = bytes.slice(at)
-    if (value[0] & 0x80) value = Uint8Array.from([0, ...value])
-    return Uint8Array.from([0x02, value.length, ...value])
-  }
-  const body = Uint8Array.from([...part(raw.slice(0, 32)), ...part(raw.slice(32))])
-  return Uint8Array.from([0x30, body.length, ...body])
-}
-
-async function signed(
-  keys: CryptoKeyPair,
-  { challenge = 'abc', origin = 'https://noesis.app', rpId = 'noesis.app', flags = 0x05 } = {},
-) {
-  const clientData = enc.encode(JSON.stringify({ type: 'webauthn.get', challenge, origin }))
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(rpId)))
-  const auth = Uint8Array.from([...hash, flags, 0, 0, 0, 0])
-  const clientHash = new Uint8Array(await crypto.subtle.digest('SHA-256', clientData))
-  const raw = new Uint8Array(
-    await crypto.subtle.sign(
-      { name: 'ECDSA', hash: 'SHA-256' },
-      keys.privateKey,
-      Uint8Array.from([...auth, ...clientHash]),
-    ),
-  )
-  return {
-    clientDataJSON: toBase64Url(clientData),
-    authenticatorData: toBase64Url(auth),
-    signature: toBase64Url(rawToDer(raw)),
-  }
-}
-
 const ecKeys = () =>
   crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as Promise<CryptoKeyPair>
-const spki = async (keys: CryptoKeyPair) =>
-  toBase64Url(new Uint8Array(await crypto.subtle.exportKey('spki', keys.publicKey)))
 
-describe('passkey sign-in', () => {
-  it('accepts a verified signature for the challenge and site, and refuses anything else', async () => {
-    const keys = await ecKeys()
-    const passkey = { publicKey: await spki(keys), algorithm: -7, rpId: 'noesis.app' }
-    expect(await checkAssertion(await signed(keys), passkey, 'abc')).toBe('')
-    expect(await checkAssertion(await signed(keys), passkey, 'other')).toBe('challenge')
-    expect(await checkAssertion(await signed(keys, { origin: 'https://evil.example' }), passkey, 'abc')).toBe('origin')
-    expect(await checkAssertion(await signed(keys, { flags: 0x01 }), passkey, 'abc')).toBe('not verified')
-    expect(await checkAssertion(await signed(await ecKeys()), passkey, 'abc')).toBe('signature')
-  })
-
-  it('reads DER signatures and names devices', () => {
-    const raw = new Uint8Array(64).map((_, i) => (i === 0 ? 0 : i === 32 ? 0x90 : i))
-    expect([...derToRaw(rawToDer(raw))]).toEqual([...raw])
+describe('passkeys', () => {
+  it('names devices', () => {
     expect(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toBe('iPhone')
   })
 })

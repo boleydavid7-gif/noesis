@@ -1,24 +1,13 @@
 // /api/article: fetches a web page for the in-app source reader. The page goes back as text inside JSON (never served
 // as a page from this address), only from public https addresses, a few hops at most, and only so much of it.
 
+import { publicAddress, readCapped } from './workerSafe'
+
 export const MAX_ARTICLE_BYTES = 2_000_000
 const MAX_HOPS = 4
 
-// A public https address: no addresses inside a network, no bare numbers, no ports.
-export function publicPage(value: string): URL | null {
-  let url: URL
-  try {
-    url = new URL(value)
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
-  const host = url.hostname.toLowerCase()
-  if (!host.includes('.') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.localhost'))
-    return null
-  if (/^[\d.]+$/.test(host) || host.startsWith('[')) return null
-  return url
-}
+/** Kept under its old name for the callers and tests. */
+export const publicPage = (value: string): URL | null => publicAddress(value)
 
 const answer = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -27,28 +16,9 @@ const answer = (data: unknown, status = 200) =>
   })
 
 async function readLimited(response: Response): Promise<string | null> {
-  if (!response.body) return ''
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > MAX_ARTICLE_BYTES) {
-      await reader.cancel()
-      return null
-    }
-    chunks.push(value)
-  }
-  const all = new Uint8Array(size)
-  let at = 0
-  for (const chunk of chunks) {
-    all.set(chunk, at)
-    at += chunk.byteLength
-  }
-  const type = response.headers.get('content-type') ?? ''
-  const charset = /charset=([\w-]+)/i.exec(type)?.[1]
+  const all = await readCapped(response, MAX_ARTICLE_BYTES)
+  if (!all) return null
+  const charset = /charset=([\w-]+)/i.exec(response.headers.get('content-type') ?? '')?.[1]
   try {
     return new TextDecoder(charset || 'utf-8').decode(all)
   } catch {

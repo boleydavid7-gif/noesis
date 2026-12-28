@@ -3,13 +3,13 @@
 // Everyone signed in may ask Noema NOEMA_FREE times a month; Noesis Plus ($5.99 a month or $49.99 a year, the first
 // 7 days free) raises that to NOEMA_PLUS. Every AI route counts one use (guardAi in worker.ts calls takeNoema). The
 // subscription is Stripe's: checkout and the billing portal open on Stripe, and its webhook writes noesis_plus with
-// the service role. Without the Stripe secrets nothing can be bought; without the migration nothing is counted, so
-// Noema keeps working until the server has it.
+// the service role. Without the Stripe secrets nothing can be bought. Each question costs money, so when the plan or
+// the count cannot be checked, for any reason, Noema is not asked.
 
-export type PlusEnv = {
-  VITE_SUPABASE_URL?: string
+import { addressKey, reply, sameSecret, hmacHex, serviceRole, takeRate, type SafeEnv } from './workerSafe'
+
+export type PlusEnv = SafeEnv & {
   VITE_SUPABASE_PUBLISHABLE_KEY?: string
-  SUPABASE_SERVICE_ROLE_KEY?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   /** The owner's sign-in addresses, comma-separated: a Worker secret, so no address is in the code. Each has Plus
@@ -28,11 +28,10 @@ export const TRIAL_DAYS = 7
 export const NOEMA_FREE = 15
 export const NOEMA_PLUS = 300
 
-const reply = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  })
+// Guest sessions are free to make, so what they may use together is limited too: from one address in a month, and by
+// all guests in a day.
+export const GUEST_ADDRESS_MONTH = 45
+export const GUEST_ALL_DAY = 1_000
 
 /** The month the allowance counts in, by the calendar in UTC: "2026-10". */
 export function monthKey(now = new Date()): string {
@@ -60,22 +59,7 @@ export function paymentsReady(env: PlusEnv): boolean {
   return missingPaymentSettings(env).length === 0
 }
 
-function admin(env: PlusEnv, fetcher: Fetcher) {
-  const base = env.VITE_SUPABASE_URL?.trim().replace(/\/$/, '')
-  const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  if (!base || !key) return null
-  return (path: string, init: RequestInit = {}) =>
-    fetcher(`${base}${path}`, {
-      ...init,
-      headers: {
-        apikey: key,
-        // A newer secret key (sb_secret_…) goes only in apikey; the older service_role key is a JWT and goes in both.
-        ...(key.startsWith('eyJ') ? { authorization: `Bearer ${key}` } : {}),
-        'content-type': 'application/json',
-        ...(init.headers ?? {}),
-      },
-    })
-}
+const admin = serviceRole
 
 export type Person = { id: string; email?: string; anonymous?: boolean; confirmed?: boolean }
 
@@ -132,8 +116,9 @@ export type PlusRow = {
 /** Active while Stripe calls it active or in its trial, and its period has not ended (a day's grace for renewals). */
 export function isActive(row: Pick<PlusRow, 'status' | 'current_period_end'> | null, now = Date.now()): boolean {
   if (!row || !['active', 'trialing', 'past_due'].includes(row.status)) return false
-  if (!row.current_period_end) return true
-  return Date.parse(row.current_period_end) + 86_400_000 > now
+  // Stripe always names the end of a period; a row without one cannot be checked, so it is not Plus.
+  const end = Date.parse(row.current_period_end ?? '')
+  return Number.isFinite(end) && end + 86_400_000 > now
 }
 
 async function plusRow(env: PlusEnv, fetcher: Fetcher, user: string): Promise<PlusRow | null | undefined> {
@@ -166,33 +151,49 @@ async function usedThisMonth(env: PlusEnv, fetcher: Fetcher, user: string, now: 
   }
 }
 
+export const UNCHECKED = 'Noema can’t check your allowance right now, so nothing was sent. Try again in a few minutes.'
+
 /**
- * Counts one use of Noema for this person, or answers 402 when the month's allowance is used. Returns null to go
- * ahead. Nothing is counted (and Noema is not held back) when the server has no service role or no migration yet.
+ * Counts one use of Noema for this person and returns null to go ahead. Anything else is a refusal: 401 with nobody
+ * signed in, 402 when the month's allowance is used, 429 past the guests' shared limits, and 503 whenever the plan or
+ * the count could not be checked. It never goes ahead unchecked.
  */
 export async function takeNoema(
   env: PlusEnv,
   person: Person | null,
   fetcher: Fetcher = fetch,
   now = new Date(),
+  request?: Request,
 ): Promise<Response | null> {
-  if (!person) return null
+  if (!person) return reply({ ok: false, error: 'Sign in to ask Noema.' }, 401)
+  const unchecked = () => reply({ ok: false, error: UNCHECKED }, 503)
   const call = admin(env, fetcher)
-  if (!call) return null
+  if (!call) return unchecked()
+  if (person.anonymous) {
+    const address = request ? await addressKey(request, env) : 'unknown'
+    const month = 31 * 86_400
+    const here = await takeRate(env, `guest:${monthKey(now)}:${address}`, GUEST_ADDRESS_MONTH, month, fetcher)
+    if (here === undefined) return unchecked()
+    const all = here && (await takeRate(env, 'guests:day', GUEST_ALL_DAY, 86_400, fetcher))
+    if (all === undefined) return unchecked()
+    if (!all) return reply({ ok: false, error: 'Guest questions are used up for now. Sign in to keep asking.' }, 429)
+  }
   const owner = isOwner(env, person)
-  const row = owner ? null : await plusRow(env, fetcher, person.id)
-  const plus = owner || isActive(row ?? null, now.getTime())
+  const row = owner || person.anonymous ? null : await plusRow(env, fetcher, person.id)
+  if (row === undefined) return unchecked()
+  const plus = owner || isActive(row, now.getTime())
   const limit = plus ? NOEMA_PLUS : NOEMA_FREE
   try {
     const response = await call('/rest/v1/rpc/noesis_take_noema', {
       method: 'POST',
       body: JSON.stringify({ p_user: person.id, p_month: monthKey(now), p_limit: limit }),
     })
-    if (!response.ok) return null
+    if (!response.ok) return unchecked()
     const used = (await response.json()) as number | null
     if (typeof used === 'number') return null
+    if (used !== null) return unchecked()
   } catch {
-    return null
+    return unchecked()
   }
   const back = new Date(nextMonthStart(now)).toLocaleDateString('en-US', {
     month: 'short',
@@ -216,8 +217,6 @@ async function status(request: Request, env: PlusEnv, fetcher: Fetcher): Promise
   const now = new Date()
   const base = {
     payments: paymentsReady(env),
-    // Until payments are open, which settings this Worker is missing, by name, so setting up can be checked.
-    ...(paymentsReady(env) ? {} : { missing: missingPaymentSettings(env) }),
     trialDays: TRIAL_DAYS,
     prices: { month: PLANS.month.label, year: PLANS.year.label },
     free: NOEMA_FREE,
@@ -247,9 +246,10 @@ async function status(request: Request, env: PlusEnv, fetcher: Fetcher): Promise
   })
 }
 
-function stripe(env: PlusEnv, fetcher: Fetcher, path: string, form?: URLSearchParams) {
+function stripe(env: PlusEnv, fetcher: Fetcher, path: string, form?: URLSearchParams, method = form ? 'POST' : 'GET') {
   return fetcher(`https://api.stripe.com/v1/${path}`, {
-    method: form ? 'POST' : 'GET',
+    method,
+    signal: AbortSignal.timeout(15_000),
     headers: {
       authorization: `Bearer ${env.STRIPE_SECRET_KEY?.trim()}`,
       ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
@@ -273,7 +273,9 @@ async function checkout(request: Request, env: PlusEnv, fetcher: Fetcher): Promi
   const person = await personFrom(request, env, fetcher)
   if (!person || person.anonymous) return reply({ error: 'Sign in to start Noesis Plus.' }, 401)
   const row = await plusRow(env, fetcher, person.id)
-  if (isActive(row ?? null)) return reply({ already: true })
+  // Not knowing is not the same as having none: starting a second subscription would charge twice.
+  if (row === undefined) return reply({ error: 'Your plan could not be checked. Try again in a minute.' }, 503)
+  if (isActive(row)) return reply({ already: true })
   const origin = new URL(request.url).origin
   const form = new URLSearchParams({
     mode: 'subscription',
@@ -308,7 +310,7 @@ async function checkout(request: Request, env: PlusEnv, fetcher: Fetcher): Promi
 async function portal(request: Request, env: PlusEnv, fetcher: Fetcher): Promise<Response> {
   if (!paymentsReady(env)) return reply({ error: 'Subscriptions aren’t available yet.' }, 503)
   const person = await personFrom(request, env, fetcher)
-  if (!person) return reply({ error: 'Sign in first.' }, 401)
+  if (!person || person.anonymous) return reply({ error: 'Sign in first.' }, 401)
   const row = await plusRow(env, fetcher, person.id)
   if (!row?.stripe_customer) return reply({ error: 'There is no subscription on this account.' }, 404)
   const form = new URLSearchParams({
@@ -322,9 +324,6 @@ async function portal(request: Request, env: PlusEnv, fetcher: Fetcher): Promise
   return reply({ url: session.url })
 }
 
-const hex = (bytes: ArrayBuffer) =>
-  [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-
 /** Stripe's signature: HMAC-SHA256 of "t.body" with the webhook secret, within five minutes. */
 export async function stripeSigned(
   payload: string,
@@ -337,15 +336,9 @@ export async function stripeSigned(
   const time = Number(parts.find(([key]) => key === 't')?.[1])
   const signatures = parts.filter(([key]) => key === 'v1').map(([, value]) => value)
   if (!time || !signatures.length || Math.abs(now / 1000 - time) > 300) return false
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
-  const expected = hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${time}.${payload}`)))
-  return signatures.some((signature) => signature === expected)
+  const expected = await hmacHex(secret, `${time}.${payload}`)
+  // Every signature is compared, so the time taken says nothing about which one was close.
+  return signatures.map((signature) => sameSecret(expected, signature ?? '')).includes(true)
 }
 
 type Subscription = {
@@ -376,46 +369,76 @@ export function rowFrom(subscription: Subscription, user: string) {
   }
 }
 
-/** POST /api/plus/webhook: Stripe tells the Worker about a checkout or a subscription that changed. */
+const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+
+/**
+ * POST /api/plus/webhook: Stripe tells the Worker that a checkout or a subscription changed. Events can arrive late,
+ * twice or out of order, so an event only says which subscription to look at; what is saved is what Stripe says about
+ * it now.
+ */
 async function webhook(request: Request, env: PlusEnv, fetcher: Fetcher): Promise<Response> {
   if (!paymentsReady(env)) return reply({ error: 'Not set up.' }, 503)
   const payload = await request.text()
   if (!(await stripeSigned(payload, request.headers.get('stripe-signature'), env.STRIPE_WEBHOOK_SECRET!.trim())))
     return reply({ error: 'Bad signature.' }, 400)
-  const event = JSON.parse(payload) as { type?: string; data?: { object?: Record<string, unknown> } }
-  const object = event.data?.object ?? {}
-  let subscription: Subscription | null = null
-  let user: string | undefined
-  if (event.type === 'checkout.session.completed') {
-    const session = object as {
-      subscription?: string
-      client_reference_id?: string
-      metadata?: { app?: string; user?: string }
-    }
-    if (session.metadata?.app !== PLUS_APP) return reply({ ignored: true })
-    user = session.client_reference_id ?? session.metadata?.user
-    if (session.subscription) {
-      const response = await stripe(env, fetcher, `subscriptions/${encodeURIComponent(session.subscription)}`)
-      if (!response.ok) return reply({ error: 'Could not read the subscription.' }, 502)
-      subscription = (await response.json()) as Subscription
-    }
-  } else if (event.type?.startsWith('customer.subscription.')) {
-    subscription = object as Subscription
-    user = subscription.metadata?.user
-  } else {
-    return reply({ ignored: true })
+  let event: { type?: string; data?: { object?: Record<string, unknown> } }
+  try {
+    event = JSON.parse(payload) as typeof event
+  } catch {
+    return reply({ error: 'Not an event.' }, 400)
   }
+  const object = (event.data?.object ?? {}) as {
+    id?: unknown
+    subscription?: unknown
+    client_reference_id?: string
+    metadata?: { app?: string; user?: string }
+  }
+  const session = event.type === 'checkout.session.completed'
+  if (!session && !event.type?.startsWith('customer.subscription.')) return reply({ ignored: true })
   // Another app's subscription on the same Stripe account is never Noesis Plus.
-  if (!subscription || !user || subscription.metadata?.app !== PLUS_APP) return reply({ ignored: true })
-  const call = admin(env, fetcher)!
-  const saved = await call('/rest/v1/noesis_plus?on_conflict=user_id', {
+  if (object.metadata?.app !== PLUS_APP) return reply({ ignored: true })
+  const id = session ? object.subscription : object.id
+  if (typeof id !== 'string' || !id) return reply({ ignored: true })
+
+  const response = await stripe(env, fetcher, `subscriptions/${encodeURIComponent(id)}`)
+  if (!response.ok) return reply({ error: 'Could not read the subscription.' }, 502)
+  const subscription = (await response.json()) as Subscription
+  const user = subscription.metadata?.user
+  if (subscription.metadata?.app !== PLUS_APP || !user || !UUID.test(user) || subscription.id !== id)
+    return reply({ ignored: true })
+  if (session && object.client_reference_id && object.client_reference_id !== user) return reply({ ignored: true })
+
+  const row = rowFrom(subscription, user)
+  const held = await plusRow(env, fetcher, user)
+  if (held === undefined) return reply({ error: 'Could not read the plan.' }, 500)
+  // The end of an earlier subscription never switches off the one that replaced it.
+  if (held?.stripe_subscription && held.stripe_subscription !== id && isActive(held) && !isActive(row))
+    return reply({ ignored: true })
+  const saved = await admin(env, fetcher)!('/rest/v1/noesis_plus?on_conflict=user_id', {
     method: 'POST',
     headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify(rowFrom(subscription, user)),
+    body: JSON.stringify(row),
   })
-  // A failure makes Stripe send it again later.
-  if (!saved.ok) return reply({ error: 'Could not save.' }, 500)
-  return reply({ saved: true })
+  if (saved.ok) return reply({ saved: true })
+  // The account was deleted: there is no one to save it for, and sending it again will not help.
+  if (saved.status === 409) return reply({ ignored: true })
+  // Any other failure makes Stripe send it again later.
+  return reply({ error: 'Could not save.' }, 500)
+}
+
+/** Ends this person's subscription at once, for an account being deleted. True when nothing is left running. */
+export async function cancelForDeletion(env: PlusEnv, user: string, fetcher: Fetcher = fetch): Promise<boolean> {
+  const row = await plusRow(env, fetcher, user)
+  if (row === undefined) return false
+  if (!row?.stripe_subscription || ['canceled', 'incomplete_expired'].includes(row.status)) return true
+  if (!env.STRIPE_SECRET_KEY?.trim()) return false
+  const path = `subscriptions/${encodeURIComponent(row.stripe_subscription)}`
+  const ended = await stripe(env, fetcher, path, undefined, 'DELETE').catch(() => null)
+  if (ended?.ok) return true
+  // Already gone counts as ended.
+  const now = await stripe(env, fetcher, path).catch(() => null)
+  if (now?.status === 404) return true
+  return now?.ok ? ((await now.json()) as Subscription).status === 'canceled' : false
 }
 
 /** Routes under /api/plus. */

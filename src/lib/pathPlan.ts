@@ -1,3 +1,4 @@
+import { publicAddress } from './safeUrl'
 import type { Subject } from './subjects'
 
 // AI-generated learning paths. The model only designs the structure (paths,
@@ -103,18 +104,7 @@ export const RESOURCE_KINDS = [
 const clip = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '')
 const uid = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 10)}`
 
-export function isPublicHttps(value: string): boolean {
-  try {
-    const url = new URL(value)
-    if (url.protocol !== 'https:') return false
-    const host = url.hostname.toLowerCase()
-    if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')) return false
-    return host.includes('.')
-  } catch {
-    return false
-  }
-}
+export const isPublicHttps = (value: string): boolean => publicAddress(value) !== null
 
 export const MAX_PATHS = 6
 

@@ -1,4 +1,4 @@
-import { handlePlus, personFrom, takeNoema } from './workerPlus'
+import { UNCHECKED, handlePlus, personFrom, takeNoema, type Person } from './workerPlus'
 import { fetchArticle } from './workerArticle'
 import {
   buyLinks,
@@ -9,7 +9,24 @@ import {
   type BookRecord,
   type RatingSource,
 } from './lib/pathPlan'
-import { handlePasskey, sendReviewReminders } from './workerAccount'
+import { deleteAccount, handlePasskey, sendReviewReminders } from './workerAccount'
+import {
+  bookType,
+  cappedStream,
+  fetchPublic,
+  fromNoesis,
+  hmacHex,
+  isNativeOrigin,
+  overLimit,
+  pictureType,
+  publicAddress,
+  rateLimited,
+  readCapped,
+  sameSecret,
+  sealAnswer,
+  takeRate,
+  type LimitBinding,
+} from './workerSafe'
 import {
   cleanDeeperReply,
   cleanQuestionReply,
@@ -27,8 +44,9 @@ type Env = {
   GOOGLE_API_KEY?: string
   VITE_SUPABASE_URL?: string
   VITE_SUPABASE_PUBLISHABLE_KEY?: string
-  // Set to "true" to require a valid Supabase session for /api/tutor.
-  TUTOR_REQUIRE_AUTH?: string
+  // Cloudflare's rate limiting (wrangler.jsonc `ratelimits`).
+  API_LIMIT?: LimitBinding
+  STRICT_LIMIT?: LimitBinding
   // When set, /api/models is only served to requests sending this token.
   ADMIN_TOKEN?: string
   // Optional: raises the Google Books lookup quota for /api/book.
@@ -77,23 +95,6 @@ async function fetchWithTimeout(input: string | URL, init: RequestInit = {}, mil
   } finally {
     clearTimeout(timer)
   }
-}
-
-// Best-effort per-isolate limiter. It slows scripted abuse of the paid and
-// upstream-backed routes; use a Cloudflare rate-limit rule for hard guarantees.
-const rateBuckets = new Map<string, { count: number; resetAt: number }>()
-function rateLimited(request: Request, route: string, limit: number, windowMs = 60_000): boolean {
-  const now = Date.now()
-  if (rateBuckets.size > 5_000)
-    for (const [key, bucket] of rateBuckets) if (bucket.resetAt <= now) rateBuckets.delete(key)
-  const key = `${route}:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`
-  const bucket = rateBuckets.get(key)
-  if (!bucket || bucket.resetAt <= now) {
-    rateBuckets.set(key, { count: 1, resetAt: now + windowMs })
-    return false
-  }
-  bucket.count += 1
-  return bucket.count > limit
 }
 
 function json(data: unknown, status = 200): Response {
@@ -250,7 +251,8 @@ async function generate(
   }
 }
 
-// Rate limit, (optionally) require a signed-in session, and count one use of Noema's monthly allowance for AI routes.
+// Every AI route: rate limit, a session Supabase vouches for (an account, or a guest who chose to use Noema), and one
+// use of the month's allowance. Whatever cannot be checked is refused, since the request after this costs money.
 async function guardAi(
   request: Request,
   env: Env,
@@ -258,45 +260,51 @@ async function guardAi(
   limit: number,
   busy: string,
   signIn: string,
-  count = true,
+  known?: { person: Person | null; paid: boolean },
 ): Promise<Response | null> {
-  if (rateLimited(request, route, limit)) return json({ ok: false, error: busy }, 429)
-  const person = await personFrom(request, env)
-  if (env.TUTOR_REQUIRE_AUTH?.trim().toLowerCase() === 'true' && !person) {
-    return json({ ok: false, error: signIn }, 401)
-  }
-  return count ? takeNoema(env, person) : null
+  if (rateLimited(request, route, limit) || (await overLimit(env.STRICT_LIMIT, request, route)))
+    return json({ ok: false, error: busy }, 429)
+  const person = known ? known.person : await personFrom(request, env)
+  if (!person) return json({ ok: false, error: signIn }, 401)
+  if (!env.GEMINI_API_KEY?.trim() && !env.GOOGLE_API_KEY?.trim())
+    return json({ ok: false, error: 'GEMINI_API_KEY is not configured in Cloudflare.' }, 503)
+  return known?.paid ? null : takeNoema(env, person, fetch, new Date(), request)
 }
 
 // A rabbit hole's step is one use of Noema: the answer (with its doors) counts, and the reading list for the same
-// question, asked for at the same moment, carries a ticket from the answer so it does not count again. The ticket
-// is an HMAC of the question and the time with the server's own secret, good for fifteen minutes.
+// question carries a ticket from the answer so it does not count again. The ticket is an HMAC of the person, the
+// question and the time with the server's own secret, good for fifteen minutes, and works once.
 const TICKET_MINUTES = 15
 async function ticketMac(env: Env, message: string): Promise<string | null> {
   const secret = env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  if (!secret) return null
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(`noesis-step:${secret}`),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
-  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message)))
-  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return secret ? hmacHex(`noesis-step:${secret}`, message) : null
 }
-export async function stepTicket(env: Env, question: string, now = Date.now()): Promise<string | undefined> {
-  const mac = await ticketMac(env, `${now}|${question.toLowerCase()}`)
+export async function stepTicket(
+  env: Env,
+  question: string,
+  person: string,
+  now = Date.now(),
+): Promise<string | undefined> {
+  const mac = await ticketMac(env, `${now}|${person}|${question.toLowerCase()}`)
   return mac ? `${now}.${mac}` : undefined
 }
-export async function ticketHolds(env: Env, ticket: unknown, question: string, now = Date.now()): Promise<boolean> {
+export async function ticketHolds(
+  env: Env,
+  ticket: unknown,
+  question: string,
+  person: string,
+  now = Date.now(),
+): Promise<boolean> {
   if (typeof ticket !== 'string') return false
   const [time, mac] = ticket.split('.')
   const at = Number(time)
   if (!Number.isFinite(at) || !mac || at > now + 60_000 || now - at > TICKET_MINUTES * 60_000) return false
-  const expected = await ticketMac(env, `${at}|${question.toLowerCase()}`)
-  return Boolean(expected) && expected === mac
+  const expected = await ticketMac(env, `${at}|${person}|${question.toLowerCase()}`)
+  return Boolean(expected) && sameSecret(expected!, mac)
 }
+/** Uses a ticket up: true the first time, false after that, undefined when it could not be checked. */
+const spendTicket = (env: Env, ticket: string) =>
+  takeRate(env, `ticket:${ticket.split('.')[1]}`, 1, (TICKET_MINUTES + 2) * 60)
 
 async function answerTutor(request: Request, env: Env): Promise<Response> {
   const refused = await guardAi(
@@ -356,19 +364,19 @@ async function answerTutor(request: Request, env: Env): Promise<Response> {
 }
 
 async function linkWorks(url: string): Promise<boolean> {
+  const start = publicAddress(url)
+  if (!start) return false
   try {
-    const response = await fetchWithTimeout(
-      url,
-      {
-        method: 'GET',
-        redirect: 'follow',
-        headers: { 'user-agent': 'Mozilla/5.0 (compatible; NoesisLinkCheck/1.0)', range: 'bytes=0-0' },
-      },
-      4_000,
+    const found = await fetchPublic(
+      start,
+      { headers: { 'user-agent': 'Mozilla/5.0 (compatible; NoesisLinkCheck/1.0)', range: 'bytes=0-0' } },
+      { timeoutMs: 4_000 },
     )
-    void response.body?.cancel()
+    if ('refused' in found) return false
+    void found.response.body?.cancel()
     // A site that blocks bots (403/429) is still a real site; only gone or broken pages are dropped.
-    return !(response.status === 404 || response.status === 410 || response.status >= 500)
+    const { status } = found.response
+    return !(status === 404 || status === 410 || status >= 500)
   } catch {
     return false
   }
@@ -1015,42 +1023,40 @@ async function proxyResource(request: Request): Promise<Response> {
   )
   if (!isAllowedResource(url)) return refusal
 
-  // Follow redirects by hand so every hop stays on the allowlist.
   let response: Response
   try {
-    for (let hop = 0; ; hop += 1) {
-      response = await fetchWithTimeout(
-        url,
-        { headers: { accept: 'application/epub+zip,application/pdf,*/*' }, redirect: 'manual' },
-        20_000,
-      )
-      const location = response.headers.get('location')
-      if (response.status < 300 || response.status >= 400 || !location) break
-      if (hop >= MAX_RESOURCE_REDIRECTS) return json({ ok: false, error: 'The source redirected too many times.' }, 502)
-      url = new URL(location, url)
-      if (!isAllowedResource(url)) return refusal
-    }
+    // Every hop stays on the allowlist.
+    const found = await fetchPublic(
+      url,
+      { headers: { accept: 'application/epub+zip,application/pdf,*/*' } },
+      { allowed: isAllowedResource, hops: MAX_RESOURCE_REDIRECTS, timeoutMs: 20_000 },
+    )
+    if ('refused' in found)
+      return found.refused === 'hops'
+        ? json({ ok: false, error: 'The source redirected too many times.' }, 502)
+        : refusal
+    response = found.response
   } catch {
     return json({ ok: false, error: 'The source did not respond in time.' }, 502)
   }
   if (!response.ok || !response.body) return json({ ok: false, error: `The source returned ${response.status}.` }, 502)
-  const declared = Number(response.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > MAX_RESOURCE_BYTES)
-    return json({ ok: false, error: 'This file is too large to import.' }, 413)
+  if (/html|xml|svg|javascript/i.test(response.headers.get('content-type')?.replace('epub+zip', '') ?? ''))
+    return json({ ok: false, error: 'That address is a page, not a book file. Open the source page instead.' }, 415)
+  return bookAnswer(response)
+}
 
-  let received = 0
-  const limiter = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      received += chunk.byteLength
-      if (received > MAX_RESOURCE_BYTES) controller.error(new Error('resource too large'))
-      else controller.enqueue(chunk)
-    },
+/** A book passed on as a download: a plain file type, no more than the limit, and never a page. */
+function bookAnswer(response: Response, cache = 'public, max-age=3600'): Response {
+  const declared = Number(response.headers.get('content-length'))
+  if (!response.body) return json({ ok: false, error: 'The file is empty.' }, 502)
+  if (Number.isFinite(declared) && declared > MAX_RESOURCE_BYTES) {
+    void response.body.cancel()
+    return json({ ok: false, error: 'This file is too large to import.' }, 413)
+  }
+  return new Response(cappedStream(response.body, MAX_RESOURCE_BYTES), {
+    status: 200,
+    headers: { 'cache-control': cache, 'content-type': bookType(response.headers.get('content-type')) },
   })
-  const headers = new Headers({
-    'cache-control': 'public, max-age=3600',
-    'content-type': response.headers.get('content-type') || 'application/octet-stream',
-  })
-  return new Response(response.body.pipeThrough(limiter), { status: 200, headers })
 }
 
 // ---- Cover search --------------------------------------------------------------------------------
@@ -1161,21 +1167,25 @@ async function proxyCover(request: Request): Promise<Response> {
   if (!isAllowedCover(url)) return json({ ok: false, error: 'That picture cannot be used.' }, 403)
   let response: Response
   try {
-    for (let hop = 0; ; hop += 1) {
-      response = await fetchWithTimeout(url, { headers: { accept: 'image/*' }, redirect: 'manual' }, 10_000)
-      const location = response.headers.get('location')
-      if (response.status < 300 || response.status >= 400 || !location) break
-      if (hop >= MAX_COVER_REDIRECTS) return json({ ok: false, error: 'The picture moved too many times.' }, 502)
-      url = new URL(location, url)
-      if (!isAllowedCover(url)) return json({ ok: false, error: 'That picture cannot be used.' }, 403)
-    }
+    const found = await fetchPublic(
+      url,
+      { headers: { accept: 'image/*' } },
+      { allowed: isAllowedCover, hops: MAX_COVER_REDIRECTS },
+    )
+    if ('refused' in found)
+      return found.refused === 'hops'
+        ? json({ ok: false, error: 'The picture moved too many times.' }, 502)
+        : json({ ok: false, error: 'That picture cannot be used.' }, 403)
+    response = found.response
   } catch {
     return json({ ok: false, error: 'The picture did not load in time.' }, 502)
   }
-  const type = response.headers.get('content-type') ?? ''
-  if (!response.ok || !type.startsWith('image/')) return json({ ok: false, error: 'No picture there.' }, 502)
-  const bytes = await response.arrayBuffer()
-  if (bytes.byteLength > MAX_COVER_BYTES) return json({ ok: false, error: 'That picture is too large.' }, 413)
+  if (!response.ok) return json({ ok: false, error: 'No picture there.' }, 502)
+  const bytes = await readCapped(response, MAX_COVER_BYTES)
+  if (!bytes) return json({ ok: false, error: 'That picture is too large.' }, 413)
+  // What it is comes from its bytes. An SVG can carry a script, so it is not a picture here.
+  const type = pictureType(bytes)
+  if (!type) return json({ ok: false, error: 'No picture there.' }, 502)
   return new Response(bytes, {
     status: 200,
     headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' },
@@ -1188,38 +1198,38 @@ async function proxyCatalogue(request: Request): Promise<Response> {
   if (rateLimited(request, 'opds', 40))
     return json({ ok: false, error: 'Too many requests. Try again in a minute.' }, 429)
   const target = new URL(request.url).searchParams.get('url') ?? ''
-  if (!isPublicHttps(target)) return json({ ok: false, error: 'Use the public https address of the catalog.' }, 400)
-  let url = new URL(target)
+  const personal = (url: URL) => publicAddress(url, { ports: true }) !== null
+  const start = publicAddress(target, { ports: true })
+  if (!start) return json({ ok: false, error: 'Use the public https address of the catalog.' }, 400)
   let response: Response
   try {
-    for (let hop = 0; ; hop += 1) {
-      response = await fetchWithTimeout(
-        url,
-        {
-          headers: { accept: 'application/atom+xml,application/xml;q=0.9,*/*;q=0.5', 'user-agent': 'Noesis/1.0' },
-          redirect: 'manual',
-        },
-        15_000,
-      )
-      const location = response.headers.get('location')
-      if (response.status < 300 || response.status >= 400 || !location) break
-      if (hop >= MAX_RESOURCE_REDIRECTS)
-        return json({ ok: false, error: 'The catalog redirected too many times.' }, 502)
-      url = new URL(location, url)
-      if (!isPublicHttps(url.toString()))
-        return json({ ok: false, error: 'The catalog redirected somewhere unsafe.' }, 400)
-    }
+    const found = await fetchPublic(
+      start,
+      { headers: { accept: 'application/atom+xml,application/xml;q=0.9,*/*;q=0.5', 'user-agent': 'Noesis/1.0' } },
+      { allowed: personal, hops: MAX_RESOURCE_REDIRECTS, timeoutMs: 15_000 },
+    )
+    if ('refused' in found)
+      return found.refused === 'hops'
+        ? json({ ok: false, error: 'The catalog redirected too many times.' }, 502)
+        : json({ ok: false, error: 'The catalog redirected somewhere unsafe.' }, 400)
+    response = found.response
   } catch {
     return json({ ok: false, error: 'The catalog did not respond in time.' }, 502)
   }
   if (!response.ok) return json({ ok: false, error: `The catalog returned ${response.status}.` }, 502)
   const type = response.headers.get('content-type') ?? ''
-  if (!/xml|atom|opds/i.test(type)) return json({ ok: false, error: 'That address is not an OPDS catalog.' }, 422)
-  const text = await response.text()
-  if (text.length > 4_000_000) return json({ ok: false, error: 'That catalog page is too large.' }, 413)
-  return new Response(text, {
+  if (!/xml|atom|opds/i.test(type) || /xhtml|svg/i.test(type))
+    return json({ ok: false, error: 'That address is not an OPDS catalog.' }, 422)
+  return xmlAnswer(response, 4_000_000, 'That catalog page is too large.')
+}
+
+/** A listing passed on as plain text for the app to read: a browser never treats it as a page. */
+async function xmlAnswer(response: Response, max: number, tooLarge: string): Promise<Response> {
+  const bytes = await readCapped(response, max)
+  if (!bytes) return json({ ok: false, error: tooLarge }, 413)
+  return new Response(bytes, {
     status: 200,
-    headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'private, max-age=60' },
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
   })
 }
 
@@ -1234,8 +1244,8 @@ async function proxyWebdav(request: Request): Promise<Response> {
   } catch {
     return json({ ok: false, error: 'Send a JSON body.' }, 400)
   }
-  const target = body.url ?? ''
-  if (!isPublicHttps(target)) return json({ ok: false, error: 'Use the public https address of the folder.' }, 400)
+  const target = publicAddress(typeof body.url === 'string' ? body.url : '', { ports: true })
+  if (!target) return json({ ok: false, error: 'Use the public https address of the folder.' }, 400)
   const headers: Record<string, string> = { 'user-agent': 'Noesis/1.0' }
   if (body.user)
     headers.authorization = `Basic ${btoa(unescape(encodeURIComponent(`${body.user}:${body.pass ?? ''}`)))}`
@@ -1266,21 +1276,8 @@ async function proxyWebdav(request: Request): Promise<Response> {
   if (response.status >= 300 && response.status < 400)
     return json({ ok: false, error: 'The server redirected. Use its final address.' }, 502)
   if (!response.ok) return json({ ok: false, error: `The server returned ${response.status}.` }, 502)
-  if (listing) {
-    const text = await response.text()
-    if (text.length > 3_000_000) return json({ ok: false, error: 'That folder is too large to list.' }, 413)
-    return new Response(text, { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8' } })
-  }
-  const declared = Number(response.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > MAX_RESOURCE_BYTES)
-    return json({ ok: false, error: 'That file is too large.' }, 413)
-  return new Response(response.body, {
-    status: 200,
-    headers: {
-      'content-type': response.headers.get('content-type') ?? 'application/octet-stream',
-      'cache-control': 'no-store',
-    },
-  })
+  if (listing) return xmlAnswer(response, 3_000_000, 'That folder is too large to list.')
+  return bookAnswer(response, 'no-store')
 }
 
 // ---------- Public libraries ----------
@@ -1839,7 +1836,17 @@ async function exploreQuestion(request: Request, env: Env): Promise<Response> {
     context?: unknown
     ticket?: unknown
   }>(request.clone())
-  const free = input?.part === 'picks' && (await ticketHolds(env, input.ticket, textOf(input.question, 200)))
+  const person = await personFrom(request, env)
+  let paid = false
+  if (
+    person &&
+    input?.part === 'picks' &&
+    (await ticketHolds(env, input.ticket, textOf(input.question, 200), person.id))
+  ) {
+    const spent = await spendTicket(env, input.ticket as string)
+    if (spent === undefined) return json({ ok: false, error: UNCHECKED }, 503)
+    paid = spent
+  }
   const refused = await guardAi(
     request,
     env,
@@ -1847,7 +1854,7 @@ async function exploreQuestion(request: Request, env: Env): Promise<Response> {
     15,
     'Too many requests. Try again in a minute.',
     'Sign in to explore questions.',
-    !free,
+    { person, paid },
   )
   if (refused) return refused
   if (!input) return json({ ok: false, error: 'Send a valid JSON request.' }, 400)
@@ -1941,7 +1948,7 @@ async function exploreQuestion(request: Request, env: Env): Promise<Response> {
       followUp: draft.followUp,
       useIt: draft.useIt,
       doors: cleanDoors(parsed.doors),
-      ticket: await stepTicket(env, question),
+      ticket: await stepTicket(env, question, person!.id),
       books: [],
       picks: [],
     })
@@ -2057,163 +2064,214 @@ async function sumUpArea(request: Request, env: Env): Promise<Response> {
   }
 }
 
+// The most any request may carry: Noema's questions with their book context are the largest, well under this.
+const MAX_REQUEST_BYTES = 512_000
+
+// POST /api/cloud-token: finishes and renews a Google Drive or OneDrive connection with the app's own secret, which
+// the browser cannot hold. The code or refresh token passes through for that one request; it is not stored or logged.
+async function cloudToken(request: Request, env: Env): Promise<Response> {
+  if (rateLimited(request, 'cloud-token', 20) || (await overLimit(env.STRICT_LIMIT, request, 'cloud-token')))
+    return json({ error: 'Too many tries. Wait a minute.' }, 429)
+  const person = await personFrom(request, env)
+  if (!person || person.anonymous) return json({ error: 'Sign in to use cloud storage.', signIn: true }, 401)
+  const url = new URL(request.url)
+  let input: Record<string, unknown>
+  try {
+    input = (await request.json()) as Record<string, unknown>
+  } catch {
+    return json({ error: 'Bad request.' }, 400)
+  }
+  // Google always needs its secret for renewing; OneDrive renews for 90 days with one (24 hours without).
+  const onedrive = input.provider === 'onedrive'
+  const secret = (onedrive ? env.ONEDRIVE_CLIENT_SECRET : env.GOOGLE_DRIVE_CLIENT_SECRET)?.trim()
+  const clientId = onedrive
+    ? env.VITE_ONEDRIVE_CLIENT_ID?.trim() || env.ONEDRIVE_CLIENT_ID?.trim()
+    : env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim() || env.GOOGLE_DRIVE_CLIENT_ID?.trim()
+  if (!secret || !clientId) return json({ error: 'Not set up.' }, 503)
+  const fields = new URLSearchParams({ client_id: clientId, client_secret: secret })
+  if (onedrive) fields.set('scope', 'Files.ReadWrite.AppFolder Files.Read User.Read offline_access')
+  if (input.grant_type === 'refresh_token' && typeof input.refresh_token === 'string') {
+    fields.set('grant_type', 'refresh_token')
+    fields.set('refresh_token', input.refresh_token)
+  } else if (
+    input.grant_type === 'authorization_code' &&
+    typeof input.code === 'string' &&
+    typeof input.code_verifier === 'string' &&
+    typeof input.redirect_uri === 'string' &&
+    input.redirect_uri === `${url.origin}/oauth/${onedrive ? 'onedrive' : 'google-drive'}`
+  ) {
+    fields.set('grant_type', 'authorization_code')
+    fields.set('code', input.code)
+    fields.set('code_verifier', input.code_verifier)
+    fields.set('redirect_uri', input.redirect_uri)
+  } else {
+    return json({ error: 'Bad request.' }, 400)
+  }
+  try {
+    const upstream = await fetchWithTimeout(
+      onedrive ? 'https://login.microsoftonline.com/common/oauth2/v2.0/token' : 'https://oauth2.googleapis.com/token',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: fields,
+      },
+    )
+    const body = (await upstream.json().catch(() => ({}))) as Record<string, unknown>
+    return json(
+      upstream.ok
+        ? { access_token: body.access_token, refresh_token: body.refresh_token, expires_in: body.expires_in }
+        : { error: String(body.error ?? (onedrive ? 'Microsoft' : 'Google') + ' refused the request.') },
+      upstream.ok ? 200 : upstream.status,
+    )
+  } catch {
+    return json({ error: onedrive ? 'Could not reach Microsoft.' : 'Could not reach Google.' }, 502)
+  }
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url)
+  if (url.pathname === '/api/config' && request.method === 'GET') {
+    return json({
+      ok: true,
+      googleRenews: Boolean(env.GOOGLE_DRIVE_CLIENT_SECRET?.trim()),
+      oneDriveRenews: Boolean(env.ONEDRIVE_CLIENT_SECRET?.trim()),
+      googleDriveClientId: env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim() || env.GOOGLE_DRIVE_CLIENT_ID?.trim() || '',
+      oneDriveClientId: env.VITE_ONEDRIVE_CLIENT_ID?.trim() || env.ONEDRIVE_CLIENT_ID?.trim() || '',
+      dropboxAppKey: env.VITE_DROPBOX_APP_KEY?.trim() || env.DROPBOX_APP_KEY?.trim() || '',
+      vapidPublicKey: env.VAPID_PUBLIC_KEY?.trim() || '',
+      passkeys: Boolean(env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
+    })
+  }
+  if (url.pathname === '/api/cloud-token' && request.method === 'POST') return cloudToken(request, env)
+  if (url.pathname === '/api/account/delete' && request.method === 'POST') {
+    if (rateLimited(request, 'account-delete', 6)) return json({ error: 'Too many tries. Wait a minute.' }, 429)
+    return deleteAccount(request, env)
+  }
+  if (url.pathname === '/api/health' && request.method === 'GET') {
+    return json({
+      ok: true,
+      geminiConfigured: Boolean(env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim()),
+    })
+  }
+  if (url.pathname === '/api/models' && request.method === 'GET') {
+    const adminToken = env.ADMIN_TOKEN?.trim()
+    if (!adminToken || !sameSecret(adminToken, request.headers.get('x-admin-token') ?? ''))
+      return json({ ok: false, error: 'Not found.' }, 404)
+    const apiKey = env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim()
+    if (!apiKey) return json({ ok: false, error: 'GEMINI_API_KEY is not configured.' }, 503)
+    let response: Response
+    try {
+      response = await fetchWithTimeout(`${GEMINI_BASE}/models`, { headers: { 'x-goog-api-key': apiKey } })
+    } catch {
+      return json({ ok: false, error: 'Gemini model discovery could not reach Google.' }, 502)
+    }
+    let body: { models?: Array<{ name?: string; supportedGenerationMethods?: string[] }> }
+    try {
+      body = (await response.json()) as typeof body
+    } catch {
+      return json(
+        { ok: false, error: `Gemini model discovery returned a non-JSON response (${response.status}).` },
+        502,
+      )
+    }
+    if (!response.ok) return json({ ok: false, error: `Gemini model discovery failed (${response.status}).` }, 502)
+    const models = (body.models ?? [])
+      .filter((model) => model.supportedGenerationMethods?.includes('generateContent'))
+      .map((model) => (model.name ?? '').replace(/^models\//, ''))
+      .filter(Boolean)
+    return json({ ok: true, models })
+  }
+  if (url.pathname === '/api/plus' || url.pathname.startsWith('/api/plus/')) {
+    return handlePlus(request, env, url.pathname.slice('/api/plus'.length).replace(/^\//, ''))
+  }
+  if (url.pathname === '/api/tutor') {
+    if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
+    return answerTutor(request, env)
+  }
+  if (url.pathname === '/api/review') {
+    if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
+    return draftReviewCards(request, env)
+  }
+  if (url.pathname === '/api/libraries' && request.method === 'GET') return findLibraries(request)
+  if (url.pathname === '/api/library-has' && request.method === 'GET') return libraryHas(request)
+  if (url.pathname === '/api/subject' && request.method === 'POST') return startSubject(request, env)
+  if (url.pathname === '/api/question' && request.method === 'POST') return exploreQuestion(request, env)
+  if (url.pathname === '/api/sumup' && request.method === 'POST') return sumUpArea(request, env)
+  if (url.pathname === '/api/webdav') {
+    if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
+    return proxyWebdav(request)
+  }
+  if (url.pathname === '/api/opds') {
+    if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed.' }, 405)
+    return proxyCatalogue(request)
+  }
+  if (url.pathname === '/api/define') {
+    if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed.' }, 405)
+    return defineWord(request)
+  }
+  if (url.pathname === '/api/clarify') {
+    if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
+    return clarifyGoal(request, env)
+  }
+  if (url.pathname === '/api/book') {
+    if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed.' }, 405)
+    return lookupBook(request, env)
+  }
+  if (url.pathname.startsWith('/api/passkey/')) {
+    if (rateLimited(request, 'passkey', 30) || (await overLimit(env.STRICT_LIMIT, request, 'passkey')))
+      return json({ error: 'Too many tries. Wait a minute.' }, 429)
+    return handlePasskey(request, env, url.pathname.slice('/api/passkey/'.length))
+  }
+  if (url.pathname === '/api/search' && request.method === 'GET') return searchFreeResources(request)
+  if (url.pathname === '/api/resource' && request.method === 'GET') return proxyResource(request)
+  if (url.pathname === '/api/article' && request.method === 'GET') {
+    if (rateLimited(request, 'article', 30))
+      return json({ ok: false, error: 'Too many pages at once. Try again in a minute.' }, 429)
+    return fetchArticle(request)
+  }
+  if (url.pathname === '/api/covers' && request.method === 'GET') return searchCovers(request, env)
+  if (url.pathname === '/api/cover' && request.method === 'GET') return proxyCover(request)
+  return json({ ok: false, error: 'Not found.' }, 404)
+}
+
+/**
+ * Every request under /api/ goes through here. Only Noesis's own pages may call it from a browser, a body must be
+ * JSON of a sensible size, and every answer leaves sealed (`sealAnswer`).
+ */
+async function handle(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  // The site itself is served as files; wrangler.jsonc sends only /api/ here.
+  if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+  if (!fromNoesis(request)) return sealAnswer(json({ ok: false, error: 'Not allowed.' }, 403), request)
+  if (request.method === 'OPTIONS')
+    return sealAnswer(
+      new Response(null, { status: isNativeOrigin(request.headers.get('origin')) ? 204 : 405 }),
+      request,
+    )
+  if (await overLimit(env.API_LIMIT, request, 'all'))
+    return sealAnswer(json({ ok: false, error: 'Too many requests. Try again in a minute.' }, 429), request)
+  let checked = request
+  if (request.method === 'POST') {
+    const type = request.headers.get('content-type') ?? ''
+    const bytes = await readCapped(request, MAX_REQUEST_BYTES)
+    if (!bytes) return sealAnswer(json({ ok: false, error: 'That is too much to send at once.' }, 413), request)
+    // A form on another site can only send types like text/plain; JSON has to be asked for.
+    if (bytes.byteLength > 0 && !/^application\/json\b/i.test(type))
+      return sealAnswer(json({ ok: false, error: 'Send JSON.' }, 415), request)
+    checked = new Request(request.url, { method: 'POST', headers: request.headers, body: bytes })
+  } else if (request.method !== 'GET') {
+    return sealAnswer(json({ ok: false, error: 'Method not allowed.' }, 405), request)
+  }
+  try {
+    return sealAnswer(await route(checked, env), request)
+  } catch (cause) {
+    console.error('api', pathname, cause instanceof Error ? cause.name : 'error')
+    return sealAnswer(json({ ok: false, error: 'Something went wrong. Try again.' }, 500), request)
+  }
+}
+
 const worker = {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url)
-    if (url.pathname === '/api/config' && request.method === 'GET') {
-      return json({
-        ok: true,
-        googleRenews: Boolean(env.GOOGLE_DRIVE_CLIENT_SECRET?.trim()),
-        oneDriveRenews: Boolean(env.ONEDRIVE_CLIENT_SECRET?.trim()),
-        googleDriveClientId: env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim() || env.GOOGLE_DRIVE_CLIENT_ID?.trim() || '',
-        oneDriveClientId: env.VITE_ONEDRIVE_CLIENT_ID?.trim() || env.ONEDRIVE_CLIENT_ID?.trim() || '',
-        dropboxAppKey: env.VITE_DROPBOX_APP_KEY?.trim() || env.DROPBOX_APP_KEY?.trim() || '',
-        vapidPublicKey: env.VAPID_PUBLIC_KEY?.trim() || '',
-        passkeys: Boolean(env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
-      })
-    }
-    if (url.pathname === '/api/cloud-token' && request.method === 'POST') {
-      let input: Record<string, unknown>
-      try {
-        input = (await request.json()) as Record<string, unknown>
-      } catch {
-        return json({ error: 'Bad request.' }, 400)
-      }
-      // Google always needs its secret for renewing; OneDrive renews for 90 days with one (24 hours without).
-      const onedrive = input.provider === 'onedrive'
-      const secret = (onedrive ? env.ONEDRIVE_CLIENT_SECRET : env.GOOGLE_DRIVE_CLIENT_SECRET)?.trim()
-      const clientId = onedrive
-        ? env.VITE_ONEDRIVE_CLIENT_ID?.trim() || env.ONEDRIVE_CLIENT_ID?.trim()
-        : env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim() || env.GOOGLE_DRIVE_CLIENT_ID?.trim()
-      if (!secret || !clientId) return json({ error: 'Not set up.' }, 503)
-      const fields = new URLSearchParams({ client_id: clientId, client_secret: secret })
-      if (onedrive) fields.set('scope', 'Files.ReadWrite.AppFolder Files.Read User.Read offline_access')
-      if (input.grant_type === 'refresh_token' && typeof input.refresh_token === 'string') {
-        fields.set('grant_type', 'refresh_token')
-        fields.set('refresh_token', input.refresh_token)
-      } else if (
-        input.grant_type === 'authorization_code' &&
-        typeof input.code === 'string' &&
-        typeof input.code_verifier === 'string' &&
-        typeof input.redirect_uri === 'string' &&
-        input.redirect_uri.startsWith(`${url.origin}/oauth/`)
-      ) {
-        fields.set('grant_type', 'authorization_code')
-        fields.set('code', input.code)
-        fields.set('code_verifier', input.code_verifier)
-        fields.set('redirect_uri', input.redirect_uri)
-      } else {
-        return json({ error: 'Bad request.' }, 400)
-      }
-      try {
-        const upstream = await fetchWithTimeout(
-          onedrive
-            ? 'https://login.microsoftonline.com/common/oauth2/v2.0/token'
-            : 'https://oauth2.googleapis.com/token',
-          {
-            method: 'POST',
-            headers: { 'content-type': 'application/x-www-form-urlencoded' },
-            body: fields,
-          },
-        )
-        const body = (await upstream.json().catch(() => ({}))) as Record<string, unknown>
-        return json(
-          upstream.ok
-            ? { access_token: body.access_token, refresh_token: body.refresh_token, expires_in: body.expires_in }
-            : { error: String(body.error ?? (onedrive ? 'Microsoft' : 'Google') + ' refused the request.') },
-          upstream.ok ? 200 : upstream.status,
-        )
-      } catch {
-        return json({ error: onedrive ? 'Could not reach Microsoft.' : 'Could not reach Google.' }, 502)
-      }
-    }
-    if (url.pathname === '/api/health' && request.method === 'GET') {
-      return json({
-        ok: true,
-        worker: 'noesis-dev',
-        geminiConfigured: Boolean(env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim()),
-      })
-    }
-    if (url.pathname === '/api/models' && request.method === 'GET') {
-      const adminToken = env.ADMIN_TOKEN?.trim()
-      if (!adminToken || request.headers.get('x-admin-token') !== adminToken)
-        return json({ ok: false, error: 'Not found.' }, 404)
-      const apiKey = env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim()
-      if (!apiKey) return json({ ok: false, error: 'GEMINI_API_KEY is not configured.' }, 503)
-      let response: Response
-      try {
-        response = await fetchWithTimeout(`${GEMINI_BASE}/models`, { headers: { 'x-goog-api-key': apiKey } })
-      } catch {
-        return json({ ok: false, error: 'Gemini model discovery could not reach Google.' }, 502)
-      }
-      let body: { models?: Array<{ name?: string; supportedGenerationMethods?: string[] }> }
-      try {
-        body = (await response.json()) as typeof body
-      } catch {
-        return json(
-          { ok: false, error: `Gemini model discovery returned a non-JSON response (${response.status}).` },
-          502,
-        )
-      }
-      if (!response.ok) return json({ ok: false, error: `Gemini model discovery failed (${response.status}).` }, 502)
-      const models = (body.models ?? [])
-        .filter((model) => model.supportedGenerationMethods?.includes('generateContent'))
-        .map((model) => (model.name ?? '').replace(/^models\//, ''))
-        .filter(Boolean)
-      return json({ ok: true, models })
-    }
-    if (url.pathname === '/api/plus' || url.pathname.startsWith('/api/plus/')) {
-      return handlePlus(request, env, url.pathname.slice('/api/plus'.length).replace(/^\//, ''))
-    }
-    if (url.pathname === '/api/tutor') {
-      if (request.method === 'OPTIONS') return new Response(null, { status: 204 })
-      if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
-      return answerTutor(request, env)
-    }
-    if (url.pathname === '/api/review') {
-      if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
-      return draftReviewCards(request, env)
-    }
-    if (url.pathname === '/api/libraries' && request.method === 'GET') return findLibraries(request)
-    if (url.pathname === '/api/library-has' && request.method === 'GET') return libraryHas(request)
-    if (url.pathname === '/api/subject' && request.method === 'POST') return startSubject(request, env)
-    if (url.pathname === '/api/question' && request.method === 'POST') return exploreQuestion(request, env)
-    if (url.pathname === '/api/sumup' && request.method === 'POST') return sumUpArea(request, env)
-    if (url.pathname === '/api/webdav') {
-      if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
-      return proxyWebdav(request)
-    }
-    if (url.pathname === '/api/opds') {
-      if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed.' }, 405)
-      return proxyCatalogue(request)
-    }
-    if (url.pathname === '/api/define') {
-      if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed.' }, 405)
-      return defineWord(request)
-    }
-    if (url.pathname === '/api/clarify') {
-      if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405)
-      return clarifyGoal(request, env)
-    }
-    if (url.pathname === '/api/book') {
-      if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed.' }, 405)
-      return lookupBook(request, env)
-    }
-    if (url.pathname.startsWith('/api/passkey/')) {
-      if (rateLimited(request, 'passkey', 30)) return json({ error: 'Too many tries. Wait a minute.' }, 429)
-      return handlePasskey(request, env, url.pathname.slice('/api/passkey/'.length))
-    }
-    if (url.pathname === '/api/search' && request.method === 'GET') return searchFreeResources(request)
-    if (url.pathname === '/api/resource' && request.method === 'GET') return proxyResource(request)
-    if (url.pathname === '/api/article' && request.method === 'GET') {
-      if (rateLimited(request, 'article', 30))
-        return json({ ok: false, error: 'Too many pages at once. Try again in a minute.' }, 429)
-      return fetchArticle(request)
-    }
-    if (url.pathname === '/api/covers' && request.method === 'GET') return searchCovers(request, env)
-    if (url.pathname === '/api/cover' && request.method === 'GET') return proxyCover(request)
-    return env.ASSETS.fetch(request)
-  },
+  fetch: handle,
   // Every 15 minutes (wrangler.jsonc triggers): review reminders whose time has come.
   async scheduled(_event: unknown, env: Env, context: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
     context.waitUntil(sendReviewReminders(env))

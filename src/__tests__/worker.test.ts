@@ -1,9 +1,38 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker from '../worker'
 
-const env = { ASSETS: { fetch: async () => new Response('asset') } }
-const call = (path: string, init?: RequestInit, extra: Record<string, unknown> = {}) =>
-  worker.fetch(new Request(`https://noesis.test${path}`, init), { ...env, ...extra })
+const env = {
+  ASSETS: { fetch: async () => new Response('asset') },
+  VITE_SUPABASE_URL: 'https://db.test',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'pub',
+  SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_x',
+}
+
+// Supabase, for someone signed in with room in their allowance. Everything else goes to the test's own fetch.
+function withAccount(inner: typeof fetch): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    if (!url.startsWith('https://db.test/')) return inner(input, init)
+    if (url.endsWith('/auth/v1/user')) return new Response(JSON.stringify({ id: 'u1', email: 'a@b.c' }))
+    if (url.includes('/rpc/noesis_take_noema')) return new Response('1')
+    if (url.includes('/rpc/noesis_rate_take')) return new Response('true')
+    return new Response('[]')
+  }) as typeof fetch
+}
+
+const call = async (path: string, init: RequestInit = {}, extra: Record<string, unknown> = {}) => {
+  const headers = new Headers(init.headers)
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json')
+  if (!headers.has('authorization')) headers.set('authorization', 'Bearer t')
+  if (headers.get('authorization') === 'none') headers.delete('authorization')
+  const before = globalThis.fetch
+  globalThis.fetch = withAccount(before)
+  try {
+    return await worker.fetch(new Request(`https://noesis.test${path}`, { ...init, headers }), { ...env, ...extra })
+  } finally {
+    globalThis.fetch = before
+  }
+}
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -21,11 +50,11 @@ describe('worker', () => {
     ).toBe(404)
   })
 
-  it('requires a session for the tutor when TUTOR_REQUIRE_AUTH is on', async () => {
+  it('always requires a session for the tutor', async () => {
     const response = await call(
       '/api/tutor',
-      { method: 'POST', body: JSON.stringify({ question: 'What is this?' }) },
-      { GEMINI_API_KEY: 'k', TUTOR_REQUIRE_AUTH: 'true' },
+      { method: 'POST', headers: { authorization: 'none' }, body: JSON.stringify({ question: 'What is this?' }) },
+      { GEMINI_API_KEY: 'k' },
     )
     expect(response.status).toBe(401)
   })
