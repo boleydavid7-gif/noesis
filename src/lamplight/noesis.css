@@ -1,27 +1,23 @@
 /*
- * Noesis in Lamplight, on the premium side. The colors come from the scheme's deep cut (noesis.ts); this layer
- * gives Noesis's own pieces Lamplight's shape, light and motion, finished a step further than the family: surfaces
- * with a faint sheen along their top, a lamp pill that holds its own light, finer hairlines, and icons drawn at
- * Lamplight's weight that light up where you are. Loaded after design.css; :root-prefixed so it wins.
+ * Noesis's premium Lamplight finish. The shared room and lamp remain the source
+ * of color; editorial typography, solid materials and restrained depth provide
+ * the distinction. Keep decorative light for artwork and meaningful actions.
  */
-
 :root {
-  /* The premium light: deeper shade under a surface, and a sheen where the lamp catches its top edge. */
-  --nx-sheen: linear-gradient(
-    180deg,
-    rgba(var(--ll-ink-rgb, 238, 243, 250), 0.035),
-    rgba(var(--ll-ink-rgb, 238, 243, 250), 0) 42%
-  );
-  --ll-light-1: inset 0 1px 0 rgba(var(--ll-ink-rgb, 238, 243, 250), 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --ll-light-2: inset 0 1px 0 rgba(var(--ll-ink-rgb, 238, 243, 250), 0.07), 0 14px 34px -18px rgba(0, 0, 0, 0.7);
-  --ll-light-3:
-    inset 0 1px 0 rgba(var(--ll-ink-rgb, 238, 243, 250), 0.08), 0 30px 70px -28px rgba(0, 0, 0, 0.8),
-    0 0 0 1px var(--ll-hair);
+  --nx-control-radius: var(--ll-radius-xs);
+  --nx-action-radius: var(--ll-radius-sm);
+  --nx-hover: rgba(var(--ll-ink-rgb), 0.06);
+  --nx-pressed: rgba(var(--ll-lamp-rgb), 0.12);
+  --nx-sheen: linear-gradient(135deg, rgba(var(--ll-ink-rgb), 0.025), transparent 55%);
+  --ll-light-1: inset 0 1px 0 rgba(var(--ll-ink-rgb), 0.035);
+  --ll-light-2: 0 12px 32px -16px rgba(0, 0, 0, 0.64);
+  --ll-light-3: 0 24px 64px -24px rgba(0, 0, 0, 0.76), 0 0 0 1px var(--ll-hair);
+  --ll-lamp-light: none;
 }
 
 /* ---------- Surfaces: lit along the top, resting on the page ---------- */
 :root :is(.panel-card, .rail-card) {
-  border-color: var(--ll-hair);
+  border-color: transparent;
   border-radius: var(--ll-radius-md);
   background: var(--nx-sheen), var(--ll-card);
   box-shadow: var(--ll-light-1);
@@ -35,38 +31,36 @@
 :root .empty-state {
   border-radius: var(--ll-radius-md);
   background: rgba(var(--ll-ink-rgb), 0.03);
-  box-shadow: inset 0 0 0 1px var(--ll-hair);
+  box-shadow: none;
 }
 
-/* ---------- The one lit action: the lamp's pill holds its own light ---------- */
+/* ---------- The one lit action: a solid editorial control ---------- */
 :root :is(.primary-button, .hero-empty-reading) {
-  border-radius: var(--ll-radius-pill);
+  border-radius: var(--nx-action-radius);
   color: var(--ll-on-lamp);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%), var(--ll-lamp-fill);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    var(--ll-lamp-light);
+  background: var(--ll-lamp-fill);
+  box-shadow: none;
   font-weight: 600;
   letter-spacing: 0.005em;
 }
 
 :root .primary-button:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%), var(--ll-lamp-fill);
+  background: color-mix(in srgb, var(--ll-lamp-fill), var(--ll-on-lamp) 7%);
 }
 
 :root .primary-button:disabled {
   box-shadow: none;
 }
 
-/* Everything else is tonal, with one hairline. */
+/* Secondary actions rest on a quiet tonal surface. */
 :root .secondary-button {
-  border-radius: var(--ll-radius-pill);
-  background: rgba(var(--ll-ink-rgb), 0.055);
-  box-shadow: inset 0 0 0 1px var(--ll-hair);
+  border-radius: var(--nx-action-radius);
+  background: var(--ll-inset);
+  box-shadow: none;
 }
 
 :root .secondary-button:hover:not(:disabled) {
-  background: rgba(var(--ll-ink-rgb), 0.09);
+  background: var(--ll-raised);
 }
 
 :root .text-button {
@@ -75,8 +69,8 @@
 
 /* ---------- Chips: chosen is tonal, so the lamp stays the one light ---------- */
 :root .chip {
-  border-radius: var(--ll-radius-pill);
-  background: rgba(var(--ll-ink-rgb), 0.05);
+  border-radius: var(--nx-control-radius);
+  background: var(--nx-hover);
   color: var(--ll-ink-2);
 }
 
@@ -95,7 +89,7 @@
 :root :is(.main-nav .nav-item-active, .main-nav button[aria-current='page']) {
   background: var(--ll-glow);
   color: var(--ll-ink);
-  box-shadow: inset 0 0 0 1px rgba(var(--ll-lamp-rgb), 0.18);
+  box-shadow: none;
 }
 
 /* ---------- Fields: filled, the lamp's ring on focus ---------- */
@@ -123,7 +117,8 @@
 }
 
 :root :is([aria-current='page'], .nav-item-active, .mobile-bottom-active, [aria-selected='true']) .lucide {
-  fill: rgba(var(--ll-lamp-rgb), 0.2);
+  fill: none;
+  color: var(--ll-lamp);
 }
 
 /* ---------- Type: the serif titles sit a touch tighter, as set type does at size ---------- */
@@ -147,12 +142,7 @@
 /* Bars are mica: opaque, the room's hue a little stronger than the page, the lamp washing in faintly from above;
    where content passes under a bar it fades into it rather than meeting a hard line. */
 :root {
-  --ll-mica-surface: radial-gradient(
-      150% 130% at 70% -70%,
-      rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.07),
-      transparent 62%
-    )
-    var(--ll-mica, var(--ll-page, #0c1622));
+  --ll-mica-surface: var(--ll-mica, var(--ll-page, #0c1622));
 }
 
 :root :is(.mobile-bottom-nav, .notes-topbar, .ll-bar) {
@@ -311,5 +301,142 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+  }
+}
+
+/* ---------- The study: shared Lamplight materials, Noesis's own editorial rhythm ---------- */
+:root .app-shell {
+  background: var(--ll-page);
+}
+
+:root .sidebar {
+  background: var(--ll-wall);
+  border-right-color: var(--ll-hair);
+}
+
+/* Keep explicitly chosen sidebar artwork, but give the default a quiet solid room. */
+:root .sidebar-image {
+  background-image: var(--img-sidebar, none);
+  box-shadow: none;
+}
+
+:root .sidebar-bottom {
+  background: transparent;
+}
+
+:root .desktop-context-sidebar {
+  background: var(--ll-mica-surface);
+  border-left-color: var(--ll-hair);
+}
+
+:root .main-nav :is(.nav-item, button) {
+  border-radius: var(--nx-control-radius);
+  font-weight: 500;
+  color: var(--ll-ink-2);
+}
+
+:root .main-nav :is(.nav-item:hover, button:hover) {
+  background: var(--nx-hover);
+}
+
+:root .main-nav :is(.nav-item-active, button[aria-current='page']) {
+  color: var(--ll-ink);
+}
+
+:root :is(.greeting h1, .page-heading h2, .section-heading h2, .rail-heading h2) {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--ll-ink);
+}
+
+:root :is(.section-heading p, .book-card-author, .book-row-state) {
+  color: var(--ll-ink-3);
+}
+
+:root .book-card-title {
+  color: var(--ll-ink);
+  font-weight: 600;
+}
+
+:root :is(.view-switch, .sidebar-search, .top-search, .settings-search, .shelf-menu-button) {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  box-shadow: none;
+}
+
+:root :is(.sidebar-search, .top-search, .settings-search):focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root :is(.view-switch button, .settings-menu button, .shelf-menu-item, .shelf-chips button, .pick-filter button) {
+  border-radius: var(--nx-control-radius);
+}
+
+:root .view-switch button[aria-checked='true'] {
+  background: var(--ll-raised);
+  color: var(--ll-lamp);
+  box-shadow: none;
+}
+
+:root :is(.shelf-menu-list, .shelf-picker-pop, .buy-menu) {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-raised);
+  box-shadow: var(--ll-light-2);
+}
+
+:root .mobile-bottom-nav {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-md);
+  box-shadow: var(--ll-light-2);
+}
+
+:root .mobile-bottom-nav button {
+  color: var(--ll-ink-3);
+}
+
+:root .mobile-bottom-nav .mobile-bottom-active {
+  color: var(--ll-ink);
+}
+
+:root .book-card:hover .book-cover {
+  border-color: var(--ll-hair);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.48);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root .book-card:hover .book-cover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .book-card:hover .book-cover {
+    transform: none;
+  }
+}
+
+:root.reduce-motion .book-card:hover .book-cover {
+  transform: none;
+}
+
+/* The study shell stays quiet; the book cover and chosen home scene carry the imagery. */
+:root .home-reading-hero {
+  border-radius: var(--ll-radius-lg);
+  box-shadow: none;
+}
+
+/* Keep keyboard focus visible independently of the surface's depth. */
+:root :where(button, a, summary, [role='switch'], [tabindex]):focus-visible {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :root :where(button, a, summary, [role='switch'], [tabindex]):focus-visible {
+    outline-color: Highlight;
   }
 }
