@@ -228,21 +228,31 @@ function towers(
   return `${out}<g fill="${windowColor}">${win}</g><g fill="${windowColor}" filter="url(#soft)" opacity="0.6">${win}</g>`
 }
 
-/** Still water: a gradient, the light's column on it, a hairline where it meets the land. */
+/** Still water: a gradient, the light lying on it as a soft, faint glow that fades quickly, a hairline at the
+ * shore. Kept quiet on purpose: the light in the sky is the one bright thing. */
 function water(c, y, { top, foot, glow, glowX = 0.6, glowWidth = 0.12, line = '#ffffff' }) {
   const y0 = c.h * y
   const gx = c.w * glowX
-  return `<rect x="0" y="${f1(y0)}" width="${c.w}" height="${f1(c.h - y0)}" fill="${c.vgrad(y0, c.h, [
+  const depth = c.h - y0
+  return `<rect x="0" y="${f1(y0)}" width="${c.w}" height="${f1(depth)}" fill="${c.vgrad(y0, c.h, [
     [0, top],
     [1, foot],
   ])}"/>
   ${
     glow
-      ? `<ellipse cx="${f1(gx)}" cy="${f1(y0 + (c.h - y0) * 0.3)}" rx="${f1(c.w * glowWidth)}" ry="${f1((c.h - y0) * 0.32)}" fill="${glow}" opacity="0.32" filter="url(#haze)"/>
-  <ellipse cx="${f1(gx)}" cy="${f1(y0 + (c.h - y0) * 0.16)}" rx="${f1(c.w * glowWidth * 0.35)}" ry="${f1((c.h - y0) * 0.16)}" fill="${glow}" opacity="0.4" filter="url(#soft)"/>`
+      ? `<ellipse cx="${f1(gx)}" cy="${f1(y0)}" rx="${f1(c.w * glowWidth * 1.6)}" ry="${f1(depth * 0.1)}" fill="${glow}" opacity="0.14" filter="url(#haze)"/>
+  <rect x="${f1(gx - c.w * glowWidth * 0.3)}" y="${f1(y0)}" width="${f1(c.w * glowWidth * 0.6)}" height="${f1(depth * 0.42)}" rx="${f1(c.w * glowWidth * 0.3)}" fill="${c.vgrad(
+    y0,
+    y0 + depth * 0.42,
+    [
+      [0, glow, 0.28],
+      [0.5, glow, 0.08],
+      [1, glow, 0],
+    ],
+  )}" filter="url(#haze)"/>`
       : ''
   }
-  <rect x="0" y="${f1(y0)}" width="${c.w}" height="1.5" fill="${line}" opacity="0.25"/>`
+  <rect x="0" y="${f1(y0)}" width="${c.w}" height="1.5" fill="${line}" opacity="0.18"/>`
 }
 
 /** Lights repeated on still water: soft vertical streaks, brightest at the shore. */
@@ -252,7 +262,7 @@ function streaks(c, y, seed, n, color, at) {
   let s = ''
   for (let i = 0; i < n; i++) {
     const x = at !== undefined ? c.w * (at + (r() - 0.5) * 0.06) : r() * c.w
-    const len = (c.h - y0) * (0.12 + r() * 0.4)
+    const len = (c.h - y0) * (0.06 + r() * 0.2)
     const wid = 1.5 + r() * 2.5
     s += `<rect x="${f1(x)}" y="${f1(y0 + 3)}" width="${f1(wid)}" height="${f1(len)}" rx="${f1(wid / 2)}" fill="${c.vgrad(
       y0,
@@ -263,7 +273,7 @@ function streaks(c, y, seed, n, color, at) {
       ],
     )}"/>`
   }
-  return `${s}<g filter="url(#soft)" opacity="0.7">${s}</g>`
+  return `<g filter="url(#rim)">${s}</g><g filter="url(#soft)" opacity="0.6">${s}</g>`
 }
 
 /** A small cabin with rounded roof edges, a lit window and its glow. */
@@ -595,12 +605,12 @@ const lake = (c) => {
       [0.55, '#5f86c4'],
       [0.62, '#a9c4ea'],
     ])}
-  ${light(c, 0.64, 0.58, 22, '#f4f8ff', '#cfe0ff', 1.1)}
+  ${light(c, 0.62, 0.44, 22, '#f4f8ff', '#cfe0ff', 1.1)}
   ${layer(c, far, { top: '#4f6fa8', foot: '#2f4a80', rim: '#e2ecff', rimOpacity: 0.6, opacity: 0.9 })}
   ${mist(c, 0.6, 0.05, '#c8daf6', 0.35)}
   ${layer(c, mid, { top: '#24406e', foot: '#152a4e', rim: '#d6e4ff', rimOpacity: 0.35 })}
   ${pines(c, mid, 117, 0.035, 34, { lit: '#1e3a66', shade: '#0f2140', lightX: 0.64 })}
-  ${water(c, 0.66, { top: '#3f639e', foot: '#08142c', glow: '#dbe8ff', glowX: 0.64, glowWidth: 0.12, line: '#e2ecff' })}`,
+  ${water(c, 0.66, { top: '#3f639e', foot: '#08142c', glow: '#dbe8ff', glowX: 0.62, glowWidth: 0.14, line: '#e2ecff' })}`,
   )
 }
 
