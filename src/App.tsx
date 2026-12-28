@@ -3865,7 +3865,7 @@ function App() {
             <span>Rabbit Holes</span>
           </button>
           <button className={activeNav === 'Notes' ? 'mobile-bottom-active' : ''} onClick={() => selectNav('Notes')}>
-            <FileText size={17} />
+            <Brain size={17} />
             <span>Second Brain</span>
           </button>
           <button onClick={() => openNoemaPanel()}>
