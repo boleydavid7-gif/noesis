@@ -32,13 +32,35 @@
   --ll-type-label: 600 var(--text-sm, 0.875rem) / 1.3 var(--ll-sans);
   --ll-type-caption: 400 var(--text-xs, 0.75rem) / 1.4 var(--ll-sans);
 
-  /* Light, in place of elevation: a surface is lit from above (a faint top edge) and rests on the page (a soft
-     shade under it). Three steps: a card, something lifted (a menu), something brought forward (a sheet). */
-  --ll-light-1: inset 0 1px 0 rgba(var(--ll-ink-rgb, 255, 255, 255), 0.05), 0 1px 2px rgba(0, 0, 0, 0.16);
-  --ll-light-2: inset 0 1px 0 rgba(var(--ll-ink-rgb, 255, 255, 255), 0.07), 0 10px 28px -14px rgba(0, 0, 0, 0.5);
-  --ll-light-3:
-    inset 0 1px 0 rgba(var(--ll-ink-rgb, 255, 255, 255), 0.08), 0 24px 60px -24px rgba(0, 0, 0, 0.6),
-    0 0 0 1px var(--ll-hair, rgba(255, 255, 255, 0.07));
+  /* Depth, as Windows 11 gives it (Fluent's shadow ramp: a soft ambient shade all round and a key shade below).
+     Each kind of surface has one level, so the same kind casts the same shadow everywhere. */
+  --ll-shade-ambient: rgb(0 0 0 / 0.24);
+  --ll-shade-key: rgb(0 0 0 / 0.28);
+  --ll-surface-stroke: var(--ll-hair, rgba(255, 255, 255, 0.07));
+  --ll-top-edge: inset 0 1px 0 rgba(var(--ll-ink-rgb, 255, 255, 255), 0.05);
+  --ll-fluent-2: 0 0 2px var(--ll-shade-ambient), 0 1px 2px var(--ll-shade-key);
+  --ll-fluent-4: 0 0 2px var(--ll-shade-ambient), 0 2px 4px var(--ll-shade-key);
+  --ll-fluent-8: 0 0 2px var(--ll-shade-ambient), 0 4px 8px var(--ll-shade-key);
+  --ll-fluent-16: 0 0 2px var(--ll-shade-ambient), 0 8px 16px var(--ll-shade-key);
+  --ll-fluent-28: 0 0 8px var(--ll-shade-ambient), 0 14px 28px var(--ll-shade-key);
+  --ll-fluent-64: 0 0 8px var(--ll-shade-ambient), 0 32px 64px var(--ll-shade-key);
+  /* Cards rest on the page; small raised marks; floating bars (the phone's bar, the reader's controls, a button
+     that floats); flyouts (menus, pop-ups, pickers, notices) with a hairline edge; panes that slide over the page;
+     dialogs; books and pages, which are things, not surfaces. */
+  --ll-elev-card: var(--ll-top-edge), var(--ll-fluent-2);
+  --ll-elev-control: var(--ll-fluent-4);
+  --ll-elev-bar: var(--ll-top-edge), var(--ll-fluent-8);
+  --ll-elev-flyout: 0 0 0 1px var(--ll-surface-stroke), var(--ll-fluent-16);
+  --ll-elev-pane: 0 0 0 1px var(--ll-surface-stroke), var(--ll-fluent-28);
+  --ll-elev-dialog: 0 0 0 1px var(--ll-surface-stroke), var(--ll-fluent-64);
+  --ll-elev-object: var(--ll-fluent-8);
+  --ll-elev-object-hover: var(--ll-fluent-16);
+  /* The sidebar over the page: the shadow ProairetOS gives its own sidebar. */
+  --ll-elev-rail: 0 0 4px rgb(0 0 0 / 0.22), 4px 0 14px rgb(0 0 0 / 0.26);
+  /* The three older steps, now the same levels: a card, something lifted (a menu), something brought forward. */
+  --ll-light-1: var(--ll-elev-card);
+  --ll-light-2: var(--ll-elev-flyout);
+  --ll-light-3: var(--ll-elev-dialog);
   /* The lamp's own light on what it marks: the main action, the place you are. */
   --ll-lamp-light: 0 6px 22px -8px rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.55);
 
@@ -55,22 +77,22 @@
   --ll-focus: 0 0 0 3px rgba(var(--ll-lamp-rgb, 230, 179, 102), 0.5);
 }
 
-/* In daylight the shade under a surface is softer and takes the room's ink rather than black. */
+/* In daylight the shade is lighter, as Windows's light theme draws it. */
 :root[data-theme='light'] {
-  --ll-light-1: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(var(--ll-ink-rgb, 35, 29, 21), 0.08);
-  --ll-light-2: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 10px 28px -14px rgba(var(--ll-ink-rgb, 35, 29, 21), 0.22);
-  --ll-light-3:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 24px 60px -24px rgba(var(--ll-ink-rgb, 35, 29, 21), 0.3),
-    0 0 0 1px var(--ll-hair, rgba(35, 29, 21, 0.09));
+  --ll-shade-ambient: rgb(0 0 0 / 0.12);
+  --ll-shade-key: rgb(0 0 0 / 0.14);
+  --ll-surface-stroke: var(--ll-hair, rgba(0, 0, 0, 0.06));
+  --ll-top-edge: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --ll-elev-rail: 0 0 4px rgb(0 0 0 / 0.11), 4px 0 14px rgb(0 0 0 / 0.13);
 }
 
 @media (prefers-color-scheme: light) {
   :root[data-theme='system'] {
-    --ll-light-1: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(var(--ll-ink-rgb, 35, 29, 21), 0.08);
-    --ll-light-2: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 10px 28px -14px rgba(var(--ll-ink-rgb, 35, 29, 21), 0.22);
-    --ll-light-3:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 24px 60px -24px rgba(var(--ll-ink-rgb, 35, 29, 21), 0.3),
-      0 0 0 1px var(--ll-hair, rgba(35, 29, 21, 0.09));
+    --ll-shade-ambient: rgb(0 0 0 / 0.12);
+    --ll-shade-key: rgb(0 0 0 / 0.14);
+    --ll-surface-stroke: var(--ll-hair, rgba(0, 0, 0, 0.06));
+    --ll-top-edge: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    --ll-elev-rail: 0 0 4px rgb(0 0 0 / 0.11), 4px 0 14px rgb(0 0 0 / 0.13);
   }
 }
 

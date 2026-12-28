@@ -60,6 +60,7 @@ import './lamplight/motion.css'
 import './lamplight/noesis.css'
 import './lamplight/glide.css'
 import './fluent-reader.css'
+import './lamplight/elevation.css'
 import { pageDirection, useGlide, useScrollBars } from './lamplight/glide'
 import {
   hydrateRemoteNotes,
