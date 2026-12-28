@@ -2468,7 +2468,7 @@ function App() {
                   <BookCover book={current} />
                 </div>
                 <div className="continue-details">
-                  <p className="eyebrow">Continue reading</p>
+                  <p className="eyebrow">{isStarted(current) ? 'Continue reading' : 'Ready to read'}</p>
                   <h2>{current.title}</h2>
                   <p className="muted">{current.author}</p>
                   <p className="chapter-line">
@@ -2476,13 +2476,23 @@ function App() {
                     {isStarted(current) ? resumeLine(current) : current.chapter || 'Not started yet.'}
                   </p>
                   <div className="progress-row">
-                    <div className="progress-track">
+                    <div
+                      className="progress-track"
+                      role="progressbar"
+                      aria-label="Reading progress"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(current.progress)}
+                    >
                       <span style={{ width: `${current.progress}%` }} />
                     </div>
+                    <span className="hero-progress-label" aria-hidden="true">
+                      {Math.round(current.progress)}%
+                    </span>
                   </div>
                   <div className="hero-continue-actions">
                     <button className="primary-button" onClick={() => openSavedBook(current)}>
-                      Continue reading <ArrowRight size={16} />
+                      {isStarted(current) ? 'Continue reading' : 'Start reading'} <ArrowRight size={16} />
                     </button>
                     {current.format === 'epub' && isStarted(current) ? (
                       <button className="secondary-button" onClick={() => void recap(current)}>
