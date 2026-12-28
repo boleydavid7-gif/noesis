@@ -1,5 +1,5 @@
-// Noesis's sidebar pictures in the manner of Windows 11's wallpapers: the same scenes as noesis.mjs (cities, a
-// cabin, forests, beaches, a reef, a winter night, the lake), redrawn as smooth layers. Each layer is a soft gradient
+// Noesis's sidebar pictures in the manner of Windows 11's wallpapers: the scenes of noesis.mjs (cities, a cabin,
+// forests, beaches, a reef, a winter night, the lake), the northern lights and desert dunes, redrawn as smooth layers. Each layer is a soft gradient
 // lit from the scene's one light, carries a thin luminous rim along its top and lets a little of what is behind it
 // through; lights are blooms (layered radial glows) with no rings; shapes are rounded. Drawn at twice the size and
 // scaled down, and seeded, so it redraws the same.
@@ -64,6 +64,7 @@ function canvas(w, h) {
 
 const FILTERS = `<filter id="rim" filterUnits="userSpaceOnUse" x="-500" y="-500" width="3000" height="4000"><feGaussianBlur stdDeviation="1.4"/></filter>
 <filter id="soft" filterUnits="userSpaceOnUse" x="-500" y="-500" width="3000" height="4000"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="glide" filterUnits="userSpaceOnUse" x="-500" y="-500" width="3000" height="4000"><feGaussianBlur stdDeviation="10"/></filter>
 <filter id="haze" filterUnits="userSpaceOnUse" x="-500" y="-500" width="3000" height="4000"><feGaussianBlur stdDeviation="22"/></filter>`
 
 function svg(c, body) {
@@ -315,38 +316,82 @@ const cityNight = (c) =>
   ${streaks(c, 0.76, 23, 4, '#c9d8ff', 0.64)}`,
   )
 
-const citySunset = (c) =>
-  svg(
+const desert = (c) => {
+  // Dunes, each a smooth crest lit on the sun's side with a soft shade falling away from it.
+  const dune = (base, amp, seed, peaks, top, foot, rimOpacity) => {
+    const f = ridge(c, base, amp, seed, peaks)
+    return layer(c, f, { top, foot, rim: '#fff4dc', rimOpacity, depth: 0.14 })
+  }
+  return svg(
     c,
     `${sky(c, [
-      [0, '#2a1840'],
-      [0.35, '#7a3a6e'],
-      [0.6, '#e6845e'],
-      [0.72, '#f7c27a'],
+      [0, '#4f86b8'],
+      [0.35, '#9cc4d8'],
+      [0.55, '#f2dcc0'],
+      [0.62, '#f8e6cc'],
     ])}
-  ${light(c, 0.58, 0.58, 40, '#fff1cf', '#ffb36b', 1.1)}
-  ${towers(c, 23, 0.74, { height: 0.46, minW: 0.12, maxW: 0.22, body: '#6a3a64', edge: '#c06a6a', opacity: 0.75, lightX: 0.58, round: 0.1 })}
-  ${towers(c, 29, 0.8, { height: 0.32, minW: 0.14, maxW: 0.28, body: '#3a1f3e', edge: '#7c3f55', windows: 0.08, lightX: 0.58, round: 0.16 })}
-  ${water(c, 0.8, { top: '#5b2f4f', foot: '#1f1024', glow: '#ffb36b', glowX: 0.58, glowWidth: 0.1 })}
-  ${streaks(c, 0.8, 31, 14, '#ffc98a')}`,
+  ${light(c, 0.66, 0.3, 24, '#fffaf0', '#fff0d0', 1)}
+  ${mist(c, 0.56, 0.06, '#fff4e4', 0.5)}
+  ${dune(0.58, 0.02, 171, [[0.3, 0.05, 0.25]], '#e8c49a', '#d7a77a', 0.6)}
+  ${dune(0.66, 0.025, 173, [[0.72, 0.06, 0.22]], '#dcae7e', '#c48d60', 0.55)}
+  ${dune(0.75, 0.025, 177, [[0.2, 0.07, 0.24]], '#cf9a66', '#a86f48', 0.5)}
+  ${dune(0.86, 0.02, 179, [[0.65, 0.06, 0.3]], '#b9784c', '#7e4a32', 0.45)}`,
   )
+}
 
-const duskCity = (c) =>
-  svg(
+const aurora = (c) => {
+  const far = ridge(c, 0.56, 0.02, 141, [
+    [0.25, 0.1, 0.14],
+    [0.7, 0.14, 0.12],
+  ])
+  const mid = ridge(c, 0.68, 0.02, 143)
+  const near = ridge(c, 0.82, 0.015, 147)
+  // Curtains of light: a band whose lower edge sways across the sky, made of fine vertical rays that fade upward.
+  const curtain = (yLeft, yRight, amp, phase, height, colors, opacity, seed) => {
+    const r = rng(seed)
+    const pts = Array.from({ length: 9 }, (_, i) => {
+      const x = -c.w * 0.1 + (c.w * 1.2 * i) / 8
+      return [x, c.h * (yLeft + ((yRight - yLeft) * i) / 8 + amp * Math.sin(i * 0.85 + phase))]
+    })
+    const line = smoothThrough(pts)
+    const back = smoothThrough(pts.map(([x, yy]) => [x, yy - c.h * height]).reverse()).replace(/^M/, 'L')
+    const lo = Math.max(...pts.map((pt) => pt[1]))
+    const hi = Math.min(...pts.map((pt) => pt[1])) - c.h * height
+    const glow = c.vgrad(hi, lo, [
+      [0, colors[0], 0],
+      [0.7, colors[1], 0.5],
+      [1, colors[2], 0.95],
+    ])
+    // A few wide, soft pillars give it the curtain's folds; everything is blurred, so no line shows.
+    let pillars = ''
+    for (let i = 0; i < 6; i++) {
+      const x = c.w * (r() * 1.1 - 0.05)
+      const wid = c.w * (0.05 + r() * 0.08)
+      pillars += `<rect x="${f1(x)}" y="${f1(hi)}" width="${f1(wid)}" height="${f1(lo - hi)}" rx="${f1(wid / 2)}" fill="${glow}" opacity="${(0.35 + r() * 0.4).toFixed(2)}"/>`
+    }
+    return `<g opacity="${opacity}" filter="url(#haze)"><path d="${line} ${back} Z" fill="${glow}"/>${pillars}</g>
+    <g opacity="${opacity * 0.45}" filter="url(#glide)"><path d="${line} ${back} Z" fill="${glow}"/></g>`
+  }
+  return svg(
     c,
     `${sky(c, [
-      [0, '#120c2a'],
-      [0.45, '#2f2160'],
-      [0.75, '#6a4a92'],
+      [0, '#050b1a'],
+      [0.45, '#0c1e30'],
+      [0.62, '#123a44'],
     ])}
-  ${stars(c, 41, 70, 0.5)}
-  ${light(c, 0.7, 0.64, 0, '#ffffff', '#d7a2ff', 0.8)}
-  ${towers(c, 31, 0.78, { height: 0.4, minW: 0.1, maxW: 0.2, body: '#3a2a70', edge: '#5e45a0', windows: 0.04, opacity: 0.8, lightX: 0.7, round: 0.14 })}
-  ${towers(c, 37, 0.84, { height: 0.32, minW: 0.12, maxW: 0.24, body: '#1d1540', edge: '#352866', windows: 0.16, lightX: 0.7, round: 0.2 })}
-  ${water(c, 0.84, { top: '#251b4a', foot: '#0c0820' })}
-  ${streaks(c, 0.84, 43, 22, '#ffd38a')}
-  ${Array.from({ length: 9 }, (_, i) => `<circle cx="${f1(c.w * (0.06 + i * 0.11))}" cy="${f1(c.h * 0.86)}" r="3.2" fill="#ffd38a"/><circle cx="${f1(c.w * (0.06 + i * 0.11))}" cy="${f1(c.h * 0.86)}" r="9" fill="#ffd38a" opacity="0.35" filter="url(#soft)"/>`).join('')}`,
+  ${stars(c, 149, 80, 0.55)}
+  ${curtain(0.22, 0.36, 0.02, 0.6, 0.14, ['#6a4cff', '#7a6cf0', '#a8b4ff'], 0.6, 161)}
+  ${curtain(0.46, 0.3, 0.035, 1.8, 0.2, ['#2fd6a8', '#3ee6b4', '#c8fff0'], 0.9, 163)}
+  ${curtain(0.5, 0.44, 0.02, 3.1, 0.1, ['#2fb7d6', '#48d8c8', '#e0fff8'], 0.55, 167)}
+  ${mist(c, 0.55, 0.08, '#3ee6b4', 0.12)}
+  ${layer(c, far, { top: '#2a4a5c', foot: '#16293a', rim: '#9effe0', rimOpacity: 0.18, opacity: 0.95 })}
+  ${pines(c, mid, 151, 0.035, 34, { lit: '#163040', shade: '#0b1a26', lightX: 0.5 })}
+  ${layer(c, mid, { top: '#13283a', foot: '#0b1824', rim: undefined })}
+  ${pines(c, near, 153, 0.07, 8, { lit: '#0e2030', shade: '#060f18', lightX: 0.5, span: [0, 0.32] })}
+  ${pines(c, near, 157, 0.07, 7, { lit: '#0e2030', shade: '#060f18', lightX: 0.5, span: [0.7, 1] })}
+  ${layer(c, near, { top: '#0b1a26', foot: '#050c14', rim: undefined })}`,
   )
+}
 
 const sunriseCity = (c) =>
   svg(
@@ -619,10 +664,10 @@ const FILES = [
   ['scenes/city-night-tall.webp', cityNight, 560, 1120],
   ['scenes/cabin-tall.webp', cabinScene, 560, 1120],
   ['scenes/winter-fire-tall.webp', winterFire, 560, 1120],
-  ['scenes/city-sunset-tall.webp', citySunset, 560, 1120],
+  ['scenes/desert-tall.webp', desert, 560, 1120],
   ['scenes/reef-tall.webp', reef, 560, 1120],
   ['scenes/moon-beach-tall.webp', moonBeach, 560, 1120],
-  ['scenes/dusk-city-tall.webp', duskCity, 560, 1120],
+  ['scenes/aurora-tall.webp', aurora, 560, 1120],
   ['scenes/misty-pines-tall.webp', mistyPines, 560, 1120],
   ['scenes/sunset-beach-tall.webp', sunsetBeach, 560, 1120],
   ['scenes/sunrise-city-tall.webp', sunriseCity, 560, 1120],

@@ -202,58 +202,6 @@ const cityNight = (w, h) => {
   )
 }
 
-const citySunset = (w, h) => {
-  const y = h * 0.86
-  const body = `<rect width="${w}" height="${h}" fill="url(#sky)"/><rect width="${w}" height="${h}" fill="url(#sunglow)"/>
-  ${lamp(w * LAMP_X, h * 0.62, Math.min(w, h), 0.045, '#ffe2a8', '#ffcf86')}
-  ${skyline(w, h, 0.84, 41, { color: '#7a4f60', height: 0.4 })}
-  ${mist(w, h * 0.76, h * 0.06, '#f4b07a', 0.25)}
-  ${skyline(w, h, 0.87, 47, { color: '#2a1b2b', height: 0.28, minW: 0.05, maxW: 0.1, lit: 0.06, litColor: '#ffcf86' })}
-  ${water(
-    w,
-    h,
-    y,
-    [
-      [0, '#c77a5c'],
-      [0.4, '#5a3346'],
-      [1, '#160f1c'],
-    ],
-    w * LAMP_X,
-    '#ffd59a',
-    9,
-  )}`
-  return svg(
-    w,
-    h,
-    sky('sky', [
-      [0, '#2a2347'],
-      [0.35, '#8a4b63'],
-      [0.6, '#ea8a5a'],
-      [0.72, '#f7c278'],
-    ]) + glow('sunglow', w * LAMP_X, h * 0.62, Math.max(w, h) * 0.6, '#ffcf86', 0.8),
-    body,
-  )
-}
-
-const duskCity = (w, h) => {
-  const body = `<rect width="${w}" height="${h}" fill="url(#sky)"/>${stars(w, h, 13, Math.round((w * h) / 6000), 0.35)}<rect width="${w}" height="${h}" fill="url(#sunglow)"/>${lampRing(w * LAMP_X, h * 0.72, Math.min(w, h), '#ffb38a', 0.18)}
-  ${skyline(w, h, 0.8, 53, { color: '#4a3a66', height: 0.38, lit: 0.05, litColor: '#f1c6e0' })}
-  ${skyline(w, h, 0.84, 59, { color: '#1f1833', height: 0.3, minW: 0.06, maxW: 0.12, lit: 0.16, litColor: '#ffd59a' })}
-  <rect x="0" y="${h * 0.84}" width="${w}" height="${h * 0.16}" fill="#120e1f"/>
-  ${Array.from({ length: 9 }, (_, i) => `<circle cx="${(w * (0.06 + i * 0.11)).toFixed(1)}" cy="${(h * 0.875).toFixed(1)}" r="${Math.max(2, w * 0.006)}" fill="#ffd59a"/><circle cx="${(w * (0.06 + i * 0.11)).toFixed(1)}" cy="${(h * 0.875).toFixed(1)}" r="${Math.max(6, w * 0.02)}" fill="#ffd59a" opacity="0.15"/>`).join('')}`
-  return svg(
-    w,
-    h,
-    sky('sky', [
-      [0, '#16132e'],
-      [0.45, '#4b3767'],
-      [0.75, '#c4789a'],
-      [0.85, '#f0a98e'],
-    ]) + glow('sunglow', w * LAMP_X, h * 0.8, Math.max(w, h) * 0.6, '#ffb38a', 0.5),
-    body,
-  )
-}
-
 const sunriseCity = (w, h) => {
   const body = `<rect width="${w}" height="${h}" fill="url(#sky)"/><rect width="${w}" height="${h}" fill="url(#sunglow)"/>
   ${lamp(w * LAMP_X, h * 0.66, Math.min(w, h), 0.045, '#fff4d6', '#fff0c4')}
@@ -566,7 +514,6 @@ const FILES = [
   ['scenes/city-night-wide.webp', cityNight, 1600, 900],
   ['scenes/cabin-wide.webp', cabinScene, 1600, 900],
   ['scenes/winter-fire-wide.webp', winterFire, 1600, 900],
-  ['scenes/city-sunset-wide.webp', citySunset, 1600, 900],
   ['scenes/forest-wide.webp', forest, 1600, 900],
 ]
 
