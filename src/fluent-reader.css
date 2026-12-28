@@ -22,15 +22,15 @@
 :root .fluent-reader-shell .sidebar-with-picture .sidebar-image {
   display: block;
   background: var(--img-sidebar, url('/noesis-sidebar.webp')) center bottom / cover no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent 8%, #000 65%);
-  mask-image: linear-gradient(180deg, transparent 8%, #000 65%);
-  opacity: 0.42;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 48%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 48%);
+  opacity: 0.82;
   filter: none;
   box-shadow: none;
 }
 :root .fluent-reader-shell .sidebar-with-picture::after {
   display: block;
-  background: linear-gradient(180deg, var(--ll-mica-surface) 0%, color-mix(in srgb, var(--ll-mica-surface) 78%, transparent) 40%, color-mix(in srgb, var(--ll-mica-surface) 25%, transparent) 72%, var(--ll-mica-surface) 100%);
+  background: linear-gradient(180deg, var(--ll-mica-surface) 0%, color-mix(in srgb, var(--ll-mica-surface) 72%, transparent) 32%, color-mix(in srgb, var(--ll-mica-surface) 10%, transparent) 62%, color-mix(in srgb, var(--ll-mica-surface) 35%, transparent) 100%);
 }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
   :root .fluent-reader-shell .sidebar-with-picture .sidebar-image {

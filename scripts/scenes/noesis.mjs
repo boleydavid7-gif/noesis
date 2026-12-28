@@ -558,27 +558,16 @@ const forest = (w, h) => {
 }
 
 // ---------- Files ----------
+// The sidebar's tall pictures are drawn by fluent.mjs.
 
 const FILES = [
   ['noesis-hero.jpg', reading, 1800, 1050],
   ['noesis-header.webp', reading, 1400, 788],
-  ['noesis-sidebar.webp', reading, 512, 1280],
   ['scenes/city-night-wide.webp', cityNight, 1600, 900],
-  ['scenes/city-night-tall.webp', cityNight, 560, 1120],
   ['scenes/cabin-wide.webp', cabinScene, 1600, 900],
-  ['scenes/cabin-tall.webp', cabinScene, 560, 1120],
   ['scenes/winter-fire-wide.webp', winterFire, 1600, 900],
-  ['scenes/winter-fire-tall.webp', winterFire, 560, 1120],
   ['scenes/city-sunset-wide.webp', citySunset, 1600, 900],
-  ['scenes/city-sunset-tall.webp', citySunset, 560, 1120],
-  ['scenes/reef-tall.webp', reef, 560, 1120],
-  ['scenes/moon-beach-tall.webp', moonBeach, 560, 1120],
-  ['scenes/dusk-city-tall.webp', duskCity, 560, 1120],
-  ['scenes/misty-pines-tall.webp', mistyPines, 560, 1120],
-  ['scenes/sunset-beach-tall.webp', sunsetBeach, 560, 1120],
-  ['scenes/sunrise-city-tall.webp', sunriseCity, 560, 1120],
   ['scenes/forest-wide.webp', forest, 1600, 900],
-  ['scenes/forest-tall.webp', forest, 560, 1120],
 ]
 
 const only = process.argv[2]
