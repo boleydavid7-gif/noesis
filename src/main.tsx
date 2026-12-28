@@ -2,12 +2,16 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import './lamplight/selection.css'
+import { startSelectionIndicators } from './lamplight/selection'
 import { installNativeApi } from './lib/nativeApi'
 import { startLibrary } from './lib/library'
 import { startIncoming } from './lib/incoming'
 
 // Books opened with Noesis or shared into it wait for the app to take them.
 startIncoming()
+const stopSelections = startSelectionIndicators()
+import.meta.hot?.dispose(stopSelections)
 
 installNativeApi()
 

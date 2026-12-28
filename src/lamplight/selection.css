@@ -1,0 +1,51 @@
+/* ProairetOS Lamplight selection motion: same 240 ms settle and 2 px bottom line. */
+:root {
+  --nx-selection-duration: 240ms;
+  --nx-selection-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --nx-selection-edge: color-mix(in srgb, var(--ll-lamp) 68%, var(--ll-ink));
+}
+:root [data-nx-selection-state] {
+  position: relative;
+  isolation: isolate;
+}
+:root:root [data-nx-selection-state]::after {
+  content: '';
+  display: block;
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  left: var(--nx-selection-left);
+  top: var(--nx-selection-top);
+  width: var(--nx-selection-width);
+  height: var(--nx-selection-height, 2px);
+  background: var(--nx-selection-edge);
+  border-radius: 2px;
+  margin: 0;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  transition: none;
+}
+:root:root [data-nx-selection-state='moving']::after {
+  transition: left var(--nx-selection-duration) var(--nx-selection-settle),
+    top var(--nx-selection-duration) var(--nx-selection-settle),
+    width var(--nx-selection-duration) var(--nx-selection-settle),
+    height var(--nx-selection-duration) var(--nx-selection-settle);
+}
+/* Replace the old stationary marks only where the shared marker is present. */
+:root:root [data-nx-selection-state] :is(
+  .reader-chapter-active, .brain-page-item-active, .settings-menu-active,
+  .auth-tab-active, .plus-plan-on, .segmented-on,
+  .hole-tabs button, .pick-filter button, .brain-page-tabs button,
+  .brain-filter-row button, .book-browser-tabs button, .notes-filter button,
+  .notes-segmented button, .segmented button
+)[data-nx-selection-item]::after {
+  content: none !important;
+}
+:root.reduce-motion { --nx-selection-duration: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --nx-selection-duration: 0ms; }
+}
+@media (forced-colors: active) {
+  :root { --nx-selection-edge: Highlight; }
+}

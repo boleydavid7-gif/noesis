@@ -3386,10 +3386,11 @@ function App() {
     const anonymous = isAnonymousUser(authUser)
     return (
       <form className="auth-form panel-card" onSubmit={handleAuth}>
-        <div className="auth-tabs">
+        <div className="auth-tabs" role="group" aria-label="Account action">
           <button
             type="button"
             className={authMode === 'sign-in' ? 'auth-tab-active' : ''}
+            aria-pressed={authMode === 'sign-in'}
             onClick={() => setAuthMode('sign-in')}
           >
             Sign in
@@ -3397,6 +3398,7 @@ function App() {
           <button
             type="button"
             className={authMode === 'sign-up' ? 'auth-tab-active' : ''}
+            aria-pressed={authMode === 'sign-up'}
             onClick={() => setAuthMode('sign-up')}
           >
             Create account

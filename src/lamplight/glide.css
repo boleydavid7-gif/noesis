@@ -42,9 +42,9 @@
 
 :root .nx-glide-ready > .nx-glide {
   transition:
-    transform 280ms var(--ll-ease-out),
-    width 280ms var(--ll-ease-out),
-    height 280ms var(--ll-ease-out),
+    transform var(--nx-selection-duration, 240ms) var(--nx-selection-settle, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    width var(--nx-selection-duration, 240ms) var(--nx-selection-settle, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    height var(--nx-selection-duration, 240ms) var(--nx-selection-settle, cubic-bezier(0.2, 0.8, 0.2, 1)),
     opacity var(--ll-calm) var(--ll-ease-out);
 }
 
@@ -53,10 +53,10 @@
   position: absolute;
   bottom: 2px;
   left: 50%;
-  width: 20px;
+  width: min(24px, 60%);
   height: 2px;
   border-radius: 2px;
-  background: var(--ll-lamp);
+  background: var(--nx-selection-edge, var(--ll-lamp));
   transform: translateX(-50%);
   content: '';
 }

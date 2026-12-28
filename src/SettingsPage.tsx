@@ -473,6 +473,7 @@ function SidebarImagePicker() {
               aria-pressed={current === preset.id} style={{ background: preset.css }} onClick={() => choose(preset.id)} />
           ))}
           <button type="button" className={current?.startsWith('data:') ? 'image-option image-option-on' : 'image-option'}
+            aria-pressed={Boolean(current?.startsWith('data:'))}
             onClick={() => input.current?.click()}>Upload</button>
           <input ref={input} type="file" accept="image/*" hidden onChange={(event) => {
             const file = event.target.files?.[0]

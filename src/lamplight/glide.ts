@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, type RefObject } from 'react'
+import { observeSelection, selectionPosition, sameSelectionPosition, visibleSelection, type SelectionPosition } from './selectionGeometry'
+import { useRef } from 'react'
 
 /*
  * Noesis's motion between places, the premium cut of Lamplight 1.3.
@@ -12,32 +14,36 @@ import { useEffect, useLayoutEffect, type RefObject } from 'react'
 
 /** Places a `.nx-glide` light under the host's current item, and moves it whenever `key` or the host's size changes. */
 export function useGlide(host: RefObject<HTMLElement | null>, active: string, key: unknown): void {
+  const previous = useRef<{ item?: HTMLElement; position: SelectionPosition | null }>({ position: null })
+  const measure = useRef<(() => void) | null>(null)
   useLayoutEffect(() => {
     const element = host.current
     if (!element) return
+    previous.current = { position: null }
     const place = () => {
-      const on = element.querySelector<HTMLElement>(active)
-      const style = element.style
-      if (!on || !on.offsetWidth) {
-        style.setProperty('--glide-on', '0')
+      const on = visibleSelection(element, active)
+      const position = on ? selectionPosition(element, on) : null
+      const last = previous.current
+      if (!position) {
+        element.style.setProperty('--glide-on', '0')
+        element.classList.remove('nx-glide-ready')
+        previous.current = { position: null }
         return
       }
-      style.setProperty('--glide-x', `${on.offsetLeft}px`)
-      style.setProperty('--glide-y', `${on.offsetTop}px`)
-      style.setProperty('--glide-w', `${on.offsetWidth}px`)
-      style.setProperty('--glide-h', `${on.offsetHeight}px`)
-      style.setProperty('--glide-on', '1')
+      if (on === last.item && sameSelectionPosition(last.position, position)) return
+      element.classList.toggle('nx-glide-ready', Boolean(last.position) && on !== last.item)
+      for (const [name, value] of Object.entries({ x: position.left, y: position.top, w: position.width, h: position.height })) {
+        element.style.setProperty('--glide-' + name, value + 'px')
+      }
+      element.style.setProperty('--glide-on', '1')
+      previous.current = { item: on, position }
     }
+    measure.current = place
     place()
-    // The first placing happens without motion; from then on the light travels.
-    const frame = requestAnimationFrame(() => element.classList.add('nx-glide-ready'))
-    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(place)
-    resize?.observe(element)
-    return () => {
-      cancelAnimationFrame(frame)
-      resize?.disconnect()
-    }
-  }, [host, active, key])
+    const stop = observeSelection(element, place)
+    return () => { measure.current = null; stop() }
+  }, [host, active])
+  useLayoutEffect(() => { measure.current?.() }, [key])
 }
 
 /** The order of places, so a page can slide in from the side it lies on. */
