@@ -126,11 +126,11 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
     iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''
   return (
     <section className="panel-card passkeys-panel" aria-label="Passkeys">
-      <h3>
-        <KeyRound size={16} /> Passkeys
+      <h3 className="passkeys-heading">
+        <KeyRound size={20} aria-hidden="true" /> Passkeys
       </h3>
       <p className="passkeys-detail">Sign in with Face ID, a fingerprint or your device PIN.</p>
-      {problem ? <p className="passkeys-detail">{problem}</p> : null}
+      {problem ? <p className="passkeys-problem" role="status">{problem}</p> : null}
       {rows && rows.length > 0 ? (
         <ul className="passkeys-list">
           {rows.map((row) => (
@@ -164,7 +164,7 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
       {!problem ? (
         <button
           type="button"
-          className="secondary-button"
+          className="secondary-button passkeys-add"
           disabled={busy}
           onClick={() => {
             setBusy(true)

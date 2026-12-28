@@ -3212,9 +3212,9 @@ function App() {
       : !signedIn
         ? 'Sign in to protect your library'
         : cloudSyncing
-          ? 'Syncing your latest changes…'
+          ? 'Syncing…'
           : protectedNow
-            ? 'Everything is protected'
+            ? 'Library synced'
             : 'Ready to sync'
     const detail = !online
       ? 'Changes stay on this device until you reconnect.'
@@ -3222,7 +3222,7 @@ function App() {
         ? 'Create an account or sign in so your books and notes can follow you to other devices.'
         : !cloudConnections.some((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item)) &&
             books.some((book) => (book.format === 'epub' || book.format === 'pdf') && !book.cloudAt && !book.fromFolder)
-          ? 'Your list of books and notes syncs. To open the books themselves on another device, connect Google Drive, Dropbox or OneDrive.'
+          ? 'Your library and notes sync. Connect cloud storage to access book files on other devices.'
           : lastSyncedAt
             ? `Last sync: ${timeAgo(lastSyncedAt)}${settings.backup.autoSync ? '' : ' · automatic sync is off'}`
             : settings.backup.autoSync
@@ -3233,20 +3233,18 @@ function App() {
         {/* Signed out, the sign-in form just above says it all. */}
         {!signedIn && online ? null : (
           <section className={`sync-status panel-card${protectedNow ? '' : ' sync-status-warn'}`}>
-            <div>
+            <div className="sync-status-heading" role="status">
               {protectedNow ? (
-                <CheckCircle2 size={34} className="sync-status-icon" />
+                <CheckCircle2 size={20} className="sync-status-icon" aria-hidden="true" />
               ) : (
-                <Cloud size={34} className="sync-status-icon" />
+                <Cloud size={20} className="sync-status-icon" aria-hidden="true" />
               )}
-              <div>
-                <h3>{headline}</h3>
-                <p>{detail}</p>
-              </div>
+              <h3>{headline}</h3>
             </div>
-            <button className="primary-button" onClick={() => void syncEverything()} disabled={cloudSyncing || !online}>
-              <RotateCcw size={14} /> {cloudSyncing ? 'Syncing…' : 'Sync now'}
+            <button className="secondary-button sync-status-action" onClick={() => void syncEverything()} disabled={cloudSyncing || !online}>
+              <RotateCcw size={15} aria-hidden="true" /> {cloudSyncing ? 'Syncing…' : 'Sync now'}
             </button>
+            <p className="sync-status-detail">{detail}</p>
           </section>
         )}
         {storageGroup()}
@@ -3355,7 +3353,7 @@ function App() {
   function storageGroup() {
     const signedIn = Boolean(authUser && !isAnonymousUser(authUser))
     return (
-      <Group title="Your storage" icon={<Cloud size={18} />}>
+      <Group title="Your storage" icon={<Cloud size={18} />} className="storage-settings">
         {cloudProviders.map((provider) => {
           const connection = signedIn
             ? cloudConnectionForUser(

@@ -67,9 +67,9 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Group({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
+export function Group({ title, icon, children, className }: { title: string; icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className="setting-group panel-card">
+    <section className={`setting-group panel-card${className ? ' ' + className : ''}`}>
       <h3>
         {icon} {title}
       </h3>
