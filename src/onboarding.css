@@ -456,15 +456,6 @@
 }
 
 @media (max-width: 480px) {
-  :root .intro-storage .setting-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  :root .intro-storage .setting-control {
-    max-width: 100%;
-    justify-content: flex-start;
-  }
-
   :root .intro-mark {
     margin-top: 3vh;
   }
@@ -545,5 +536,164 @@
   }
   :root .intro-page {
     width: min(100%, 600px);
+  }
+}
+
+/* Cloud setup is a short, optional settings page. Keep all provider actions in
+   the same trailing column, including the first row, at every viewport width. */
+:root .intro-page-storage {
+  padding-top: clamp(16px, 3vh, 32px);
+  padding-bottom: 20px;
+}
+:root .intro-page-storage .intro-tile-big {
+  width: 48px;
+  height: 48px;
+  margin: 0 0 16px;
+  border-radius: var(--ll-radius-sm);
+}
+:root .intro-page-storage .intro-tile-big svg {
+  width: 25px;
+  height: 25px;
+}
+:root .intro-page-storage .intro-title {
+  max-width: 100%;
+  margin-bottom: 8px;
+  font-size: clamp(25px, 5.6vw, 32px);
+  line-height: 1.2;
+  text-wrap: pretty;
+}
+:root .intro-page-storage .intro-lead {
+  margin-bottom: 20px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+:root .intro-page-storage .intro-storage .setting-group {
+  width: 100%;
+  min-width: 0;
+  padding: 0 14px !important;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+  box-shadow: none;
+}
+:root .intro-page-storage .intro-storage .setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  justify-content: stretch;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 0;
+}
+:root .intro-page-storage .intro-storage .setting-row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root .intro-page-storage .intro-storage .setting-row strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+:root .intro-page-storage .intro-storage .setting-row p {
+  font-size: 12px;
+  margin-top: 3px;
+}
+:root .intro-page-storage .intro-storage .setting-control {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  justify-self: end;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+:root .intro-page-storage .intro-storage .primary-button {
+  min-width: 90px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  box-shadow: none;
+}
+:root .intro-page-storage .intro-storage .primary-button:not(:disabled):hover {
+  background: var(--ll-raised);
+}
+:root .intro-page-storage .intro-storage .setting-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  max-width: 160px;
+}
+:root .intro-page-storage .intro-storage .setting-buttons .text-button {
+  min-height: 36px;
+  font-size: 12px;
+}
+:root .intro-page-storage .intro-storage .setting-note {
+  margin: 0;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--ll-hair);
+  font-size: 12px;
+}
+:root .intro-page-storage .intro-sibling {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: var(--ll-radius-sm);
+}
+:root .intro-page-storage .intro-sibling img {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--ll-radius-xs);
+}
+:root .intro-page-storage .intro-sibling strong {
+  font-size: 14px;
+}
+:root .intro-page-storage .intro-sibling-about {
+  font-size: 13px;
+  line-height: 1.4;
+}
+:root .intro-page-storage .intro-sibling-open {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 6px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+:root .intro:has(.intro-page-storage) .intro-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--ll-hair);
+}
+:root .intro:has(.intro-page-storage) .intro-body {
+  min-height: 0;
+  scroll-padding-bottom: 20px;
+}
+@media (max-width: 360px) {
+  :root .intro-page-storage {
+    padding-inline: 14px;
+  }
+  :root .intro-page-storage .intro-storage .setting-group {
+    padding-inline: 10px !important;
+  }
+  :root .intro-page-storage .intro-storage .primary-button {
+    min-width: 76px;
+    padding-inline: 8px;
+  }
+  :root .intro-page-storage .intro-storage .setting-buttons {
+    max-width: 110px;
+  }
+  :root .intro-page-storage .intro-sibling {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  :root .intro-page-storage .intro-sibling-open {
+    grid-column: 2;
+    justify-self: start;
   }
 }

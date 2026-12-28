@@ -263,7 +263,7 @@ export function Onboarding({
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(point.clientY - from.y) * 1.5) go(step + (dx < 0 ? 1 : -1))
         }}
       >
-        <div key={step} className={'intro-page' + (back ? ' intro-page-back' : '')}>
+        <div key={step} className={'intro-page' + (back ? ' intro-page-back' : '') + (step === STORAGE ? ' intro-page-storage' : '')}>
           {page ? (
             <>
               {step === 0 ? <div className="intro-mark">{mark}</div> : null}
@@ -317,7 +317,7 @@ export function Onboarding({
               </span>
               <h1 className="intro-title">Connect your cloud storage</h1>
               <p className="intro-lead">
-                Back up your library to a cloud service you already use. You can also set this up later.
+                Back up your library with your preferred cloud service. You can connect later in Settings.
               </p>
               <div className="intro-storage">{storage}</div>
               <a className="intro-sibling" href="https://proairetos.com/" target="_blank" rel="noopener">
@@ -325,10 +325,10 @@ export function Onboarding({
                 <span className="intro-row-text">
                   <strong>Proairetos</strong>
                   <span className="intro-sibling-about">
-                    Plan your days, manage everyday responsibilities and make time for what matters.
+                    Plan your days and manage everyday responsibilities.
                   </span>
                 </span>
-                <span className="intro-sibling-open">Open</span>
+                <span className="intro-sibling-open">Open <ExternalLink size={14} aria-hidden="true" /></span>
               </a>
             </>
           )}
