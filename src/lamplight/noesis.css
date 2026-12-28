@@ -1597,3 +1597,330 @@
     outline-offset: -1px;
   }
 }
+
+/* ---------- Learning: research catalog, review desk and Noema ---------- */
+:root .path-tile {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+  box-shadow: none;
+  color: var(--ll-ink);
+}
+
+:root .path-tile-art::after {
+  background: linear-gradient(180deg, transparent, var(--ll-card));
+}
+
+:root .path-tile-icon {
+  border: 0;
+  color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .path-tile-body strong {
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+:root .path-tile-body small {
+  color: var(--ll-ink-2);
+}
+
+:root .path-tile:hover {
+  transform: none;
+  background: var(--ll-raised);
+}
+
+:root .path-tile-active {
+  outline: 1px solid var(--ll-lamp);
+  outline-offset: -1px;
+}
+
+:root .path-tile-new {
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .path-detail .path-detail-head h3 {
+  font-family: var(--ll-serif);
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+:root .path-detail-head p {
+  color: var(--ll-ink-2);
+}
+
+:root .question-tool,
+:root .pick-save {
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+
+:root .question-tool:hover,
+:root .pick-save:hover {
+  background: var(--ll-raised);
+}
+
+:root .pick-save.pick-saved {
+  color: var(--ll-lamp);
+}
+
+:root .pick-filter button {
+  position: relative;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .pick-filter button[aria-selected='true'] {
+  background: var(--ll-glow);
+  color: var(--ll-ink);
+}
+
+:root .pick-filter button[aria-selected='true']::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .pick-list .pick-body strong {
+  font-family: var(--ll-serif);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+:root .pick-body :is(p, small) {
+  color: var(--ll-ink-2);
+}
+
+:root .pick-list :is(.pick, .shelf-item) + :is(.pick, .shelf-item)::before {
+  background: var(--ll-hair);
+}
+
+:root .explore-search.panel-card {
+  background: var(--ll-card);
+  border-color: transparent;
+  color: var(--ll-ink-2);
+}
+
+:root .resource-card.panel-card {
+  padding: var(--ll-space-4);
+  background: var(--ll-card);
+}
+
+:root .resource-card h3 {
+  font-family: var(--ll-serif);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ll-ink);
+}
+
+:root .resource-card p {
+  color: var(--ll-ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+:root .resource-source {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ll-ink-3);
+}
+
+:root .resource-cover {
+  background: var(--ll-inset);
+  color: var(--ll-lamp);
+}
+
+:root .review-page .review-question {
+  font-family: var(--ll-serif);
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.35;
+  color: var(--ll-ink);
+}
+
+:root .review-page .review-answer {
+  border-left-color: var(--ll-lamp);
+  border-radius: 0 var(--nx-control-radius) var(--nx-control-radius) 0;
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  line-height: 1.55;
+}
+
+:root .review-page :is(.review-count, .review-origin) {
+  color: var(--ll-ink-2);
+}
+
+:root .review-page .review-card-row {
+  border-color: var(--ll-hair);
+}
+
+:root .review-page .review-draft {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-inset);
+}
+
+:root .study-panel {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+}
+
+/* Noema belongs to the same material family, not a separate glowing assistant. */
+:root .noema-panel {
+  border-color: var(--ll-hair);
+  border-radius: var(--ll-radius-lg);
+  background: var(--ll-mica-surface);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+}
+
+:root .noema-head h2 {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+  color: var(--ll-ink);
+}
+
+:root .noema-orb {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-inset);
+  color: var(--ll-lamp);
+  box-shadow: none;
+}
+
+:root .noema-actions {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+:root .noema-action + .noema-action {
+  border-color: var(--ll-hair);
+}
+
+:root .noema-action:hover:not(:disabled) {
+  background: var(--nx-hover);
+}
+
+:root .noema-action-icon {
+  color: var(--ll-lamp);
+}
+
+:root .noema-action-text strong {
+  color: var(--ll-ink);
+}
+
+:root .noema-action-text small {
+  color: var(--ll-ink-2);
+}
+
+:root .noema-input textarea {
+  border: 1px solid transparent;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+:root .noema-input textarea:focus {
+  border-color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .noema-context-toggle {
+  color: var(--ll-ink);
+}
+
+:root .noema-context-toggle small,
+:root .noema-allowance {
+  color: var(--ll-ink-2);
+}
+
+:root .noema-quote {
+  border-left-color: var(--ll-lamp);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+  font-size: 17px;
+  opacity: 1;
+}
+
+:root .noema-ask {
+  border: 0;
+  border-radius: var(--nx-action-radius);
+  color: var(--ll-on-lamp);
+  background: var(--ll-lamp-fill);
+  box-shadow: none;
+}
+
+:root .noema-ask:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ll-lamp-fill), white 7%);
+}
+
+:root .noema-panel .tutor-reply {
+  padding: var(--ll-space-4);
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+  color: var(--ll-ink);
+}
+
+:root .noema-panel .tutor-reply p {
+  font-family: var(--ll-serif);
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ll-ink);
+  overflow-wrap: anywhere;
+}
+
+:root .noema-panel .tutor-reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-space-2);
+}
+
+@media (max-width: 620px) {
+  :root .noema-panel {
+    border-radius: var(--ll-radius-md);
+  }
+
+  :root .resource-card h3 {
+    font-size: 18px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root :is(.pick-filter button, .question-tool, .pick-save, .review-ratings button) {
+    min-height: 44px;
+  }
+
+  :root :is(.question-tool, .pick-save) {
+    min-width: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root .path-tile-active,
+  :root .pick-filter button[aria-selected='true'] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
