@@ -1180,3 +1180,420 @@
     background: Highlight;
   }
 }
+
+/* ---------- Second Brain: a catalog of ideas beside a quiet writing desk ---------- */
+:root .brain-page {
+  gap: var(--ll-space-4);
+}
+
+:root .brain-page .brain-notes-link {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink);
+  background: var(--ll-card);
+}
+
+:root .brain-page .brain-notes-link:hover {
+  background: var(--ll-raised);
+}
+
+:root .brain-page-tabs button,
+:root .brain-filter-row button,
+:root .book-browser-tabs button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: transparent;
+  box-shadow: none;
+}
+
+:root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button:hover {
+  background: var(--nx-hover);
+}
+
+:root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button[aria-selected='true'] {
+  position: relative;
+  color: var(--ll-ink);
+  background: var(--ll-glow);
+  box-shadow: none;
+}
+
+:root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button[aria-selected='true']::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  transform: translateX(-50%);
+  content: '';
+}
+
+:root .brain-page-body {
+  gap: var(--ll-space-4);
+}
+
+:root .brain-page :is(.brain-page-list, .brain-page-editor) {
+  min-width: 0;
+  padding: var(--ll-space-4);
+  box-shadow: none;
+}
+
+:root .brain-page .brain-page-list {
+  background: var(--ll-card);
+}
+
+:root .brain-page .brain-page-list ul {
+  gap: 0;
+}
+
+:root .brain-page-list li + li {
+  border-top: 1px solid var(--ll-hair);
+}
+
+:root .brain-page .brain-page-item {
+  position: relative;
+  gap: 6px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink);
+  background: transparent;
+}
+
+:root .brain-page .brain-page-item:hover {
+  background: var(--nx-hover);
+}
+
+:root .brain-page .brain-page-item-active {
+  background: var(--ll-glow);
+}
+
+:root .brain-page .brain-page-item-active::after {
+  position: absolute;
+  right: 12px;
+  bottom: 3px;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ll-lamp);
+  content: '';
+}
+
+:root .brain-page-item strong {
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-item span {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ll-ink-2);
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-item :is(small, em i) {
+  color: var(--ll-ink-3);
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-item em i {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page-search {
+  flex-wrap: wrap;
+}
+
+:root .brain-page .brain-page-search .field-with-icon {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page-search .field-with-icon:focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root .brain-page :is(.brain-page-count, .brain-rail-empty) {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page :is(.brain-page-search, .brain-organize, .brain-merge) select {
+  min-height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+}
+
+:root .brain-page .brain-tag-chips button {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page .brain-tag-chips .brain-tag-on {
+  background: var(--ll-glow);
+  color: var(--ll-lamp);
+}
+
+/* The title and writing area take precedence over metadata and actions. */
+:root .brain-page .brain-page-editor {
+  gap: var(--ll-space-4);
+  padding: clamp(16px, 2.5vw, 28px);
+  background: var(--ll-card);
+}
+
+:root .brain-page-editor :is(.brain-page-editor-head, .brain-page-links, .brain-page-actions, .brain-page-save, .brain-page-confirm) {
+  flex-wrap: wrap;
+}
+
+:root .brain-page-editor .brain-page-links {
+  gap: var(--ll-space-2) var(--ll-space-3);
+}
+
+:root .brain-page-editor .plan-pill {
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+
+:root .brain-page-editor label {
+  gap: 6px;
+  color: var(--ll-ink-2);
+  font-size: 13px;
+}
+
+:root .brain-page-editor :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  color: var(--ll-ink);
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+}
+
+:root .brain-page-editor :is(input, select)[readonly] {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page-editor .brain-editor-title input {
+  font-family: var(--ll-serif);
+  font-weight: 500;
+  font-size: clamp(22px, 2.5vw, 28px);
+  line-height: 1.2;
+}
+
+:root .brain-page-editor .brain-editor-content textarea {
+  min-height: 260px;
+  padding: var(--ll-space-4);
+  font-family: var(--ll-serif);
+  font-size: 19px;
+  line-height: 1.55;
+}
+
+:root .brain-page-editor .brain-page-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root .brain-page-editor .brain-page-actions {
+  padding-top: var(--ll-space-3);
+  border-top: 1px solid var(--ll-hair);
+}
+
+:root .brain-edit-status {
+  color: var(--ll-ink-2);
+  font-size: 12px;
+}
+
+:root .brain-page-editor .brain-related {
+  padding: var(--ll-space-3);
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  overflow-wrap: anywhere;
+}
+
+:root .brain-page-editor .brain-related small {
+  color: var(--ll-ink-3);
+}
+
+:root :is(.brain-page-editor, .brain-form) .reader-note-quote {
+  padding: 12px 16px;
+  border-left-color: var(--ll-lamp);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+  font-family: var(--ll-serif);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+:root .brain-page .brain-page-placeholder {
+  min-height: 220px;
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page .brain-diary-day h4 {
+  font-family: var(--ll-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ll-ink);
+}
+
+:root .brain-page :is(.brain-diary-day small, .brain-capture p) {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-page .year-stats {
+  border-color: var(--ll-hair);
+}
+
+/* Quick capture, Home notes and the reading-context notebook use the same roles. */
+:root .brain-panel {
+  background: var(--ll-mica-surface);
+  border-color: var(--ll-hair);
+  color: var(--ll-ink);
+  box-shadow: var(--ll-light-3);
+}
+
+:root .brain-panel-head h2 {
+  color: var(--ll-ink);
+  font-family: var(--ll-serif);
+  font-weight: 500;
+}
+
+:root .brain-panel .brain-form {
+  border: 0;
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+:root .brain-form label {
+  color: var(--ll-ink-2);
+}
+
+:root .brain-form :is(input, textarea, select) {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink);
+  background: var(--ll-inset);
+}
+
+:root .brain-form textarea {
+  font-family: var(--ll-serif);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+:root .brain-list-item,
+:root .notes-grid .note-card {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink);
+  background: var(--ll-card);
+}
+
+:root :is(.brain-list-item, .note-card) p {
+  font-family: var(--ll-serif);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ll-ink);
+}
+
+:root :is(.brain-list-item small, .brain-source-hint, .note-footer) {
+  color: var(--ll-ink-2);
+}
+
+:root .note-tabs .note-tab {
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+  box-shadow: none;
+}
+
+:root .note-tabs .note-tab-active {
+  color: var(--ll-lamp);
+  background: var(--ll-glow);
+}
+
+:root .book-browser-list li {
+  padding: var(--ll-space-3);
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-card);
+}
+
+:root .book-browser-list p {
+  font-family: var(--ll-serif);
+  font-size: 16px;
+  color: var(--ll-ink);
+}
+
+:root .book-browser-where {
+  opacity: 1;
+  color: var(--ll-ink-2);
+}
+
+:root .book-browser-actions button {
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+
+:root .book-browser-actions button:hover {
+  color: var(--ll-ink);
+  background: var(--ll-raised);
+}
+
+@media (max-width: 620px) {
+  :root .brain-page-editor .brain-page-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .brain-page-bar-actions {
+    width: 100%;
+  }
+
+  :root .brain-page-bar-actions button {
+    flex: 1 1 auto;
+  }
+
+  :root .brain-page-editor .brain-page-save {
+    justify-content: flex-end;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  :root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button,
+  :root .brain-page :is(.brain-tag-chips button, .brain-page-search select, .brain-organize select) {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  :root :is(.brain-page-tabs, .brain-filter-row, .book-browser-tabs) button[aria-selected='true'],
+  :root .brain-page .brain-page-item-active,
+  :root .brain-page .brain-tag-chips .brain-tag-on {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
