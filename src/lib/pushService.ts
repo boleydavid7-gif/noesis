@@ -1,5 +1,5 @@
 // The browsers' own push services: the only places a review reminder is ever sent. The database holds the same list
-// (noesis_review_push_service, migration 20261228000000).
+// (noesis_review_push_service, migration 20261228224401).
 
 const SERVICES = ['push.services.mozilla.com', 'notify.windows.com', 'push.apple.com']
 

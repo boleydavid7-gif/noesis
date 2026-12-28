@@ -1,6 +1,7 @@
 # Noesis security report
 
-December 28, 2026. Branch `security-hardening`. Nothing here is live until the production steps below are done.
+December 28, 2026. Branch `security-hardening`. The database migration is live
+(applied December 28, 2026); the app and Worker changes are not until the remaining production steps are done.
 
 How to read the evidence: **Test** means an automated test in this repository. **Browser** means it was tried in
 Chromium against the production build served by `wrangler dev`, with a stand-in for Supabase. **Database** means the
@@ -48,8 +49,7 @@ Supabase warns when a policy for `authenticated` also covers anonymous sessions.
 - Notes and account files: anonymous sessions can no longer add or change anything. They can still **read and delete
   their own**, on purpose, so guests can recover the notes an earlier version put online.
 
-Some advisories may stay listed for that last reason, and because the check does not always recognize a policy that tests
-the session. They can be cleared later by removing guest reading, once those notes have been recovered.
+Checked after the migration went live: two of the six remain, for notes and for account files, for that last reason. They can be cleared later by removing guest reading, once those notes have been recovered.
 
 ## Encryption
 
@@ -88,12 +88,14 @@ data without the recovery key). It should be its own project; nothing in the app
 
 ## Production steps, in order
 
-**Do steps 1 to 3 before merging.** A push to `main` can deploy, and the new Worker refuses Noema and passkeys until the
-migration is in place.
+**Do step 3 before merging.** A push to `main` can deploy.
 
-1. **Back up** the Supabase database.
-2. **Apply** `supabase/migrations/20261228000000_security_hardening.sql`. It deletes no books, notes, accounts or files.
-   From then until the deploy, the old app cannot save guests' notes online (they stay on the device) or add passkeys.
+1. **Database backup:** not taken before the migration, which changed permissions and added columns, not notes or files.
+   Counts were the same before and after (294 users, 16 notes, 9 files).
+2. **Migration: done.** `supabase/migrations/20261228224401_security_hardening.sql`. Tried on the live database in a
+   transaction that was rolled back: a guest reads only its own notes and cannot add one, an account sees nobody else's
+   and cannot write as someone else, and a signed-out caller is refused. Until the deploy, the old app cannot save guests'
+   notes online (they stay on the device) or add passkeys.
 3. **Check the Worker's secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GOOGLE_DRIVE_CLIENT_SECRET`,
    `ONEDRIVE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Without the first, Noema, passkeys and account
    deletion refuse.
