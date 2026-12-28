@@ -439,3 +439,404 @@
 :root.reduce-motion :is(.primary-button, .secondary-button, .nav-item, .mobile-bottom-nav button, .chip):active:not(:disabled) {
   filter: none;
 }
+
+/* ---------- Home: a quiet reading room, with the book as the main object ---------- */
+:root .reading-home .home-reading-hero {
+  align-items: center;
+  margin-bottom: var(--ll-space-5);
+  padding: clamp(20px, 3.4vw, 40px);
+  background-color: var(--ll-card);
+  background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ll-wall) 92%, transparent),
+      color-mix(in srgb, var(--ll-wall) 72%, transparent) 60%,
+      color-mix(in srgb, var(--ll-wall) 48%, transparent)
+    ),
+    var(--img-banner, var(--lamplight-wide, var(--lamplight)));
+}
+
+:root .home-reading-hero > .home-hero-content {
+  max-width: 680px;
+}
+
+:root .home-hero-content > h2 {
+  margin: 0 0 var(--ll-space-5);
+  font-size: clamp(30px, 3.6vw, 46px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--ll-ink);
+  overflow-wrap: anywhere;
+}
+
+:root .hero-continue {
+  grid-template-columns: minmax(88px, 118px) minmax(0, 1fr);
+  gap: var(--ll-space-5);
+  margin-top: 0;
+}
+
+:root .hero-continue .continue-cover-wrap .book-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 5px;
+  box-shadow: var(--ll-light-2);
+}
+
+:root .hero-continue .continue-details {
+  min-width: 0;
+  padding: var(--ll-space-4);
+  border-radius: var(--ll-radius-md);
+  background: var(--ll-card);
+}
+
+:root .hero-continue .continue-details .eyebrow {
+  margin: 0;
+  color: var(--ll-lamp);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: none;
+}
+
+:root .hero-continue .continue-details h2 {
+  margin: 6px 0;
+  font-size: clamp(23px, 2.6vw, 32px);
+  line-height: 1.1;
+  color: var(--ll-ink);
+  overflow-wrap: anywhere;
+}
+
+:root .hero-continue .continue-details p:not(.eyebrow) {
+  color: var(--ll-ink-2);
+}
+
+:root .hero-continue .chapter-line {
+  margin-top: var(--ll-space-2);
+  overflow-wrap: anywhere;
+}
+
+:root .hero-continue .progress-row {
+  margin: var(--ll-space-4) 0 0;
+  gap: var(--ll-space-3);
+}
+
+:root .hero-continue .progress-track {
+  flex: 1;
+  width: auto;
+  height: 4px;
+  background: var(--ll-raised);
+}
+
+:root .hero-progress-label {
+  flex: none;
+  color: var(--ll-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+:root .hero-continue-actions {
+  flex-wrap: wrap;
+  gap: var(--ll-space-2);
+  margin-top: var(--ll-space-4);
+}
+
+:root .hero-continue-actions .icon-button {
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+}
+
+:root .reading-home .section-block {
+  margin-top: var(--ll-space-6);
+  gap: var(--ll-space-4);
+}
+
+:root .reading-home .due-card {
+  color: var(--ll-ink);
+}
+
+:root .reading-home .due-card > svg:first-child {
+  color: var(--ll-lamp);
+}
+
+:root .reading-home .start-choice:hover {
+  background: var(--nx-hover);
+}
+
+:root .reading-home .start-choice + .start-choice {
+  border-color: var(--ll-hair);
+}
+
+/* Books sit on the shelf, not in individual outlined containers. */
+:root .shelf-section .shelf-book {
+  gap: var(--ll-space-2);
+  padding: 0 0 var(--ll-space-2);
+  border: 0;
+  border-radius: var(--ll-radius-xs);
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .shelf-section .shelf-book:hover {
+  background: transparent;
+}
+
+:root .shelf-section .shelf-book strong {
+  color: var(--ll-ink);
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+:root .shelf-section .shelf-book span {
+  color: var(--ll-ink-2);
+}
+
+:root .shelf-section .shelf-book small {
+  color: var(--ll-ink-3);
+}
+
+:root .shelf-section :is(.shelf-add-cover, .shelf-add-frame) {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink-2);
+  background: var(--ll-card);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root .shelf-section .shelf-book:hover .book-cover {
+    transform: translateY(-2px);
+    box-shadow: var(--ll-light-2);
+  }
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  :root .shelf-section .shelf-book:hover .book-cover {
+    transform: none;
+  }
+}
+
+:root.reduce-motion .shelf-section .shelf-book:hover .book-cover {
+  transform: none;
+}
+
+@media (max-width: 560px) {
+  :root .reading-home .home-reading-hero {
+    min-height: 0;
+    padding: var(--ll-space-5) var(--ll-space-4);
+  }
+
+  :root .hero-continue {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ll-space-3);
+  }
+
+  :root .hero-continue .continue-details {
+    padding: var(--ll-space-4);
+  }
+
+  :root .hero-continue-actions .primary-button {
+    flex: 1 1 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  :root .hero-continue-actions .secondary-button {
+    flex: 1;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root .hero-continue .continue-details {
+    background: var(--ll-card) !important;
+  }
+}
+
+/* ---------- Library: clear tools, catalog typography, one useful detail surface ---------- */
+:root .library-drop .page-toolbar {
+  gap: var(--ll-space-3);
+}
+
+:root .library-drop .field-with-icon {
+  border-color: transparent;
+  border-radius: var(--nx-control-radius);
+  background: var(--ll-inset);
+  color: var(--ll-ink-2);
+}
+
+:root .library-drop .field-with-icon:focus-within {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: 2px;
+}
+
+:root .library-drop .page-toolbar-actions {
+  gap: var(--ll-space-2);
+}
+
+:root .library-section {
+  gap: var(--ll-space-4);
+}
+
+:root .library-section .library-sort {
+  border-radius: var(--nx-control-radius);
+  background-color: var(--ll-inset);
+}
+
+:root .library-section .shelf-chips button {
+  min-height: 36px;
+  padding: 6px 12px;
+  color: var(--ll-ink-2);
+  background: var(--ll-card);
+}
+
+:root .library-section .shelf-chips button[aria-selected='true'] {
+  color: var(--ll-lamp);
+  background: var(--ll-glow);
+}
+
+:root .library-section .book-card {
+  width: 100%;
+}
+
+:root .library-section .book-card-title {
+  font-family: var(--ll-serif);
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+:root .library-section .book-card-author {
+  font-size: 13px;
+  color: var(--ll-ink-2);
+}
+
+:root .library-section .book-list {
+  background: var(--ll-card);
+  border-radius: var(--ll-radius-md);
+}
+
+:root .library-section .book-row-main {
+  min-height: 76px;
+}
+
+:root .library-section .book-row-selected {
+  background: var(--ll-glow);
+}
+
+:root .library-section .book-row-text strong {
+  color: var(--ll-ink);
+  font-weight: 600;
+}
+
+:root .library-section :is(.book-row-progress, .book-card-progress) {
+  background: var(--ll-raised);
+}
+
+:root .library-section .book-detail {
+  padding: var(--ll-space-5);
+  gap: var(--ll-space-3);
+}
+
+:root .book-detail h3 {
+  font-size: 25px;
+  line-height: 1.15;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+:root .book-detail :is(.book-detail-author, .book-detail-about, small) {
+  opacity: 1;
+  color: var(--ll-ink-2);
+}
+
+:root .book-detail .book-detail-about {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+:root .book-detail .book-detail-cover {
+  width: min(70%, 152px);
+}
+
+:root .book-detail .book-detail-actions {
+  gap: var(--ll-space-2);
+}
+
+@media (max-width: 620px) {
+  :root .library-section .book-card-title {
+    font-size: 15px;
+  }
+
+  :root .library-section .book-card-author {
+    font-size: 12px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root .library-section :is(.shelf-chips button, .view-switch button, .library-sort) {
+    min-height: 44px;
+  }
+}
+
+/* ---------- The daily context rail: secondary tools stay quiet beside the reading area ---------- */
+:root .desktop-context-sidebar .context-section {
+  border-color: var(--ll-hair);
+  padding-block: var(--ll-space-4);
+}
+
+:root .desktop-context-sidebar .context-section:first-child {
+  border-top: 0;
+}
+
+:root .context-section-heading h2 {
+  color: var(--ll-ink);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+:root .context-section-heading button {
+  color: var(--ll-ink-2);
+}
+
+:root .desktop-context-sidebar :is(.focus-session, .quick-actions button) {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+}
+
+:root .desktop-context-sidebar .focus-play {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-lamp);
+  background: var(--ll-inset);
+}
+
+:root .desktop-context-sidebar .focus-start {
+  color: var(--ll-ink);
+  background: var(--ll-inset);
+}
+
+:root .desktop-context-sidebar .focus-start:hover:not(:disabled) {
+  background: var(--ll-raised);
+}
+
+:root .desktop-context-sidebar :is(.focus-session strong, .weather-now strong, .quick-actions strong, .weather-days span) {
+  color: var(--ll-ink);
+}
+
+:root .desktop-context-sidebar :is(.context-empty, .focus-item, .weather-now span, .weather-days small) {
+  color: var(--ll-ink-2);
+}
+
+:root .desktop-context-sidebar :is(.weather-now, .weather-days li, .quick-actions button) {
+  color: var(--ll-ink-2);
+}
+
+:root .desktop-context-sidebar .quick-actions button:hover {
+  background: var(--ll-raised);
+}
+
+:root .desktop-context-sidebar .focus-add button {
+  border: 0;
+  background: var(--ll-inset);
+  color: var(--ll-ink);
+}
