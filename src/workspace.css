@@ -1530,7 +1530,10 @@
 :root:root .fluent-reader-shell .account-top-button {
   border-radius: 50%;
 }
-:root .fluent-reader-shell .page-content .panel-card:not(.hole-start, .settings-menu) {
+:root
+  .fluent-reader-shell
+  .page-content
+  .panel-card:where(:not(.hole-start, .settings-menu, .review-sources, .brain-page-list, .brain-page-editor)) {
   border: 0;
   border-radius: var(--ll-radius-sm);
   background: var(--ll-card);
