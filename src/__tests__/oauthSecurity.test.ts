@@ -85,6 +85,18 @@ describe('what a connection may do', () => {
 })
 
 describe('connecting', () => {
+  it('never falls back to short-lived implicit tokens after a refused code exchange', async () => {
+    const first = await start('onedrive')
+    answers['/api/cloud-token'] = () => Response.json({ error: 'invalid_grant' }, { status: 400 })
+    answer({ state: first.state, code: 'refused' })
+    await expect(first.done).rejects.toThrow(/automatic renewal/)
+    const next = await start('onedrive')
+    expect(opened.searchParams.get('response_type')).toBe('code')
+    expect(opened.searchParams.get('scope')).toContain('offline_access')
+    answers['/api/cloud-token'] = () => Response.json({ access_token: 'new', refresh_token: 'r', expires_in: 3600 })
+    answer({ state: next.state, code: 'good' })
+    await expect(next.done).resolves.toMatchObject({ refreshToken: 'r', viaServer: true })
+  })
   it('uses PKCE and a random state, and ignores answers from elsewhere or for another request', async () => {
     const { done, state } = await start('onedrive')
     expect(opened.searchParams.get('code_challenge_method')).toBe('S256')

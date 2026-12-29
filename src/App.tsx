@@ -674,6 +674,36 @@ function App() {
       .catch(() => undefined)
   }, [])
   useEffect(() => {
+    if (!authUserId || !online) return
+    let canceled = false
+    let running = false
+    const refresh = async () => {
+      if (running || document.visibilityState !== 'visible') return
+      running = true
+      try {
+        for (const connection of readCloudConnections()) {
+          if (connection.ownerUserId !== authUserId || !connection.refreshToken) continue
+          await freshCloudConnection(connection).catch(() => undefined)
+        }
+      } finally {
+        running = false
+        if (!canceled) {
+          const saved = readCloudConnections()
+          setCloudConnections((current) => JSON.stringify(current) === JSON.stringify(saved) ? current : saved)
+        }
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 60_000)
+    const onVisible = () => void refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      canceled = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [authUserId, online])
+  useEffect(() => {
     if (!authUser || isAnonymousUser(authUser) || !settings.backup.autoSync) return
     let canceled = false
     const timer = window.setTimeout(async () => {
@@ -929,7 +959,7 @@ function App() {
   useEffect(() => {
     const user = authUserRef.current
     const connection = cloudConnection
-    if (!user || isAnonymousUser(user) || !connection || !settings.backup.autoSync) {
+    if (!user || isAnonymousUser(user) || !connection || !cloudConnectionUsable(connection) || !settings.backup.autoSync) {
       cloudReady.current = false
       return
     }
@@ -3236,9 +3266,9 @@ function App() {
         paths: accountPaths as unknown[],
         bundle: { ...bundle, paths: undefined },
       }
-      for (const connection of cloudConnections.filter(
-        (item) => item.ownerUserId === authUserId && cloudConnectionUsable(item),
-      )) {
+      const savedConnections = readCloudConnections().filter((item) => item.ownerUserId === authUserId)
+      const needsReconnect = savedConnections.some((item) => !cloudConnectionUsable(item))
+      for (const connection of savedConnections.filter(cloudConnectionUsable)) {
         const fresh = await freshCloudConnection(connection)
         try {
           state = await syncCloudState(fresh, state)
@@ -3263,10 +3293,12 @@ function App() {
       writePaths(state.paths as LearningPath[])
       if (state.bundle) applyBundle(state.bundle)
       markSynced()
-      showNotice('Everything is up to date.')
+      showNotice(needsReconnect ? 'Account synced. Reconnect cloud storage to finish syncing.' : 'Everything is up to date.')
     } catch (reason) {
       showNotice(reason instanceof Error ? reason.message : 'Sync failed. Try again in a moment.')
     } finally {
+      const saved = readCloudConnections()
+      setCloudConnections((current) => JSON.stringify(current) === JSON.stringify(saved) ? current : saved)
       setCloudSyncing(false)
     }
   }
@@ -3278,21 +3310,26 @@ function App() {
   })
   function backupSection() {
     const signedIn = Boolean(authUser && !isAnonymousUser(authUser))
-    const protectedNow = signedIn && Boolean(lastSyncedAt) && online
+    const needsReconnect = signedIn && cloudConnections.some((item) => item.ownerUserId === authUserId && !cloudConnectionUsable(item))
+    const protectedNow = signedIn && Boolean(lastSyncedAt) && online && !needsReconnect
     const headline = !online
       ? 'You are offline'
       : !signedIn
         ? 'Sign in to sync your library'
         : cloudSyncing
           ? 'Syncing…'
-          : protectedNow
-            ? 'Up to date'
-            : 'Ready to sync'
+          : needsReconnect
+            ? 'Cloud needs attention'
+            : protectedNow
+              ? 'Up to date'
+              : 'Ready to sync'
     const detail = !online
       ? 'Changes stay on this device until you reconnect.'
       : !signedIn
         ? 'Your library list and notes then follow you to other devices.'
-        : !cloudConnections.some((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item)) &&
+        : needsReconnect
+          ? 'Reconnect storage to resume cloud sync.'
+          : !cloudConnections.some((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item)) &&
             books.some((book) => (book.format === 'epub' || book.format === 'pdf') && !book.cloudAt && !book.fromFolder)
           ? 'Your library list, notes and settings sync. Book files are only on this device until you connect cloud storage.'
           : lastSyncedAt
@@ -3443,16 +3480,14 @@ function App() {
             : !connection
               ? ''
               : !usable
-                ? 'Disconnected'
-                : connection.provider !== 'dropbox' && connection.readsFolders
-                  ? 'Connected. Noesis can read all your files and change only its own.'
-                  : 'Connected. Noesis sees only its own folder.'
+                ? 'Reconnect required'
+                : <span className="storage-connected"><CheckCircle2 size={13} aria-hidden="true" /> Connected</span>
           return (
             <Row key={provider.id} title={provider.label} detail={detail}>
               {connection && usable ? (
-                <span className="setting-buttons">
+                <span className="setting-buttons storage-provider-actions">
                   <button
-                    className="primary-button"
+                    className="secondary-button"
                     onClick={() =>
                       void (async () => {
                         await syncEverything()
@@ -3463,7 +3498,7 @@ function App() {
                   >
                     <RotateCcw size={14} /> {cloudSyncing || folderBusy ? 'Syncing…' : 'Sync'}
                   </button>
-                  <button className="text-button" onClick={() => void disconnectCloud(provider.id)}>
+                  <button className="text-button storage-disconnect" onClick={() => void disconnectCloud(provider.id)}>
                     Disconnect
                   </button>
                 </span>
@@ -3473,7 +3508,7 @@ function App() {
                   onClick={() => void connectCloud(provider.id)}
                   disabled={!signedIn || !provider.configured || !online}
                 >
-                  {connection ? 'Connect again' : 'Connect'}
+                  {connection ? 'Reconnect' : 'Connect'}
                 </button>
               )}
             </Row>

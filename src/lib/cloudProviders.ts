@@ -291,6 +291,7 @@ type PendingConnection = {
   verifier: string
   ownerUserId: string
   readsFolders: boolean
+  viaServer?: boolean
   at: number
 }
 
@@ -321,7 +322,7 @@ async function finishInThisWindow(
   state: string | null,
   code: string | null,
   accessToken: string | null,
-  expiresIn: number,
+  _expiresIn: number,
   error: string | null,
 ): Promise<string | null> {
   const pending = readPending()
@@ -331,10 +332,11 @@ async function finishInThisWindow(
   const label = providerDetails[provider].label
   if (error || !(code || accessToken)) return `${label} was not connected.`
   try {
-    const tokens = code
-      ? await exchangeCode(provider, code, pending.verifier)
-      : { accessToken: String(accessToken), refreshToken: undefined, expiresIn }
-    if (code) rememberRenewalWorked(provider)
+    if (!code) throw new Error('Reconnect to enable automatic renewal.')
+    await loadCloudProviderConfig()
+    const viaServer = pending.viaServer ?? viaServerNow(provider)
+    const tokens = await exchangeCode(provider, code, pending.verifier, viaServer)
+    if (!tokens.refreshToken) throw new Error('The provider did not grant offline access. Reconnect to enable automatic renewal.')
     writeCloudConnections([
       ...readCloudConnections().filter((item) => item.provider !== provider),
       {
@@ -345,12 +347,11 @@ async function finishInThisWindow(
         connectedAt: new Date().toISOString(),
         ownerUserId: pending.ownerUserId,
         readsFolders: pending.readsFolders,
-        viaServer: Boolean(code) && viaServerNow(provider),
+        viaServer,
       },
     ])
     return `${label} connected. Noesis will sync your library automatically.`
   } catch (reason) {
-    if (code) rememberRenewalBroke(provider, reason)
     return reason instanceof Error
       ? `${label} could not be connected: ${reason.message}`
       : `${label} could not be connected.`
@@ -404,6 +405,7 @@ export async function connectCloudProvider(
 ): Promise<CloudConnection> {
   if (typeof window === 'undefined') throw new Error('Cloud connections are only available in a browser.')
   if (!ownsPage(ownerUserId)) throw new Error('Sign in to connect cloud storage.')
+  await loadCloudProviderConfig()
   const readsFolders = Boolean(options.readsFolders)
   const config = configs[provider]
   if (!config.clientId)
@@ -411,32 +413,32 @@ export async function connectCloudProvider(
       `Add the ${providerDetails[provider].label} client ID/app key as a Cloudflare build or Worker variable first.`,
     )
   const state = randomState()
-  const renewable = canRenew(provider)
+  if (provider === 'google-drive' && !googleRenews)
+    throw new Error('Google Drive automatic renewal is not configured on the server.')
+  const viaServer = viaServerNow(provider)
   const verifier = randomState() + randomState()
   const params = new URLSearchParams({
     client_id: config.clientId,
-    response_type: renewable ? 'code' : 'token',
+    response_type: 'code',
     redirect_uri: redirectUri(provider),
     state,
     scope: [
-      renewable ? config.scopes : config.scopes.replace(' offline_access', ''),
+      config.scopes,
       ...(readsFolders && config.readScopes ? [config.readScopes] : []),
     ].join(' '),
   })
-  if (renewable) {
-    params.set('code_challenge', await challengeFor(verifier))
-    params.set('code_challenge_method', 'S256')
-    if (provider === 'dropbox') params.set('token_access_type', 'offline')
-  }
+  params.set('code_challenge', await challengeFor(verifier))
+  params.set('code_challenge_method', 'S256')
+  if (provider === 'dropbox') params.set('token_access_type', 'offline')
   if (provider === 'google-drive') {
-    params.set('access_type', renewable ? 'offline' : 'online')
-    if (renewable) params.set('prompt', 'consent')
+    params.set('access_type', 'offline')
+    params.set('prompt', 'consent')
     // Not `include_granted_scopes`: a connection gets what it asks for, not everything ever allowed.
   }
   const address = `${config.authUrl}?${params.toString()}`
   const sameWindow = () => {
     // The page leaves for the provider and comes back to /oauth/<provider>, which finishes the connection.
-    const pending: PendingConnection = { provider, state, verifier, ownerUserId, readsFolders, at: Date.now() }
+    const pending: PendingConnection = { provider, state, verifier, ownerUserId, readsFolders, viaServer, at: Date.now() }
     store.setItem(PENDING_KEY, JSON.stringify(pending))
     window.location.assign(address)
     return new Promise<CloudConnection>(() => undefined)
@@ -477,9 +479,12 @@ export async function connectCloudProvider(
       }
       if (event.data.code) {
         window.removeEventListener('message', onMessage)
-        void exchangeCode(provider, String(event.data.code), verifier).then(
+        void exchangeCode(provider, String(event.data.code), verifier, viaServer).then(
           (tokens) => {
-            rememberRenewalWorked(provider)
+            if (!tokens.refreshToken) {
+              finish(() => reject(new Error('The provider did not grant offline access. Reconnect to enable automatic renewal.')))
+              return
+            }
             keep({
               provider,
               accessToken: tokens.accessToken,
@@ -488,16 +493,14 @@ export async function connectCloudProvider(
               connectedAt: new Date().toISOString(),
               ownerUserId,
               readsFolders,
-              viaServer: viaServerNow(provider),
+              viaServer,
             })
           },
           (reason) => {
-            // After a refusal, the next few days connect the one-hour way, which always works.
-            rememberRenewalBroke(provider, reason)
             finish(() =>
               reject(
                 new Error(
-                  `${providerDetails[provider].label} could not set up automatic renewal. Try connecting again.`,
+                  `${providerDetails[provider].label} could not set up automatic renewal. ${reason instanceof Error ? reason.message : 'Try connecting again.'}`,
                 ),
               ),
             )
@@ -505,14 +508,7 @@ export async function connectCloudProvider(
         )
         return
       }
-      keep({
-        provider,
-        accessToken: String(event.data.accessToken),
-        expiresAt: Date.now() + Math.max(60, Number(event.data.expiresIn) || 3600) * 1000,
-        connectedAt: new Date().toISOString(),
-        ownerUserId,
-        readsFolders,
-      })
+      finish(() => reject(new Error('Reconnect to enable automatic renewal.')))
     }
     const timer = window.setInterval(() => {
       if (popup.closed) finish(() => reject(new Error('Cloud provider authorization was canceled.')))
@@ -523,51 +519,6 @@ export async function connectCloudProvider(
     )
     window.addEventListener('message', onMessage)
   })
-}
-
-// After the provider refuses the renewing way, connections use the one-hour way for a few days, then try again.
-// (The first version remembered this for good, after any failure, so a single network hiccup left a provider on
-// one-hour connections from then on; that record is dropped.)
-const BROKE_KEY = 'noesis:cloud-renewal-broke:v2'
-const BROKE_FOR = 3 * 24 * 60 * 60 * 1000
-
-function brokeTimes(): Record<string, number> {
-  try {
-    store.removeItem('noesis:cloud-renewal-broke:v1')
-    const value = JSON.parse(store.getItem(BROKE_KEY) ?? '{}') as unknown
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, number>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function renewalBroke(provider: CloudProviderId): boolean {
-  const at = brokeTimes()[provider]
-  return typeof at === 'number' && Date.now() - at < BROKE_FOR
-}
-
-function rememberRenewalBroke(provider: CloudProviderId, reason: unknown): void {
-  if (!(reason as { rejected?: boolean } | null)?.rejected) return
-  try {
-    store.setItem(BROKE_KEY, JSON.stringify({ ...brokeTimes(), [provider]: Date.now() }))
-  } catch {
-    // Nothing to remember it with; the renewing way is tried again.
-  }
-}
-
-function rememberRenewalWorked(provider: CloudProviderId): void {
-  try {
-    const times = brokeTimes()
-    delete times[provider]
-    store.setItem(BROKE_KEY, JSON.stringify(times))
-  } catch {
-    // Same as above.
-  }
-}
-
-function canRenew(provider: CloudProviderId): boolean {
-  if (renewalBroke(provider)) return false
-  return provider !== 'google-drive' || googleRenews
 }
 
 async function challengeFor(verifier: string): Promise<string> {
@@ -604,9 +555,9 @@ async function tokenRequest(
   const accessToken = (body.access_token ?? body.accessToken) as string | undefined
   if (!response.ok || !accessToken) {
     const error = new Error(String(body.error ?? `Token request failed (${response.status}).`))
-    // Only a plain refusal (a used-up or withdrawn grant) counts; a busy or rate-limited provider is tried again later.
+    // A bad client configuration or an app sign-in failure is not a revoked provider grant.
     ;(error as Error & { rejected?: boolean }).rejected =
-      !body.signIn && (response.status === 400 || response.status === 401)
+      !body.signIn && (response.status === 400 || response.status === 401) && body.error === 'invalid_grant'
     throw error
   }
   const refreshToken = (body.refresh_token ?? body.refreshToken) as string | undefined
@@ -617,13 +568,13 @@ async function tokenRequest(
   }
 }
 
-function exchangeCode(provider: CloudProviderId, code: string, verifier: string): Promise<Tokens> {
+function exchangeCode(provider: CloudProviderId, code: string, verifier: string, viaServer: boolean): Promise<Tokens> {
   return tokenRequest(provider, {
     grant_type: 'authorization_code',
     code,
     code_verifier: verifier,
     redirect_uri: redirectUri(provider),
-  })
+  }, viaServer)
 }
 
 /** True when the connection is good now, or can renew itself without the person doing anything. */
@@ -641,7 +592,7 @@ export async function freshCloudConnection(connection: CloudConnection): Promise
   const stored = readCloudConnections().find(
     (item) => item.provider === connection.provider && item.ownerUserId === connection.ownerUserId,
   )
-  const current = stored && stored.expiresAt >= connection.expiresAt ? stored : connection
+  const current = stored ?? connection
   if (current.accessToken && current.expiresAt > Date.now() + 30_000) return current
   if (!current.refreshToken) throw new Error('Your cloud connection has expired. Reconnect it from Cloud Backup.')
   const renewal = `${current.ownerUserId}:${current.provider}`
@@ -662,7 +613,8 @@ export async function freshCloudConnection(connection: CloudConnection): Promise
       }
       writeCloudConnections(
         readCloudConnections().map((item) =>
-          item.provider === next.provider && item.ownerUserId === next.ownerUserId ? next : item,
+          item.provider === next.provider && item.ownerUserId === next.ownerUserId &&
+          item.accessToken === current.accessToken && item.refreshToken === current.refreshToken ? next : item,
         ),
       )
       return next
@@ -671,7 +623,8 @@ export async function freshCloudConnection(connection: CloudConnection): Promise
       if ((reason as { rejected?: boolean }).rejected) {
         writeCloudConnections(
           readCloudConnections().map((item) =>
-            item.provider === current.provider && item.ownerUserId === current.ownerUserId
+            item.provider === current.provider && item.ownerUserId === current.ownerUserId &&
+            item.accessToken === current.accessToken && item.refreshToken === current.refreshToken
               ? { ...item, refreshToken: undefined }
               : item,
           ),

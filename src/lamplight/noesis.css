@@ -2303,3 +2303,20 @@
     outline-offset: -1px;
   }
 }
+
+/* Compact, aligned provider controls without changing the shared settings rows. */
+:root .storage-settings .setting-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+}
+:root .storage-settings .setting-label { min-width: 0; flex: 1; }
+:root .storage-settings .setting-control { max-width: none; flex-shrink: 0; }
+:root .storage-settings .storage-provider-actions { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
+:root .storage-settings .storage-connected { display: inline-flex; align-items: center; gap: 4px; }
+:root .storage-settings .storage-connected svg { color: #65ae91; }
+:root .storage-settings .storage-disconnect { white-space: nowrap; }
+@media (max-width: 360px) {
+  :root .storage-settings .storage-provider-actions { flex-direction: column; align-items: flex-end; gap: 2px; }
+}

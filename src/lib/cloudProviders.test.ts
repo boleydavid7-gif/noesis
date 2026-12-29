@@ -43,6 +43,23 @@ describe('cloud connection renewal', () => {
     expect(readCloudConnections()[0].accessToken).toBe('new')
   })
 
+  it('keeps renewal on configuration errors instead of treating them as revoked grants', async () => {
+    store.set('noesis:cloud-connections:v1', JSON.stringify([ended]))
+    for (const error of ['invalid_client', 'invalid_request', 'unauthorized_client']) {
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error }, { status: 400 })))
+      await expect(freshCloudConnection(ended)).rejects.toThrow(/try again/)
+      expect(readCloudConnections()[0].refreshToken).toBe('renew')
+    }
+  })
+
+  it('does not retry a revoked grant using an older in-memory connection', async () => {
+    store.set('noesis:cloud-connections:v1', JSON.stringify([{ ...ended, refreshToken: undefined }]))
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    await expect(freshCloudConnection(ended)).rejects.toThrow(/Reconnect/)
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it('keeps the connection when the network is down, drops renewal when refused', async () => {
     store.set('noesis:cloud-connections:v1', JSON.stringify([ended]))
     vi.stubGlobal(
