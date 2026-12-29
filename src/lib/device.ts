@@ -163,6 +163,10 @@ const still = () =>
 export function leave(element: Element | null | undefined, done: () => void): void {
   if (!element || typeof element.animate !== 'function' || still()) return done()
   const down = window.matchMedia?.('(max-width: 640px)').matches ? 'translateY(24px)' : 'translateY(-4px) scale(0.98)'
-  const going = element.animate([{}, { opacity: 0, transform: down }], { duration: 120, easing: 'ease-in', fill: 'forwards' })
+  const going = element.animate([{}, { opacity: 0, transform: down }], {
+    duration: 120,
+    easing: 'ease-in',
+    fill: 'forwards',
+  })
   going.finished.then(done, done)
 }

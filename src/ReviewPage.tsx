@@ -164,11 +164,10 @@ export function ReviewPage({
                 <strong>{note.title}</strong>
                 {note.bookTitle ? <span> · {note.bookTitle}</span> : null}
                 <p>{note.body.length > 220 ? `${note.body.slice(0, 220)}…` : note.body}</p>
-                <small>
-                  {cards.filter((card) => card.noteId === note.id).length === 1
-                    ? '1 card'
-                    : `${cards.filter((card) => card.noteId === note.id).length} cards`}
-                </small>
+                {(() => {
+                  const made = cards.filter((card) => card.noteId === note.id).length
+                  return made ? <small>{made === 1 ? '1 card' : `${made} cards`}</small> : null
+                })()}
               </div>
               <button className="secondary-button" disabled={drafting !== null} onClick={() => void draftFor(note)}>
                 {drafting === note.id ? 'Drafting…' : 'Draft questions'}

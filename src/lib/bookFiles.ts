@@ -52,9 +52,7 @@ export async function* onlineCopies(book: LibraryBook, problems: unknown[], acco
   for (const connection of [...first, ...readers.filter((each) => !first.includes(each))]) {
     try {
       const known = book.foundIn?.provider === connection.provider
-      const place = known
-        ? { id: book.foundIn!.id }
-        : await findInStorage(connection, book.fileName, book.fileSize)
+      const place = known ? { id: book.foundIn!.id } : await findInStorage(connection, book.fileName, book.fileSize)
       if (!place) continue
       const bytes = await downloadById(connection, place)
       if (book.fileSize && bytes.byteLength !== book.fileSize && !known) continue

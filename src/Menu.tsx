@@ -85,8 +85,11 @@ export function Menu({
     }
   }, [])
   return createPortal(
-    <div className="nx-menu-layer" data-overlay onPointerDown={(event) => event.target === event.currentTarget && close.current()}
-     
+    <div
+      className="nx-menu-layer"
+      data-overlay
+      onPointerDown={(event) => event.target === event.currentTarget && close.current()}
+
       onContextMenu={(event) => {
         event.preventDefault()
         if (event.target === event.currentTarget) close.current()

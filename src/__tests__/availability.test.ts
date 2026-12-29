@@ -35,11 +35,31 @@ vi.mock('../lib/accountLibrary', () => ({
 import { fetchKept, fileStatus, freeSpace, keepOffline, downloadBook } from '../lib/availability'
 import { fileMoves, forgetFailure } from '../lib/fileMoves'
 import { openBookFile } from '../lib/bookFiles'
-import { filesHere, loadBookText, loadEpubFile, readLibraryBooks, saveBookText, saveEpubFile, upsertLibraryBook, writeSyncedBooks, type LibraryBook } from '../lib/library'
+import {
+  filesHere,
+  loadBookText,
+  loadEpubFile,
+  readLibraryBooks,
+  saveBookText,
+  saveEpubFile,
+  upsertLibraryBook,
+  writeSyncedBooks,
+  type LibraryBook,
+} from '../lib/library'
 import { setProfileForTests, store } from '../lib/profile'
 
 const pdf = (text = 'words') => new TextEncoder().encode(`%PDF-1.7 ${text}`).slice().buffer
-const book = { id: 'b1', title: 'B', author: '', format: 'pdf', progress: 42, cfi: 'here', updated: '2026-01-01', chapter: '', cover: '' } as LibraryBook
+const book = {
+  id: 'b1',
+  title: 'B',
+  author: '',
+  format: 'pdf',
+  progress: 42,
+  cfi: 'here',
+  updated: '2026-01-01',
+  chapter: '',
+  cover: '',
+} as LibraryBook
 const PATH = 'books/b1.pdf'
 const dropbox = { provider: 'dropbox', ownerUserId: 'ada' }
 const online = (value: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value)

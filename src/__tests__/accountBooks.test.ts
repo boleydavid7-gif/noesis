@@ -52,6 +52,7 @@ vi.mock('../lib/library', () => ({
   cleanBooks: (books: unknown) => books,
   readLibraryBooks: () => shelf,
   writeLibraryBooks: (books: Array<Record<string, unknown>>) => void (shelf = books),
+  writeSyncedBooks: (books: Array<Record<string, unknown>>) => (shelf = books),
   loadEpubFile: async () => new ArrayBuffer(8),
   saveBookText: async () => undefined,
 }))

@@ -77,11 +77,17 @@ export function fileStatus(book: LibraryBook, { here, kept, moves }: Files): Fil
   const known = book.cloudAt || book.fromFolder || book.foundIn || inConnectedCloud(readCloudConnections(), book.id)
   return known
     ? { state: 'online', label: 'Online only', detail: 'Downloads when you open it.' }
-    : { state: 'missing', label: 'Not on this device', detail: 'Open it on the device you added it from, or connect the storage it is in.' }
+    : {
+        state: 'missing',
+        label: 'Not on this device',
+        detail: 'Open it on the device you added it from, or connect the storage it is in.',
+      }
 }
 
+/** Fetches the file and makes sure it stayed: a book opens even when the device is too full to keep it. */
 export async function downloadBook(book: LibraryBook): Promise<void> {
   await fetchBookFile(book)
+  if (!(await filesHere()).has(book.id)) throw new Error('There is not enough space on this device to keep this book.')
 }
 
 function setKept(id: string, on: boolean): void {
@@ -95,7 +101,7 @@ function setKept(id: string, on: boolean): void {
 /** Always keep the book on this device: fetched now if it is not here, and again whenever it is found missing. */
 export async function keepOffline(book: LibraryBook, on: boolean): Promise<void> {
   setKept(book.id, on)
-  if (on && !(await filesHere()).has(book.id)) await fetchBookFile(book)
+  if (on && !(await filesHere()).has(book.id)) await downloadBook(book)
 }
 
 /** Fetches books that should be here and are not: a download the app closed on, or one that failed offline. */
@@ -166,8 +172,7 @@ export async function freeSpace(book: LibraryBook): Promise<{ from: string; byte
       )
     if (first.problems.length)
       throw new CannotFreeError('The online copy could not be checked. Nothing was removed. Try again.')
-    if (first.different)
-      throw new CannotFreeError('The online copy is not the same file, so this one was kept.')
+    if (first.different) throw new CannotFreeError('The online copy is not the same file, so this one was kept.')
     await uploadBook(await freshCloudConnection(usable), book, local)
     const second = await proven()
     if (!second.from) throw new CannotFreeError('The upload could not be verified. Nothing was removed. Try again.')

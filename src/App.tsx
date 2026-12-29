@@ -149,7 +149,14 @@ import { WebdavBrowser } from './WebdavBrowser'
 import type { Command } from './lib/commands'
 import { SecondBrainPage } from './SecondBrainPage'
 import { FreeCopyContext } from './lib/freeCopy'
-import { HomeQuestions, pausedQuestion, SharedHoleView, SubjectStarter, SubjectView, type SourceHands } from './Subjects'
+import {
+  HomeQuestions,
+  pausedQuestion,
+  SharedHoleView,
+  SubjectStarter,
+  SubjectView,
+  type SourceHands,
+} from './Subjects'
 import { keepSharedHole, readHoleCode, type SharedHole } from './lib/holeShare'
 import { AddExternalBook, Borrowed, useLoans } from './Borrowed'
 import { dueSoon, dueText, newLoan, readLoans, writeLoans } from './lib/loans'
@@ -710,7 +717,7 @@ function App() {
         running = false
         if (!canceled) {
           const saved = readCloudConnections()
-          setCloudConnections((current) => JSON.stringify(current) === JSON.stringify(saved) ? current : saved)
+          setCloudConnections((current) => (JSON.stringify(current) === JSON.stringify(saved) ? current : saved))
         }
       }
     }
@@ -1023,7 +1030,13 @@ function App() {
   useEffect(() => {
     const user = authUserRef.current
     const connection = cloudConnection
-    if (!user || isAnonymousUser(user) || !connection || !cloudConnectionUsable(connection) || !settings.backup.autoSync) {
+    if (
+      !user ||
+      isAnonymousUser(user) ||
+      !connection ||
+      !cloudConnectionUsable(connection) ||
+      !settings.backup.autoSync
+    ) {
       cloudReady.current = false
       return
     }
@@ -2171,7 +2184,11 @@ function App() {
       for (const event of payload.bundle.events) markRestored('event', event.id)
       for (const card of payload.bundle.cards) markRestored('card', card.id)
       applyBundle(
-        mergeBundles({ events, cards: readReviewCards(), focus: focusToSync(focusState) }, payload.bundle, readTombstones()),
+        mergeBundles(
+          { events, cards: readReviewCards(), focus: focusToSync(focusState) },
+          payload.bundle,
+          readTombstones(),
+        ),
       )
     }
     setDataVersion((value) => value + 1)
@@ -2756,12 +2773,7 @@ function App() {
             </ul>
           </HomeSection>
         ) : null}
-        <HomeShelf
-          books={books}
-          except={current?.id}
-          hands={bookHands()}
-          onLibrary={() => selectNav('My Library')}
-        />
+        <HomeShelf books={books} except={current?.id} hands={bookHands()} onLibrary={() => selectNav('My Library')} />
         {fresh ? (
           <section className="start">
             <h2>Get started</h2>
@@ -3022,12 +3034,7 @@ function App() {
                 </div>
               ))
             : null}
-          <Borrowed
-            books={books}
-            onOpenBook={openSavedBook}
-            adding={addingLoan}
-            onAdding={setAddingLoan}
-          />
+          <Borrowed books={books} onOpenBook={openSavedBook} adding={addingLoan} onAdding={setAddingLoan} />
           {addingExternal ? (
             <AddExternalBook
               onCancel={() => setAddingExternal(false)}
@@ -3322,10 +3329,7 @@ function App() {
                       {resource.year ? ` · ${resource.year}` : ''}
                     </p>
                     <div className="resource-actions">
-                      <button
-                        className="secondary-button"
-                        onClick={() => openOutside(resource.sourceUrl)}
-                      >
+                      <button className="secondary-button" onClick={() => openOutside(resource.sourceUrl)}>
                         Open source
                       </button>
                       <button className="primary-button" onClick={() => void addResource(resource)}>
@@ -3447,7 +3451,7 @@ function App() {
       showNotice(reason instanceof Error ? reason.message : 'Sync failed. Try again in a moment.')
     } finally {
       const saved = readCloudConnections()
-      setCloudConnections((current) => JSON.stringify(current) === JSON.stringify(saved) ? current : saved)
+      setCloudConnections((current) => (JSON.stringify(current) === JSON.stringify(saved) ? current : saved))
       setCloudSyncing(false)
     }
   }
@@ -3459,7 +3463,8 @@ function App() {
   })
   function backupSection() {
     const signedIn = Boolean(authUser && !isAnonymousUser(authUser))
-    const needsReconnect = signedIn && cloudConnections.some((item) => item.ownerUserId === authUserId && !cloudConnectionUsable(item))
+    const needsReconnect =
+      signedIn && cloudConnections.some((item) => item.ownerUserId === authUserId && !cloudConnectionUsable(item))
     const protectedNow = signedIn && Boolean(lastSyncedAt) && online && !needsReconnect
     const headline = !online
       ? 'You are offline'
@@ -3479,13 +3484,15 @@ function App() {
         : needsReconnect
           ? 'Reconnect storage to resume cloud sync.'
           : !cloudConnections.some((item) => item.ownerUserId === authUserId && cloudConnectionUsable(item)) &&
-            books.some((book) => (book.format === 'epub' || book.format === 'pdf') && !book.cloudAt && !book.fromFolder)
-          ? 'Your library list, notes and settings sync. Book files are only on this device until you connect cloud storage.'
-          : lastSyncedAt
-            ? `Last sync: ${timeAgo(lastSyncedAt)}${settings.backup.autoSync ? '' : ' · automatic sync is off'}`
-            : settings.backup.autoSync
-              ? 'Your first sync will run shortly.'
-              : 'Automatic sync is off. Use Sync now.'
+              books.some(
+                (book) => (book.format === 'epub' || book.format === 'pdf') && !book.cloudAt && !book.fromFolder,
+              )
+            ? 'Your library list, notes and settings sync. Book files are only on this device until you connect cloud storage.'
+            : lastSyncedAt
+              ? `Last sync: ${timeAgo(lastSyncedAt)}${settings.backup.autoSync ? '' : ' · automatic sync is off'}`
+              : settings.backup.autoSync
+                ? 'Your first sync will run shortly.'
+                : 'Automatic sync is off. Use Sync now.'
     return (
       <>
         {/* Signed out, the sign-in form just above says it all. */}
@@ -3499,7 +3506,11 @@ function App() {
               )}
               <h3>{headline}</h3>
             </div>
-            <button className="secondary-button sync-status-action" onClick={() => void syncEverything()} disabled={cloudSyncing || !online}>
+            <button
+              className="secondary-button sync-status-action"
+              onClick={() => void syncEverything()}
+              disabled={cloudSyncing || !online}
+            >
               <RotateCcw size={15} aria-hidden="true" /> {cloudSyncing ? 'Syncing…' : 'Sync now'}
             </button>
             <p className="sync-status-detail">{detail}</p>
@@ -3507,7 +3518,11 @@ function App() {
         )}
         <Group title="Sync preferences">
           <Row title="Automatic sync">
-            <Toggle checked={settings.backup.autoSync} onChange={(value) => updateSettings({ ...settings, backup: { ...settings.backup, autoSync: value } })} label="Automatic sync" />
+            <Toggle
+              checked={settings.backup.autoSync}
+              onChange={(value) => updateSettings({ ...settings, backup: { ...settings.backup, autoSync: value } })}
+              label="Automatic sync"
+            />
           </Row>
         </Group>
         {storageGroup()}
@@ -3617,24 +3632,24 @@ function App() {
               )
             : undefined
           const usable = Boolean(connection && cloudConnectionUsable(connection))
-          const detail = !provider.configured
-            ? 'Not available yet'
-            : !connection
-              ? ''
-              : !usable
-                ? 'Reconnect required'
-                : (
-                    <>
-                      <span className="storage-connected">
-                        <CheckCircle2 size={13} aria-hidden="true" /> Connected
-                      </span>
-                      <span className="storage-access">
-                        {provider.id !== 'dropbox' && connection.readsFolders
-                          ? 'Can read all your files. Changes only the Noesis folder.'
-                          : 'Can access only the Noesis folder.'}
-                      </span>
-                    </>
-                  )
+          const detail = !provider.configured ? (
+            'Not available yet'
+          ) : !connection ? (
+            ''
+          ) : !usable ? (
+            'Reconnect required'
+          ) : (
+            <>
+              <span className="storage-connected">
+                <CheckCircle2 size={13} aria-hidden="true" /> Connected
+              </span>
+              <span className="storage-access">
+                {provider.id !== 'dropbox' && connection.readsFolders
+                  ? 'Can read all your files. Changes only the Noesis folder.'
+                  : 'Can access only the Noesis folder.'}
+              </span>
+            </>
+          )
           return (
             <Row key={provider.id} title={provider.label} detail={detail}>
               {connection && usable ? (

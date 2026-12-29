@@ -1,6 +1,15 @@
 // Home: the book being read first, then one list of what wants attention, then books and notes.
 import { useState, type ReactNode } from 'react'
-import { ArrowRight, ChevronDown, ChevronRight, Lightbulb, Highlighter, Link2, NotebookPen, CircleHelp } from 'lucide-react'
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Lightbulb,
+  Highlighter,
+  Link2,
+  NotebookPen,
+  CircleHelp,
+} from 'lucide-react'
 import { BookCover } from './BookCover'
 import { BookTiles, ProgressLine, type BookHands } from './Books'
 import { MenuButton } from './Menu'

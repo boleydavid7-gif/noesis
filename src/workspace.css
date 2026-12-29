@@ -1509,6 +1509,84 @@
   margin: 0;
 }
 
+/* ---------- Pages: flat surfaces, one corner, the sans for headings ---------- */
+:root:root .fluent-reader-shell .account-top-button {
+  border-radius: 50%;
+}
+:root .fluent-reader-shell .page-content .panel-card:not(.hole-start, .settings-menu) {
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  background: var(--ll-card);
+  box-shadow: none;
+}
+:root .fluent-reader-shell .page-content .panel-card .panel-card {
+  background: var(--ll-inset);
+}
+:root .fluent-reader-shell .settings-page :is(h3, h4),
+:root .fluent-reader-shell .review-sources h3 {
+  font: var(--ll-type-title);
+  letter-spacing: 0;
+}
+:root .fluent-reader-shell .page-content .review-sources {
+  padding: 0;
+  background: none;
+}
+:root .fluent-reader-shell .review-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px var(--ll-space-4);
+  padding: 12px 0;
+}
+:root .fluent-reader-shell .review-source > .review-drafts {
+  grid-column: 1 / -1;
+}
+:root .fluent-reader-shell .review-source > .secondary-button {
+  width: auto;
+  min-height: 36px;
+}
+:root .app-shell .settings-search input {
+  padding-left: 0;
+}
+:root .fluent-reader-shell .drm-sources li > a {
+  height: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--ll-hair);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root .fluent-reader-shell .drm-sources ul {
+  column-gap: var(--ll-space-5);
+  row-gap: 0;
+}
+:root .fluent-reader-shell .drm-sources em {
+  color: var(--ll-ink-3);
+}
+:root .fluent-reader-shell .toast-notice {
+  border: 0;
+  border-radius: var(--ll-radius-xs);
+  color: var(--ll-ink);
+  background: var(--ll-mica, var(--ll-card));
+  box-shadow: var(--ll-elev-flyout);
+}
+:root .fluent-reader-shell .path-tile {
+  min-height: 0;
+  border: 0;
+}
+:root .fluent-reader-shell .path-tile-arrow {
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+}
+@media (max-width: 480px) {
+  :root .fluent-reader-shell .review-source {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+
 /* ---------- Rabbit Holes: the question first, unframed ---------- */
 :root .fluent-reader-shell .hole-start {
   padding: 0 0 var(--ll-space-5);
@@ -1616,10 +1694,12 @@
     scroll-snap-align: start;
   }
   :root .bk-row > .bk-main {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+    gap: 12px;
   }
-  :root .bk-row .bk-col-file {
-    display: none;
+  /* The mark alone; its words stay for screen readers. */
+  :root .bk-row .bk-col-file .bk-file {
+    font-size: 0;
   }
   :root .lib-bar {
     flex-wrap: wrap;

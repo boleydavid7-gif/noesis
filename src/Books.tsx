@@ -198,7 +198,17 @@ export function useBookMenu(hands: BookHands, onDetails?: (book: LibraryBook) =>
   }
 }
 
-function Sheet({ label, wide, onClose, children }: { label: string; wide?: boolean; onClose: () => void; children: (close: () => void) => ReactNode }) {
+function Sheet({
+  label,
+  wide,
+  onClose,
+  children,
+}: {
+  label: string
+  wide?: boolean
+  onClose: () => void
+  children: (close: () => void) => ReactNode
+}) {
   const box = useRef<HTMLDialogElement | null>(null)
   const close = () => leave(box.current, onClose)
   useEffect(() => {
@@ -330,7 +340,9 @@ export function ProgressLine({ value, label }: { value: number; label?: string }
 function Facts({ book, status }: { book: LibraryBook; status: FileStatus | null }) {
   return (
     <span className="bk-facts">
-      {book.favorite ? <Heart size={12} fill="currentColor" role="img" aria-label="Favorite" className="bk-fav" /> : null}
+      {book.favorite ? (
+        <Heart size={12} fill="currentColor" role="img" aria-label="Favorite" className="bk-fav" />
+      ) : null}
       <span>{progressText(book)}</span>
       {status && status.state !== 'offline' ? <FileMark status={status} /> : null}
     </span>
@@ -499,7 +511,15 @@ const KIND: Record<LibraryBook['format'], string> = {
   external: 'External e-book',
 }
 
-function Details({ book, hands, onMore }: { book: LibraryBook; hands: BookHands; onMore?: (event: MouseEvent) => void }) {
+function Details({
+  book,
+  hands,
+  onMore,
+}: {
+  book: LibraryBook
+  hands: BookHands
+  onMore?: (event: MouseEvent) => void
+}) {
   const files = useFiles()
   const status = fileStatus(book, files)
   const say = hands.onNotice ?? (() => undefined)
@@ -611,7 +631,7 @@ function Details({ book, hands, onMore }: { book: LibraryBook; hands: BookHands;
         </dl>
         {hands.onIntent ? (
           <label className="bk-intent">
-            Reading goal
+            Purpose
             <select value={book.intent ?? ''} onChange={(event) => hands.onIntent!(book, event.target.value)}>
               <option value="">Not set</option>
               {INTENTS.map((item) => (

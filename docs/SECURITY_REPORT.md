@@ -43,6 +43,16 @@ it was looked up in the live project without changing anything. **Live** means i
 | 18  | Low      | Limits were kept per server instance only.                                                                                                                  | Cloudflare rate limiting, and limits kept in the database for sign-in and guests.                                                                                                                                                | Test; Database. Live: 60 of 80 quick requests from one address refused  |
 | 19  | Low      | Limits counted each IPv6 address, so one connection could get past them by changing address.                                                                | IPv6 is counted by its network (/64), however the address is written, in every limit.                                                                                                                                            | Test `workerSecurity`                                                   |
 
+### Added December 29, 2026
+
+- Noema asks each person to confirm they are 18 or over before first use. This is their own statement, not a check.
+- "Share notes" starts off for everyone; an earlier "on" is not carried over.
+- A note edited on two devices is never overwritten: updates are conditional on the version read, and both texts are kept.
+  Tests: `noteSync.test.ts`.
+- A book's file leaves the device only after the same bytes were read back from the person's own storage. Tests:
+  `availability.test.ts`.
+- Note versions and drafts stay on the device, in the profile's own database, and go with "Delete data on this device".
+
 ## Checked on the live site
 
 - The headers are sent, and the privacy page is the new one.
