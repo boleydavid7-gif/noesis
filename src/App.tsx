@@ -139,7 +139,8 @@ import { ReviewPage } from './ReviewPage'
 import { SettingsPage } from './SettingsPage'
 import { Onboarding, readIntroStep, saveIntroStep } from './Onboarding'
 import { PlusPanel } from './Plus'
-import { noemaUsed, refreshPlus, usePlus, type PlusStatus } from './lib/plus'
+import { noemaUsed, refreshPlus, useNoemaHere, usePlus, type PlusStatus } from './lib/plus'
+import { NOT_HERE } from './noemaRegion'
 import type { SettingsSectionId } from './settings/sections'
 import { Group, Row, Toggle } from './settings/controls'
 import { ContextSidebar } from './ContextSidebar'
@@ -463,6 +464,7 @@ function App() {
   const [noteDraft, setNoteDraft] = useState<NoteDraft>({ title: '', body: '', source: '', kind: 'note' })
   const [authUser, setAuthUser] = useState<User | null>(null)
   const plusStatus = usePlus()
+  const hasNoema = plusStatus.noemaHere
   useEffect(() => {
     void refreshPlus()
   }, [authUser?.id])
@@ -606,7 +608,17 @@ function App() {
       { id: 'go-explore', label: 'Explore', group: 'Go to', keywords: 'find free books search', run: go('Explore') },
       { id: 'go-settings', label: 'Settings', group: 'Go to', run: () => openSettings('account') },
       { id: 'do-note', label: 'Add a note', group: 'Do', keywords: 'capture write', run: () => openNotePanel() },
-      { id: 'do-noema', label: 'Ask Noema', group: 'Do', keywords: 'ai help', run: () => openNoemaPanel() },
+      ...(hasNoema
+        ? [
+            {
+              id: 'do-noema',
+              label: 'Ask Noema',
+              group: 'Do' as const,
+              keywords: 'ai help',
+              run: () => openNoemaPanel(),
+            },
+          ]
+        : []),
       {
         id: 'do-import',
         label: 'Add books',
@@ -1325,7 +1337,7 @@ function App() {
       return
     }
     if (label === 'Ask Noema') {
-      setOverlay('noema')
+      openNoemaPanel()
       return
     }
     setActiveNav(label)
@@ -1372,6 +1384,7 @@ function App() {
   // "Where was I?": a spoiler-free recap of what's been read so far.
   async function recap(book: LibraryBook | null) {
     if (!book) return
+    if (!hasNoema) return showNotice(NOT_HERE)
     setNoemaUseContext(true)
     openNoemaPanel(RECAP_QUESTION)
     setTutorBusy(true)
@@ -1451,6 +1464,7 @@ function App() {
     setActiveNav('Read')
   }
   async function askAboutHits(question: string, hits: LibraryHit[]) {
+    if (!hasNoema) return showNotice(NOT_HERE)
     const extra = hits
       .slice(0, 6)
       .map((hit) => `From “${hit.title}” by ${hit.author}:\n${hit.text.slice(0, 900)}`)
@@ -1532,6 +1546,7 @@ function App() {
     setOverlay('brain')
   }
   function openNoemaPanel(seed = '', context?: ReaderTutorContext) {
+    if (!hasNoema) return showNotice(NOT_HERE)
     setTutorPrompt(seed)
     setTutorContext(context ?? null)
     setTutorReply('')
@@ -2747,7 +2762,7 @@ function App() {
           <CurrentBook
             book={current}
             onOpen={() => openSavedBook(current)}
-            onRecap={current.format === 'epub' ? () => void recap(current) : undefined}
+            onRecap={hasNoema && current.format === 'epub' ? () => void recap(current) : undefined}
             onNote={() => openNotePanel('', 'note')}
           />
         ) : null}
@@ -3171,10 +3186,14 @@ function App() {
               setPaths(next)
               writePaths(next)
             }}
-            onAsk={(prompt) => {
-              openNoemaPanel(prompt)
-              void askNoema(prompt)
-            }}
+            onAsk={
+              hasNoema
+                ? (prompt) => {
+                    openNoemaPanel(prompt)
+                    void askNoema(prompt)
+                  }
+                : undefined
+            }
             onNote={openTopicNote}
             onNotice={showNotice}
             onEdit={editSubject}
@@ -4070,14 +4089,16 @@ function App() {
             >
               <NotebookPen size={17} />
             </button>
-            <button
-              className="icon-button compact-tool-button"
-              onClick={() => openNoemaPanel()}
-              aria-label="Ask Noema"
-              title="Ask Noema"
-            >
-              <NoemaIcon size={17} />
-            </button>
+            {hasNoema ? (
+              <button
+                className="icon-button compact-tool-button"
+                onClick={() => openNoemaPanel()}
+                aria-label="Ask Noema"
+                title="Ask Noema"
+              >
+                <NoemaIcon size={17} />
+              </button>
+            ) : null}
             <button
               className="icon-button compact-tool-button"
               onClick={() => setCommandOpen(true)}
@@ -4138,10 +4159,12 @@ function App() {
             <Brain size={17} />
             <span>Second Brain</span>
           </button>
-          <button onClick={() => openNoemaPanel()}>
-            <NoemaIcon size={17} />
-            <span>Noema</span>
-          </button>
+          {hasNoema ? (
+            <button onClick={() => openNoemaPanel()}>
+              <NoemaIcon size={17} />
+              <span>Noema</span>
+            </button>
+          ) : null}
         </nav>
         <input
           ref={fileInput}
@@ -4579,7 +4602,7 @@ function App() {
           onWeatherChange={updateWeather}
           onOpenWeather={() => setUtilityOverlay('weather')}
           onAddNote={() => openNotePanel()}
-          onAskNoema={() => openNoemaPanel()}
+          onAskNoema={hasNoema ? () => openNoemaPanel() : undefined}
         />
       ) : null}
       {introStep !== null ? (
@@ -4627,6 +4650,7 @@ function LibraryDeepSearch({
 }) {
   const [step, setStep] = useState('')
   const [hits, setHits] = useState<LibraryHit[] | null>(null)
+  const hasNoema = useNoemaHere()
   const [busy, setBusy] = useState(false)
   const searchable = books.filter((book) => book.format === 'epub')
   if (searchable.length === 0) return null
@@ -4665,9 +4689,11 @@ function LibraryDeepSearch({
                 </li>
               ))}
             </ul>
-            <button className="text-button" onClick={() => onAsk(query.trim(), hits)}>
-              <NoemaIcon size={13} /> Ask Noema about these passages
-            </button>
+            {hasNoema ? (
+              <button className="text-button" onClick={() => onAsk(query.trim(), hits)}>
+                <NoemaIcon size={13} /> Ask Noema about these passages
+              </button>
+            ) : null}
           </>
         )
       ) : null}

@@ -1,4 +1,5 @@
 import { store } from './lib/profile'
+import { useNoemaHere } from './lib/plus'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
@@ -182,7 +183,10 @@ export function Onboarding({
   const [back, setBack] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
-  const go = (next: number) => {
+  const hasNoema = useNoemaHere()
+  const go = (to: number) => {
+    // Plus is more of Noema: its page is passed over where Noema is not offered.
+    const next = !hasNoema && to === PLUS ? to + (to < step ? -1 : 1) : to
     if (next >= INTRO_STEPS) return finish()
     const clamped = Math.max(0, next)
     setBack(clamped < step)
@@ -235,9 +239,11 @@ export function Onboarding({
           <span />
         )}
         <div className="intro-dots" role="img" aria-label={`Step ${step + 1} of ${INTRO_STEPS}`}>
-          {Array.from({ length: INTRO_STEPS }, (_, index) => (
-            <span key={index} className={index === step ? 'intro-dot intro-dot-on' : 'intro-dot'} />
-          ))}
+          {Array.from({ length: INTRO_STEPS }, (_, index) =>
+            index === PLUS && !hasNoema ? null : (
+              <span key={index} className={index === step ? 'intro-dot intro-dot-on' : 'intro-dot'} />
+            ),
+          )}
         </div>
         {step < STORAGE ? (
           <button className="intro-skip" onClick={finish}>
@@ -272,7 +278,7 @@ export function Onboarding({
               <p className="intro-lead">{page.lead}</p>
               {page.rows ? (
                 <ul className="intro-rows">
-                  {page.rows.map((row) => (
+                  {page.rows.filter((row) => hasNoema || row.title !== 'Noema').map((row) => (
                     <li key={row.title}>
                       <span className={`intro-tile intro-tile-${row.tone}`} aria-hidden="true">
                         <row.icon size={19} strokeWidth={2.2} />

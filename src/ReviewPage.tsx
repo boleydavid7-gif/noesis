@@ -1,7 +1,7 @@
 import { noemaHeaders } from './lib/noemaAccess'
 import { tap } from './lib/device'
 import { useEffect, useMemo, useState } from 'react'
-import { noemaUsed } from './lib/plus'
+import { noemaUsed, useNoemaHere } from './lib/plus'
 import { markRemoved } from './lib/tombstones'
 import type { BrainNote } from './lib/knowledge'
 import {
@@ -43,6 +43,7 @@ export function ReviewPage({
 }) {
   const [cards, setCards] = useState<ReviewCard[]>(() => readReviewCards())
   const [revealed, setRevealed] = useState(false)
+  const hasNoema = useNoemaHere()
   const [drafting, setDrafting] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Drafts | null>(null)
   // `now` is captured when cards change so the due queue is stable while studying.
@@ -145,7 +146,9 @@ export function ReviewPage({
         ) : (
           <div className="empty-state">
             {cards.length === 0
-              ? 'No review cards yet. Draft questions from one of your notes below.'
+              ? hasNoema
+                ? 'No review cards yet. Draft questions from one of your notes below.'
+                : 'No review cards yet.'
               : upcoming
                 ? `All caught up. Next card is due ${whenDue(upcoming)}.`
                 : 'All caught up.'}
@@ -153,89 +156,91 @@ export function ReviewPage({
         )}
       </section>
 
-      <section className="panel-card review-sources">
-        <h3>Make cards from your notes</h3>
-        {sources.length === 0 ? (
-          <div className="empty-state">Save a longer note to draft questions from it.</div>
-        ) : (
-          sources.map((note) => (
-            <div className="review-source" key={note.id}>
-              <div>
-                <strong>{note.title}</strong>
-                {note.bookTitle ? <span> · {note.bookTitle}</span> : null}
-                <p>{note.body.length > 220 ? `${note.body.slice(0, 220)}…` : note.body}</p>
-                {(() => {
-                  const made = cards.filter((card) => card.noteId === note.id).length
-                  return made ? <small>{made === 1 ? '1 card' : `${made} cards`}</small> : null
-                })()}
-              </div>
-              <button className="secondary-button" disabled={drafting !== null} onClick={() => void draftFor(note)}>
-                {drafting === note.id ? 'Drafting…' : 'Draft questions'}
-              </button>
-              {drafts?.noteId === note.id ? (
-                <div className="review-drafts">
-                  {drafts.cards.map((card, index) => (
-                    <div className="review-draft" key={index}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={card.keep}
+      {hasNoema ? (
+        <section className="panel-card review-sources">
+          <h3>Make cards from your notes</h3>
+          {sources.length === 0 ? (
+            <div className="empty-state">Save a longer note to draft questions from it.</div>
+          ) : (
+            sources.map((note) => (
+              <div className="review-source" key={note.id}>
+                <div>
+                  <strong>{note.title}</strong>
+                  {note.bookTitle ? <span> · {note.bookTitle}</span> : null}
+                  <p>{note.body.length > 220 ? `${note.body.slice(0, 220)}…` : note.body}</p>
+                  {(() => {
+                    const made = cards.filter((card) => card.noteId === note.id).length
+                    return made ? <small>{made === 1 ? '1 card' : `${made} cards`}</small> : null
+                  })()}
+                </div>
+                <button className="secondary-button" disabled={drafting !== null} onClick={() => void draftFor(note)}>
+                  {drafting === note.id ? 'Drafting…' : 'Draft questions'}
+                </button>
+                {drafts?.noteId === note.id ? (
+                  <div className="review-drafts">
+                    {drafts.cards.map((card, index) => (
+                      <div className="review-draft" key={index}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={card.keep}
+                            onChange={(event) =>
+                              setDrafts({
+                                ...drafts,
+                                cards: drafts.cards.map((item, i) =>
+                                  i === index ? { ...item, keep: event.target.checked } : item,
+                                ),
+                              })
+                            }
+                          />
+                          <span>Keep</span>
+                        </label>
+                        <textarea
+                          value={card.question}
+                          aria-label="Question"
                           onChange={(event) =>
                             setDrafts({
                               ...drafts,
                               cards: drafts.cards.map((item, i) =>
-                                i === index ? { ...item, keep: event.target.checked } : item,
+                                i === index ? { ...item, question: event.target.value } : item,
                               ),
                             })
                           }
                         />
-                        <span>Keep</span>
-                      </label>
-                      <textarea
-                        value={card.question}
-                        aria-label="Question"
-                        onChange={(event) =>
-                          setDrafts({
-                            ...drafts,
-                            cards: drafts.cards.map((item, i) =>
-                              i === index ? { ...item, question: event.target.value } : item,
-                            ),
-                          })
-                        }
-                      />
-                      <textarea
-                        value={card.answer}
-                        aria-label="Answer"
-                        onChange={(event) =>
-                          setDrafts({
-                            ...drafts,
-                            cards: drafts.cards.map((item, i) =>
-                              i === index ? { ...item, answer: event.target.value } : item,
-                            ),
-                          })
-                        }
-                      />
+                        <textarea
+                          value={card.answer}
+                          aria-label="Answer"
+                          onChange={(event) =>
+                            setDrafts({
+                              ...drafts,
+                              cards: drafts.cards.map((item, i) =>
+                                i === index ? { ...item, answer: event.target.value } : item,
+                              ),
+                            })
+                          }
+                        />
+                      </div>
+                    ))}
+                    <div className="review-ratings">
+                      <button
+                        className="primary-button"
+                        onClick={approve}
+                        disabled={!drafts.cards.some((card) => card.keep)}
+                      >
+                        Add {drafts.cards.filter((card) => card.keep).length}{' '}
+                        {drafts.cards.filter((card) => card.keep).length === 1 ? 'card' : 'cards'}
+                      </button>
+                      <button className="secondary-button" onClick={() => setDrafts(null)}>
+                        Discard
+                      </button>
                     </div>
-                  ))}
-                  <div className="review-ratings">
-                    <button
-                      className="primary-button"
-                      onClick={approve}
-                      disabled={!drafts.cards.some((card) => card.keep)}
-                    >
-                      Add {drafts.cards.filter((card) => card.keep).length}{' '}
-                      {drafts.cards.filter((card) => card.keep).length === 1 ? 'card' : 'cards'}
-                    </button>
-                    <button className="secondary-button" onClick={() => setDrafts(null)}>
-                      Discard
-                    </button>
                   </div>
-                </div>
-              ) : null}
-            </div>
-          ))
-        )}
-      </section>
+                ) : null}
+              </div>
+            ))
+          )}
+        </section>
+      ) : null}
 
       {cards.length > 0 ? (
         <section className="panel-card review-all">

@@ -7,6 +7,7 @@
 // the count cannot be checked, for any reason, Noema is not asked.
 
 import { addressKey, reply, sameSecret, hmacHex, serviceRole, takeRate, type SafeEnv } from './workerSafe'
+import { noemaOffered } from './noemaRegion'
 
 export type PlusEnv = SafeEnv & {
   VITE_SUPABASE_PUBLISHABLE_KEY?: string
@@ -221,6 +222,7 @@ async function status(request: Request, env: PlusEnv, fetcher: Fetcher): Promise
     prices: { month: PLANS.month.label, year: PLANS.year.label },
     free: NOEMA_FREE,
     included: NOEMA_PLUS,
+    noemaHere: noemaOffered(request),
   }
   const person = await personFrom(request, env, fetcher)
   if (!person) return reply({ ...base, signedIn: false })
@@ -266,6 +268,8 @@ export const PLUS_APP = 'noesis-plus'
 
 /** POST /api/plus/checkout {plan}: a Stripe Checkout page for a subscription, the first 7 days free once. */
 async function checkout(request: Request, env: PlusEnv, fetcher: Fetcher): Promise<Response> {
+  // Plus is more of Noema, so it is not sold where Noema is not offered. Managing and canceling stay open.
+  if (!noemaOffered(request)) return reply({ error: 'Noesis Plus isn’t available in your region.' }, 451)
   if (!paymentsReady(env)) return reply({ error: 'Subscriptions aren’t available yet.' }, 503)
   const body = (await request.json().catch(() => ({}))) as { plan?: string }
   const plan = body.plan === 'month' || body.plan === 'year' ? body.plan : null

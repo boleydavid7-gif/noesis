@@ -37,6 +37,7 @@ import {
   type PickType,
 } from './lib/subjects'
 import { cleanDoors } from './lib/rabbitHole'
+import { NOT_HERE, PLACE_HEADER, countryOf, noemaOffered } from './noemaRegion'
 
 type Env = {
   ASSETS: { fetch(request: Request): Promise<Response> }
@@ -251,7 +252,7 @@ async function generate(
   }
 }
 
-// Every AI route: rate limit, a session Supabase vouches for (an account, or a guest who chose to use Noema), and one
+// Every AI route: a country where Noema is offered, rate limit, a session Supabase vouches for (an account, or a guest who chose to use Noema), and one
 // use of the month's allowance. Whatever cannot be checked is refused, since the request after this costs money.
 async function guardAi(
   request: Request,
@@ -262,6 +263,7 @@ async function guardAi(
   signIn: string,
   known?: { person: Person | null; paid: boolean },
 ): Promise<Response | null> {
+  if (!noemaOffered(request)) return json({ ok: false, error: NOT_HERE }, 451)
   if (rateLimited(request, route, limit) || (await overLimit(env.STRICT_LIMIT, request, route)))
     return json({ ok: false, error: busy }, 429)
   const person = known ? known.person : await personFrom(request, env)
@@ -2151,6 +2153,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     return json({
       ok: true,
       geminiConfigured: Boolean(env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim()),
+      noemaHere: noemaOffered(request),
     })
   }
   if (url.pathname === '/api/models' && request.method === 'GET') {
@@ -2258,7 +2261,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
     // A form on another site can only send types like text/plain; JSON has to be asked for.
     if (bytes.byteLength > 0 && !/^application\/json\b/i.test(type))
       return sealAnswer(json({ ok: false, error: 'Send JSON.' }, 415), request)
-    checked = new Request(request.url, { method: 'POST', headers: request.headers, body: bytes })
+    // A rebuilt request loses Cloudflare's details, so the country goes along in a header of the Worker's own. What the
+    // caller sent under that name is replaced.
+    const headers = new Headers(request.headers)
+    headers.set(PLACE_HEADER, countryOf(request))
+    checked = new Request(request.url, { method: 'POST', headers, body: bytes })
   } else if (request.method !== 'GET') {
     return sealAnswer(json({ ok: false, error: 'Method not allowed.' }, 405), request)
   }

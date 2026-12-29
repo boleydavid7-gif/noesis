@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { managePlus, perMonth, shortDate, startPlus, usePlus } from './lib/plus'
 import type { PlanId } from './workerPlus'
+import { NOT_HERE } from './noemaRegion'
 import './plus.css'
 
 /**
@@ -37,7 +38,11 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
             {plus.endsAtPeriodEnd ? `Ends ${shortDate(plus.renews)}` : `Renews ${shortDate(plus.renews)}`}
           </p>
         ) : null}
-        {use ? <Usage used={use.used} limit={use.limit} resets={use.resets} /> : null}
+        {!status.noemaHere ? (
+          <p className="plus-line">{NOT_HERE}</p>
+        ) : use ? (
+          <Usage used={use.used} limit={use.limit} resets={use.resets} />
+        ) : null}
         {plus.status === 'owner' ? null : (
           <button
             type="button"
@@ -56,6 +61,8 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
       </div>
     )
   }
+
+  if (!status.noemaHere) return <p className="plus-fine">Noesis Plus isn’t available in your region.</p>
 
   const price = status.prices[plan]
   const start = async () => {

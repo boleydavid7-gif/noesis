@@ -336,3 +336,6 @@ and a Wrangler dry run. The live health endpoint is
   suggestions by shared words, and "Link these notes" makes one real.
 - Sync joins what comes back to what is kept now (`writeSyncedBooks`, `takeCloudNotes`), so a change made while it ran
   is not lost.
+- Noema's countries (`src/noemaRegion.ts`): not offered in the EEA, Switzerland or the UK, since the unpaid Gemini service
+  may not be. The Worker decides (`guardAi`, Plus checkout: 451), from `request.cf.country`; `/api/plus` says `noemaHere`
+  and `useNoemaHere` hides what asks Noema. A new Noema route must go through `guardAi`, a new button through the hook.

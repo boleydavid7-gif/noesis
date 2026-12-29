@@ -3,6 +3,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { authHeaders } from './auth'
+import { store } from './profile'
 import { NOEMA_FREE, NOEMA_PLUS, PLANS, TRIAL_DAYS, type PlanId } from '../workerPlus'
 
 export type PlusStatus = {
@@ -11,6 +12,8 @@ export type PlusStatus = {
   prices: { month: string; year: string }
   free: number
   included: number
+  /** Whether Noema is offered where the person is (noemaRegion.ts). The server decides; this hides what it refuses. */
+  noemaHere: boolean
   signedIn: boolean
   plus: { plan: PlanId | null; status?: string; renews: string | null; endsAtPeriodEnd: boolean } | null
   noema: { used: number; limit: number; resets: string } | null
@@ -23,12 +26,23 @@ export const FALLBACK: PlusStatus = {
   prices: { month: PLANS.month.label, year: PLANS.year.label },
   free: NOEMA_FREE,
   included: NOEMA_PLUS,
+  noemaHere: true,
   signedIn: false,
   plus: null,
   noema: null,
 }
 
-let current: PlusStatus = FALLBACK
+// The last answer about the place, so the buttons do not show for a moment at every start.
+const HERE_KEY = 'noesis:noema-here:v1'
+function lastHere(): boolean {
+  try {
+    return store.getItem(HERE_KEY) !== 'no'
+  } catch {
+    return true
+  }
+}
+
+let current: PlusStatus = { ...FALLBACK, noemaHere: lastHere() }
 let started = false
 const listeners = new Set<() => void>()
 
@@ -40,7 +54,10 @@ function set(next: PlusStatus) {
 export async function refreshPlus(): Promise<PlusStatus> {
   try {
     const response = await fetch('/api/plus', { headers: await authHeaders(), cache: 'no-store' })
-    if (response.ok) set({ ...FALLBACK, ...((await response.json()) as Partial<PlusStatus>) })
+    if (response.ok) {
+      set({ ...FALLBACK, ...((await response.json()) as Partial<PlusStatus>) })
+      store.setItem(HERE_KEY, current.noemaHere ? 'yes' : 'no')
+    }
   } catch {
     // Offline: keep what was known.
   }
@@ -62,6 +79,12 @@ function subscribe(listener: () => void) {
 export function usePlus(): PlusStatus {
   return useSyncExternalStore(subscribe, () => current)
 }
+
+/** Whether to show what asks Noema. */
+export function useNoemaHere(): boolean {
+  return usePlus().noemaHere
+}
+export const noemaHere = () => current.noemaHere
 
 /** After a Noema answer (or a refusal), the count shown is read again. */
 export function noemaUsed(): void {
