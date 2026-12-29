@@ -7,6 +7,7 @@ import 'pdfjs-dist/web/pdf_viewer.css'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { HIGHLIGHT_COLORS, type BrainNoteLocation, type HighlightColor } from './lib/knowledge'
 import { findInPages, type PdfRect } from './lib/pdfMarks'
+import { useNoemaHere } from './lib/plus'
 
 export type PdfHighlight = { id: string; color: HighlightColor; page: number; rects: PdfRect[] }
 
@@ -35,6 +36,7 @@ type Props = {
 type Size = { width: number; height: number }
 
 export function PdfReader(props: Props) {
+  const hasNoema = useNoemaHere()
   const { data, book, highlights, startPage, jumpPage, theme, onPage } = props
   const scroller = useRef<HTMLDivElement>(null)
   const pageEls = useRef<Array<HTMLDivElement | null>>([])
@@ -431,14 +433,16 @@ export function PdfReader(props: Props) {
                 >
                   Keep as a note
                 </button>
-                <button
-                  className="text-button"
-                  onClick={() =>
-                    props.onAsk(scan.text ?? '', locationFor({ text: scan.text ?? '', page: scan.page, rects: [] }))
-                  }
-                >
-                  Ask Noema
-                </button>
+                {hasNoema ? (
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      props.onAsk(scan.text ?? '', locationFor({ text: scan.text ?? '', page: scan.page, rects: [] }))
+                    }
+                  >
+                    Ask Noema
+                  </button>
+                ) : null}
                 <button className="text-button" onClick={() => void navigator.clipboard?.writeText(scan.text ?? '')}>
                   Copy
                 </button>
@@ -526,15 +530,17 @@ export function PdfReader(props: Props) {
               >
                 Note
               </button>
-              <button
-                className="reader-pick-action"
-                onClick={() => {
-                  props.onAsk(pick.text, locationFor(pick))
-                  clearPick()
-                }}
-              >
-                Ask Noema
-              </button>
+              {hasNoema ? (
+                <button
+                  className="reader-pick-action"
+                  onClick={() => {
+                    props.onAsk(pick.text, locationFor(pick))
+                    clearPick()
+                  }}
+                >
+                  Ask Noema
+                </button>
+              ) : null}
             </>
           )}
           <button className="reader-pick-action" onClick={clearPick} aria-label="Dismiss">

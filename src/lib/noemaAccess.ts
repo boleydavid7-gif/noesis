@@ -4,8 +4,10 @@
 
 import { authHeaders, getCurrentSession, startGuestSession } from './auth'
 import { ask as askPerson, type Question } from './ask'
+import { noemaHere } from './plus'
 import { store } from './profile'
 import { readSettings } from './settings'
+import { NOT_HERE } from '../noemaRegion'
 
 const ADULT_KEY = 'noesis:noema-adult:v1'
 
@@ -14,7 +16,11 @@ const SENT =
   'Google may use it to improve its products, and people may read it, so leave out anything private.'
 const GUEST = 'As a guest, an anonymous session counts your free questions. Nothing is added to an online account.'
 
-export const GUEST_QUESTION: Question = { title: 'Use Noema as a guest?', body: `${SENT}\n\n${GUEST}`, confirm: 'Continue' }
+export const GUEST_QUESTION: Question = {
+  title: 'Use Noema as a guest?',
+  body: `${SENT}\n\n${GUEST}`,
+  confirm: 'Continue',
+}
 
 export const adultQuestion = (guest: boolean): Question => ({
   title: 'Are you 18 or over?',
@@ -31,6 +37,7 @@ export class NoemaNotAllowed extends Error {}
 export async function noemaHeaders(
   ask: (question: Question) => boolean | Promise<boolean> = askPerson,
 ): Promise<Record<string, string>> {
+  if (!noemaHere()) throw new NoemaNotAllowed(NOT_HERE)
   if (!readSettings().ai.enabled) throw new NoemaNotAllowed('Noema is off. Turn it on in Settings.')
   const guest = !(await getCurrentSession().catch(() => null))
   if (!saidAdult()) {

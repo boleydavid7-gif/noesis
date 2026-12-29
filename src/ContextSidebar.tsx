@@ -64,7 +64,8 @@ type Props = {
   onWeatherChange: (settings: WeatherSettings) => void
   onOpenWeather: () => void
   onAddNote: () => void
-  onAskNoema: () => void
+  /** Left out where Noema is not offered. */
+  onAskNoema?: () => void
 }
 
 export function ContextSidebar(props: Props) {
@@ -275,10 +276,12 @@ export function ContextSidebar(props: Props) {
             <FileText size={18} />
             <strong>Add Note</strong>
           </button>
-          <button onClick={props.onAskNoema}>
-            <Lightbulb size={18} />
-            <strong>Ask Noema</strong>
-          </button>
+          {props.onAskNoema ? (
+            <button onClick={props.onAskNoema}>
+              <Lightbulb size={18} />
+              <strong>Ask Noema</strong>
+            </button>
+          ) : null}
         </div>
       </section>
     </aside>

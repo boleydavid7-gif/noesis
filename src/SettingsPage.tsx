@@ -671,13 +671,13 @@ function LibrarySection({
 }
 
 function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
-  const [status, setStatus] = useState<'checking' | 'ready' | 'missing' | 'offline'>('checking')
+  const [status, setStatus] = useState<'checking' | 'ready' | 'missing' | 'elsewhere' | 'offline'>('checking')
   useEffect(() => {
     let canceled = false
     void fetch('/api/health', { cache: 'no-store' })
-      .then((response) => response.json() as Promise<{ geminiConfigured?: boolean }>)
+      .then((response) => response.json() as Promise<{ geminiConfigured?: boolean; noemaHere?: boolean }>)
       .then((body) => {
-        if (!canceled) setStatus(body.geminiConfigured ? 'ready' : 'missing')
+        if (!canceled) setStatus(body.noemaHere === false ? 'elsewhere' : body.geminiConfigured ? 'ready' : 'missing')
       })
       .catch(() => {
         if (!canceled) setStatus('offline')
@@ -699,7 +699,9 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
                 ? undefined
                 : status === 'missing'
                   ? 'Noema is not configured on this server yet.'
-                  : 'Could not reach the server.'
+                  : status === 'elsewhere'
+                    ? 'Not available in the European Economic Area, Switzerland or the United Kingdom.'
+                    : 'Could not reach the server.'
           }
         >
           <span className={`setting-pill${status === 'ready' ? ' setting-pill-good' : ''}`}>

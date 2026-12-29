@@ -32,7 +32,8 @@ import { HomeSection, TaskRow } from './Home'
 import { FreeCopyFinder } from './FreeCopyFinder'
 import { AtYourLibrary } from './PublicLibrary'
 import type { LibraryBook } from './lib/library'
-import { noemaUsed } from './lib/plus'
+import { noemaUsed, useNoemaHere } from './lib/plus'
+import { NOT_HERE } from './noemaRegion'
 import { newCard, readReviewCards, writeReviewCards, type DraftCard } from './lib/review'
 import { AuthRequiredError, requestDoors, requestSubject, requestSumUp } from './lib/pathClient'
 import type { LearningPath } from './lib/pathPlan'
@@ -118,6 +119,7 @@ export function SubjectStarter({
   onSignIn: () => void
 }) {
   const [words, setWords] = useState('')
+  const hasNoema = useNoemaHere()
   const field = useRef<HTMLTextAreaElement | null>(null)
   useEffect(() => {
     if (from) field.current?.focus()
@@ -164,7 +166,9 @@ export function SubjectStarter({
             <ArrowDown size={15} /> Fall in
           </button>
         </div>
-        {!signedIn ? (
+        {!hasNoema ? (
+          <p className="hole-signin">{NOT_HERE} You can still answer questions in your own words.</p>
+        ) : !signedIn ? (
           <p className="hole-signin">
             Answers need an account.{' '}
             <button type="button" className="text-button" onClick={onSignIn}>
@@ -480,6 +484,7 @@ function HoleMapView({
 }) {
   const counts = holeCounts(subject)
   const resume = lastOpen(subject) ?? firstQuestion(subject)
+  const hasNoema = useNoemaHere()
   const [mapping, setMapping] = useState(false)
   async function share() {
     try {
@@ -543,7 +548,7 @@ function HoleMapView({
               Climb out
             </button>
           ) : null}
-          {!subject.grounded ? (
+          {hasNoema && !subject.grounded ? (
             <button className="text-button" onClick={() => void mapGround()} disabled={mapping}>
               <MapIcon size={14} /> {mapping ? 'Mapping…' : 'Map the ground'}
             </button>
@@ -752,6 +757,7 @@ function QuestionPage({
   const [own, setOwn] = useState('')
   const [kind, setKind] = useState<'all' | PickType>('all')
   const [moreDoors, setMoreDoors] = useState(false)
+  const hasNoema = useNoemaHere()
   const [reading, setReading] = useState<Pick | null>(null)
   const latest = useRef({ subject, question })
   latest.current = { subject, question }
@@ -781,7 +787,7 @@ function QuestionPage({
   // with its reading list on the same ticket).
   useEffect(() => {
     onSave(markVisited(subject, question.id))
-    if (!question.short && !isExploring(question.id)) explore()
+    if (hasNoema && !question.short && !isExploring(question.id)) explore()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -911,6 +917,8 @@ function QuestionPage({
                   <span className="skeleton" />
                   <span className="skeleton" />
                 </div>
+              ) : !hasNoema ? (
+                <p>{NOT_HERE}</p>
               ) : failure ? (
                 <p className="weather-error">
                   {failure}{' '}
@@ -1055,7 +1063,7 @@ function QuestionPage({
               </button>
             </form>
             <div className="subject-actions">
-              {doors.length && !loading ? (
+              {hasNoema && doors.length && !loading ? (
                 <button className="text-button" onClick={() => void fetchDoors()} disabled={moreDoors}>
                   {moreDoors ? 'Finding…' : 'More doors'}
                 </button>
@@ -1184,6 +1192,7 @@ function ClimbOut({
   const visited = sinceSurfaced(subject)
   const [stuck, setStuck] = useState('')
   const [drafts, setDrafts] = useState<Array<DraftCard & { keep: boolean }> | null>(null)
+  const hasNoema = useNoemaHere()
   const [drafting, setDrafting] = useState(false)
   const [error, setError] = useState('')
   const passage = recallPassage(subject, visited)
@@ -1253,7 +1262,7 @@ function ClimbOut({
           What stuck?
           <textarea rows={2} value={stuck} onChange={(event) => setStuck(event.target.value)} maxLength={300} />
         </label>
-        {passage ? (
+        {passage && hasNoema ? (
           <div className="hole-climb-cards">
             <h4>Keep it</h4>
             {drafts ? (
@@ -1317,6 +1326,7 @@ function FoundPage({
   const found = foundIn(subject)
   const explained = subject.questions.filter(isExplained)
   const [draft, setDraft] = useState<string | null>(null)
+  const hasNoema = useNoemaHere()
   const [drafting, setDrafting] = useState(false)
   async function sumUp() {
     setDrafting(true)
@@ -1347,7 +1357,7 @@ function FoundPage({
   return (
     <div className="hole-found">
       <div className="subject-actions hole-found-tools">
-        {explained.length >= 2 && draft === null ? (
+        {hasNoema && explained.length >= 2 && draft === null ? (
           <button className="secondary-button" onClick={() => void sumUp()} disabled={drafting}>
             <Pencil size={13} /> {drafting ? 'Drafting…' : subject.summary ? 'Sum it up again' : 'Sum it up'}
           </button>

@@ -72,6 +72,7 @@ import { customFontCss } from './lib/customFont'
 import { autoScrollPixelsPerSecond, pageScroll, tapZone } from './lib/readerControls'
 import { parsePdfLocation } from './lib/pdfMarks'
 import { FONT_STACKS, READER_COLORS, type ReaderTheme, type Settings } from './lib/settings'
+import { useNoemaHere } from './lib/plus'
 
 type Note = BrainNote
 type SearchHit = { cfi: string; excerpt: string; chapter: string }
@@ -358,6 +359,7 @@ export function Reader({
   onOwnLook?: (on: boolean) => void
   initialLocation?: BrainNoteLocation | null
 }) {
+  const hasNoema = useNoemaHere()
   const frame = useRef<HTMLDivElement>(null)
   const rendition =
     useRef<Awaited<ReturnType<typeof openEpub>>['renderTo'] extends (...args: never[]) => infer R ? R : never>(null)
@@ -1624,7 +1626,7 @@ export function Reader({
               aria-label={toolsOpen ? 'Hide reading tools' : 'Show reading tools'}
               aria-pressed={toolsOpen}
               aria-controls="reader-context-panel"
-              title="Notes and Noema beside the page"
+              title={hasNoema ? 'Notes and Noema beside the page' : 'Notes beside the page'}
             >
               <PanelRight size={16} />
             </button>
@@ -1633,7 +1635,7 @@ export function Reader({
               onClick={() => setMoreOpen((value) => !value)}
               aria-label="More reading tools"
               aria-expanded={moreOpen}
-              title="Define a word, page controls, background sound, recap"
+              title={`Define a word, page controls, background sound${hasNoema ? ', recap' : ''}`}
             >
               <MoreHorizontal size={16} />
             </button>
@@ -1798,7 +1800,7 @@ export function Reader({
                     ) : null}
                   </span>
                 ) : null}
-                {book.format === 'epub' ? (
+                {book.format === 'epub' && hasNoema ? (
                   <button className="icon-button" onClick={onRecap} aria-label="Recap" title="Recap">
                     <History size={16} />
                   </button>
@@ -1954,7 +1956,13 @@ export function Reader({
           </div>
         ) : null}
       </div>
-      <div className={'reader-workspace-grid' + (!toolsOpen ? ' reader-rail-off' : '') + (!contentsOpen || book.format !== 'epub' ? ' reader-contents-off' : '')}>
+      <div
+        className={
+          'reader-workspace-grid' +
+          (!toolsOpen ? ' reader-rail-off' : '') +
+          (!contentsOpen || book.format !== 'epub' ? ' reader-contents-off' : '')
+        }
+      >
         <aside id="reader-contents-panel" className="reader-chapter-rail" aria-label="Book contents">
           <div className="reader-rail-book">
             <BookCover book={book} compact />
@@ -2034,11 +2042,11 @@ export function Reader({
               </div>
             </div>
           ) : null}
-          {(external || book.format === 'pdf') && !limitSeen ? (
+          {(external || (book.format === 'pdf' && hasNoema)) && !limitSeen ? (
             <div className="reader-source-note" role="note">
               <span>
                 {external
-                  ? `Shown from ${book.sourceName || 'another site'}. Noesis can open it but cannot see its text, page or highlights, so progress is not tracked and Noema can use only what you select or paste.`
+                  ? `Shown from ${book.sourceName || 'another site'}. Noesis can open it but cannot see its text, page or highlights, so progress is not tracked${hasNoema ? ' and Noema can use only what you select or paste' : ''}.`
                   : 'Select a passage and ask Noema, and it will use that passage. Noema does not read the rest of a PDF.'}
               </span>
               <button className="icon-button tiny" onClick={() => setLimitSeen(true)} aria-label="Dismiss">
@@ -2170,15 +2178,17 @@ export function Reader({
                       <Copy size={15} /> Copy
                     </button>
                   ) : null}
-                  <button
-                    className="reader-pick-action"
-                    onClick={() => {
-                      onAsk('Explain the selected passage', { ...pick.location, selectedText: pick.text })
-                      finishPick()
-                    }}
-                  >
-                    <NoemaIcon size={15} /> Ask Noema
-                  </button>
+                  {hasNoema ? (
+                    <button
+                      className="reader-pick-action"
+                      onClick={() => {
+                        onAsk('Explain the selected passage', { ...pick.location, selectedText: pick.text })
+                        finishPick()
+                      }}
+                    >
+                      <NoemaIcon size={15} /> Ask Noema
+                    </button>
+                  ) : null}
                   {onFallIn && pick.text ? (
                     <button
                       className="reader-pick-action"
@@ -2262,12 +2272,14 @@ export function Reader({
             onRemove={onRemoveNote}
             onCopied={onCopied}
           />
-          <button
-            className="reader-ask-button"
-            onClick={() => onAsk('Explain the current page or selected passage', currentTutorContext())}
-          >
-            <NoemaIcon size={14} /> Ask Noema about this
-          </button>
+          {hasNoema ? (
+            <button
+              className="reader-ask-button"
+              onClick={() => onAsk('Explain the current page or selected passage', currentTutorContext())}
+            >
+              <NoemaIcon size={14} /> Ask Noema about this
+            </button>
+          ) : null}
         </aside>
       </div>
 
