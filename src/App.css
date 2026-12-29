@@ -6870,6 +6870,17 @@ body {
     radial-gradient(120% 70% at 85% 0%, rgba(var(--accent-rgb, 220, 194, 142), 0.22), transparent 60%),
     linear-gradient(170deg, #0c2339, #07131f 75%);
 }
+/* Keep Noema within thumb reach on mobile without changing the shared backdrop or desktop layout. */
+@media (max-width: 900px) {
+  .brain-backdrop > .noema-panel[aria-label='Noema'] {
+    align-self: flex-end;
+    width: min(520px, calc(100% - 24px));
+    margin: calc(12px + env(safe-area-inset-top)) auto calc(12px + env(safe-area-inset-bottom));
+    max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(min(100%, 100dvh) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+}
 .noema-close {
   position: absolute;
   top: 12px;
