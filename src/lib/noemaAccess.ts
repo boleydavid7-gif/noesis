@@ -7,8 +7,9 @@ import { readSettings } from './settings'
 export const GUEST_QUESTION =
   'Use Noema as a guest?\n\n' +
   'Noema works online. Your question, and what you let Noema see, is sent to Google’s Gemini. ' +
+  'Google may use it to improve its products, and people may read it, so leave out anything private. ' +
   'Noesis makes an anonymous session on this device to count your free questions. ' +
-  'Your books and notes stay on this device.'
+  'Nothing is added to an online account.'
 
 export class NoemaNotAllowed extends Error {}
 

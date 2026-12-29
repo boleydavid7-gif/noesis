@@ -706,7 +706,7 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
         </Row>
         <Row
           title="Enable Noema"
-          detail="Questions are sent to Google Gemini through Noesis when Noema is enabled."
+          detail="Questions go to Google Gemini. Google may use them to improve its products, and people may read them. Leave out anything private."
         >
           <Toggle checked={ai.enabled} onChange={(value) => set('ai', 'enabled', value)} label="Enable Noema" />
         </Row>

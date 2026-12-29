@@ -83,8 +83,10 @@ data without the recovery key). It should be its own project; nothing in the app
 3. WebDAV logins pass through the Worker. They are not stored.
 4. The leaked-password check runs in the browser and lets a password through if the service cannot be reached. The
    Supabase setting below is the real enforcement.
-5. The Gemini key's billing plan could not be checked. On an unpaid plan Google may use and review what is sent, so the
-   privacy page advises against sending anything confidential.
+5. Noema runs on Gemini's unpaid service, by the owner's choice (December 29). Google may use what is sent to improve its
+   products, and people may read it. The app, the guest question and the privacy page say so. Google's terms also limit
+   that service: apps offered to people in the EEA, Switzerland and the UK must use the paid one, and the API is not for
+   apps likely to be used by people under 18. Noesis does not enforce either yet.
 6. Images, media and connections are allowed to any HTTPS address, because covers and personal catalogs can be anywhere. A
    script that got past the policy could send data out.
 7. "Find related passages" runs code from jsDelivr in a worker with its own policy. It is pinned to a version but not
@@ -111,17 +113,17 @@ Steps 1 to 4 are done. A push to `main` deploys.
    deletion refuse.
 4. **Merge and deploy: done.** Both rate limits are in place. The version before it starts with `d5542232`, if a
    rollback is ever needed; the migration can stay.
-5. **Supabase, Authentication:** minimum password length 10; turn on leaked-password protection (needs the Pro plan).
+5. **Supabase, Authentication:** minimum password length 10 is set and was tested. Leaked-password protection needs the Pro
+   plan and stays off; the app's own check remains.
    Keep anonymous sign-ins on only if guests should be able to use Noema, and add a CAPTCHA if they are abused.
 6. **Google Cloud console:** list `drive.file` and `drive.readonly` on the consent screen. `drive.readonly` is a restricted
    scope and may need Google's review.
 7. **Microsoft Entra:** permissions `Files.ReadWrite.AppFolder`, `Files.Read` and `offline_access`; implicit grant off.
-8. **Gemini:** confirm that the key's project has paid billing, then update the last paragraph under "Noema and AI" in
-   `public/privacy.html`.
+8. **Gemini:** stays on the unpaid service. If that changes, update "Noema and AI" in `public/privacy.html`, and the
+   wording in Settings, the intro and `src/lib/noemaAccess.ts`.
 9. **Verify, signed in:** your books and notes are there; add and use a passkey; ask Noema; open a book from cloud storage;
    open Noesis inside ProairetOS. What needs no account was checked, see above.
-10. **Cloudflare Web Analytics:** its script is blocked by the policy, so visitor statistics stop. Turn it off, or allow
-    `static.cloudflareinsights.com` in `public/_headers` and name it in the privacy page.
+10. **Cloudflare Web Analytics:** turned off for `proairetos.com` (December 29).
 11. **Tidy up, optional:** the Worker secrets `STRIPE_SERVICE_KEY` and `NOESIS_OWNER` are not used by the code.
 12. **Later, with your approval:** delete old guest accounts. 240 of 292 were more than 30 days old, but some own notes, so
     those should be kept until their owners have had time to open Noesis.

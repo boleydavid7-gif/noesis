@@ -10,7 +10,8 @@ vi.mock('../lib/auth', () => ({
   },
   authHeaders: async () => (auth.session ? { authorization: `Bearer ${auth.session.access_token}` } : {}),
 }))
-import { noemaHeaders } from '../lib/noemaAccess'
+import { readFileSync } from 'node:fs'
+import { GUEST_QUESTION, noemaHeaders } from '../lib/noemaAccess'
 import { passwordProblem, timesLeaked } from '../lib/password'
 import { DEFAULT_SETTINGS, writeSettings } from '../lib/settings'
 
@@ -34,6 +35,15 @@ describe('before anything goes to Noema', () => {
     auth.session = { access_token: 'mine' }
     writeSettings({ ...DEFAULT_SETTINGS, ai: { ...DEFAULT_SETTINGS.ai, enabled: false } })
     await expect(noemaHeaders(() => true)).rejects.toThrow(/off/)
+  })
+})
+
+describe('what Google may do with it', () => {
+  it('is said before a guest agrees, in Settings and on the privacy page', () => {
+    expect(GUEST_QUESTION).toMatch(/Google may use it .* people may read it/)
+    expect(GUEST_QUESTION).not.toContain('stay on this device')
+    expect(readFileSync('src/SettingsPage.tsx', 'utf8')).toMatch(/Google may use them .* people may read them/)
+    expect(readFileSync('public/privacy.html', 'utf8')).toContain('uses the free version of Google’s Gemini')
   })
 })
 
