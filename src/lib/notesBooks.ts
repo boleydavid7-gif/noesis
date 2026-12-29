@@ -227,7 +227,7 @@ export function noteFor(
           ? { notebook: notebook.title }
           : {}
   return {
-    id: `local-${uid()}`,
+    id: `local-${crypto.randomUUID()}`,
     kind: 'note',
     title: '',
     body: '',

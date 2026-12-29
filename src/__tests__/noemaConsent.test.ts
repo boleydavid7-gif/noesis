@@ -11,9 +11,10 @@ vi.mock('../lib/auth', () => ({
   authHeaders: async () => (auth.session ? { authorization: `Bearer ${auth.session.access_token}` } : {}),
 }))
 import { readFileSync } from 'node:fs'
-import { GUEST_QUESTION, noemaHeaders } from '../lib/noemaAccess'
+import { GUEST_QUESTION, adultQuestion, noemaHeaders } from '../lib/noemaAccess'
+import type { Question } from '../lib/ask'
 import { passwordProblem, timesLeaked } from '../lib/password'
-import { DEFAULT_SETTINGS, writeSettings } from '../lib/settings'
+import { DEFAULT_SETTINGS, sanitizeSettings, writeSettings } from '../lib/settings'
 
 beforeEach(() => {
   localStorage.clear()
@@ -22,13 +23,29 @@ beforeEach(() => {
 })
 
 describe('before anything goes to Noema', () => {
-  it('a guest says yes first, once', async () => {
+  it('a guest says yes first, once, and says they are 18 or over', async () => {
     await expect(noemaHeaders(() => false)).rejects.toThrow(/Nothing was sent/)
     expect(auth.made).toBe(0)
-    const ask = vi.fn(() => true)
+    const ask = vi.fn(async (question: Question) => /18 or over/.test(question.title))
     expect(await noemaHeaders(ask)).toMatchObject({ authorization: 'Bearer guest' })
     await noemaHeaders(ask)
     expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('someone signed in is asked their age once, and not asked to be a guest', async () => {
+    auth.session = { access_token: 'mine' }
+    await expect(noemaHeaders(() => false)).rejects.toThrow(/18 and over/)
+    const ask = vi.fn((question: Question) => !/guest/i.test(question.body ?? ''))
+    await noemaHeaders(ask)
+    await noemaHeaders(ask)
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(auth.made).toBe(0)
+  })
+
+  it('notes are shared only after the person turns that on, also for those who had the old default', () => {
+    expect(DEFAULT_SETTINGS.ai.shareNotes).toBe(false)
+    expect(sanitizeSettings({ ai: { useNotes: true } }).ai.shareNotes).toBe(false)
+    expect(sanitizeSettings({ ai: { shareNotes: true } }).ai.shareNotes).toBe(true)
   })
 
   it('Noema is on in Settings', async () => {
@@ -40,8 +57,9 @@ describe('before anything goes to Noema', () => {
 
 describe('what Google may do with it', () => {
   it('is said before a guest agrees, in Settings and on the privacy page', () => {
-    expect(GUEST_QUESTION).toMatch(/Google may use it .* people may read it/)
-    expect(GUEST_QUESTION).not.toContain('stay on this device')
+    expect(GUEST_QUESTION.body).toMatch(/Google may use it .* people may read it/)
+    expect(adultQuestion(true).body).toMatch(/Google may use it .* people may read it/)
+    expect(GUEST_QUESTION.body).not.toContain('stay on this device')
     expect(readFileSync('src/SettingsPage.tsx', 'utf8')).toMatch(/Google may use them .* people may read them/)
     expect(readFileSync('public/privacy.html', 'utf8')).toContain('uses the free version of Google’s Gemini')
   })

@@ -1783,7 +1783,7 @@ function App() {
       setTutorBusy(false)
       return
     }
-    const contextText = settings.ai.useNotes
+    const contextText = settings.ai.shareNotes
       ? notes
           .filter((note) => !isBookmark(note))
           .slice(0, 30)

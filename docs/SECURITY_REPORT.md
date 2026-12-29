@@ -85,8 +85,10 @@ data without the recovery key). It should be its own project; nothing in the app
    Supabase setting below is the real enforcement.
 5. Noema runs on Gemini's unpaid service, by the owner's choice (December 29). Google may use what is sent to improve its
    products, and people may read it. The app, the guest question and the privacy page say so. Google's terms also limit
-   that service: apps offered to people in the EEA, Switzerland and the UK must use the paid one, and the API is not for
-   apps likely to be used by people under 18. Noesis does not enforce either yet.
+   that service: apps offered to people in the EEA, Switzerland and the UK must use the paid one, which Noesis does not enforce, and
+   the API is not for apps likely to be used by people under 18. Noema asks people to confirm they are 18 or over before
+   the first question. That is their own statement, kept on the device; it is not verified. Notes are shared with Noema
+   only after the person turns that on.
 6. Images, media and connections are allowed to any HTTPS address, because covers and personal catalogs can be anywhere. A
    script that got past the policy could send data out.
 7. "Find related passages" runs code from jsDelivr in a worker with its own policy. It is pinned to a version but not

@@ -1,7 +1,7 @@
 import { ownsPage, store } from './profile'
 import { oneAtATime } from './device'
 import { cleanBooks, loadEpubFile, readLibraryBooks, writeLibraryBooks, type LibraryBook } from './library'
-import { cleanNotes, type BrainNote } from './knowledge'
+import { cleanNotes, mergeNoteLists, type BrainNote } from './knowledge'
 import { mergeById } from './merge'
 import {
   applyTombstones,
@@ -174,7 +174,7 @@ async function syncCloudStateHere(connection: CloudConnection, local: CloudSyncS
   const unfiltered: CloudSyncState = remote
     ? {
         books: mergeById(durableLocalBooks, remote.books),
-        notes: mergeById(local.notes, remote.notes),
+        notes: mergeNoteLists(local.notes, remote.notes),
         paths: mergePaths(local.paths, remote.paths),
       }
     : { ...local, books: durableLocalBooks }
