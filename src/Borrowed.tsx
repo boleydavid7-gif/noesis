@@ -1,13 +1,12 @@
 // Borrowed: loans with their due dates, a way to renew at the library, and the external e-books form.
 import { useEffect, useState } from 'react'
-import { BookOpen, Check, Headphones, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { BookOpen, Check, Headphones, RotateCcw, Trash2 } from 'lucide-react'
 import type { LibraryBook } from './lib/library'
 import {
   LOAN_KINDS,
   activeLoans,
   bookForLoan,
   daysLeft,
-  dueSoon,
   dueText,
   localDay,
   newLoan,
@@ -126,51 +125,43 @@ function LoanRow({
   )
 }
 
-// The full list (Library) or only what is due soon (Home).
+/** What is borrowed, in the library. Nothing is shown when nothing is; a loan is added from the library's Add menu. */
 export function Borrowed({
   books,
   onOpenBook,
-  compact = false,
+  adding,
+  onAdding,
 }: {
   books: LibraryBook[]
   onOpenBook?: (book: LibraryBook) => void
-  compact?: boolean
+  adding: boolean
+  onAdding: (adding: boolean) => void
 }) {
   const [loans, save] = useLoans()
   const library = useChosenLibrary()
-  const [adding, setAdding] = useState(false)
   const [undo, setUndo] = useState<{ label: string; before: Loan[] } | null>(null)
   useEffect(() => {
     if (!undo) return
     const timer = window.setTimeout(() => setUndo(null), 7_000)
     return () => window.clearTimeout(timer)
   }, [undo])
-  const shown = compact ? dueSoon(loans) : activeLoans(loans)
+  const shown = activeLoans(loans)
   const past = loans
     .filter((loan) => loan.returnedAt)
     .sort((a, b) => (b.returnedAt ?? '').localeCompare(a.returnedAt ?? ''))
-  if (compact && !shown.length) return null
+  if (!shown.length && !past.length && !adding && !undo) return null
   const bookFor = (loan: Loan) => bookForLoan(loan, books)
   return (
-    <section className={`section-block borrowed${compact ? ' borrowed-compact' : ''}`} aria-label="Borrowed">
-      <div className="section-heading">
-        <div>
-          <h2>{compact ? 'Due soon' : 'Borrowed'}</h2>
-        </div>
-        {compact ? null : (
-          <button className="text-button" onClick={() => setAdding((value) => !value)}>
-            <Plus size={14} /> Add a loan
-          </button>
-        )}
-      </div>
+    <section className="borrowed" aria-label="Borrowed">
+      <h2>Borrowed</h2>
       {adding ? (
         <LoanForm
           books={books}
           lender={library?.name}
-          onCancel={() => setAdding(false)}
+          onCancel={() => onAdding(false)}
           onSave={(loan) => {
             save([...loans, loan])
-            setAdding(false)
+            onAdding(false)
           }}
         />
       ) : null}
@@ -188,10 +179,8 @@ export function Borrowed({
             />
           ))}
         </ul>
-      ) : compact ? null : (
-        <p className="context-empty">Nothing borrowed.</p>
-      )}
-      {!compact && past.length ? (
+      ) : null}
+      {past.length ? (
         <details className="loan-past">
           <summary>Returned ({past.length})</summary>
           <ul>

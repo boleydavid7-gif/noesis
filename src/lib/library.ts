@@ -329,6 +329,7 @@ const hearFiles = () => {
   fileChannel.onmessage = () => fileListeners.forEach((listener) => listener())
 }
 function filesChanged(): void {
+  hearFiles()
   fileListeners.forEach((listener) => listener())
   fileChannel?.postMessage('changed')
 }

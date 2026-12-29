@@ -21,7 +21,7 @@ export type SurfaceName =
   | 'olive'
 export type LetterSpacing = 'normal' | 'wide'
 export type AccentName = 'gold' | 'ember' | 'rose' | 'heather' | 'ink' | 'tide' | 'sage' | 'pewter'
-export type LibrarySortSetting = 'recent' | 'title' | 'progress'
+export type LibrarySortSetting = 'recent' | 'added' | 'title' | 'author' | 'progress'
 export type ParagraphStyle = 'book' | 'indent' | 'space'
 export type LineWidth = 'full' | 'comfortable' | 'narrow'
 export type AnswerLength = 'concise' | 'balanced' | 'detailed'
@@ -293,7 +293,7 @@ export function sanitizeSettings(input: unknown): Settings {
       compact: bool(appearance.compact, d.appearance.compact),
     },
     library: {
-      defaultSort: pick(library.defaultSort, ['recent', 'title', 'progress'], d.library.defaultSort),
+      defaultSort: pick(library.defaultSort, ['recent', 'added', 'title', 'author', 'progress'], d.library.defaultSort),
       indexText: bool(library.indexText, d.library.indexText),
       confirmDelete: bool(library.confirmDelete, d.library.confirmDelete),
       resurface: bool(library.resurface, d.library.resurface),

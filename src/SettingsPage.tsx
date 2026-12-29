@@ -554,7 +554,9 @@ function LibrarySection({
             onChange={(value) => set('library', 'defaultSort', value)}
             options={[
               { value: 'recent', label: 'Recent' },
+              { value: 'added', label: 'Date added' },
               { value: 'title', label: 'Title' },
+              { value: 'author', label: 'Author' },
               { value: 'progress', label: 'Progress' },
             ]}
           />

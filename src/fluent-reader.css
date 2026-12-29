@@ -124,130 +124,6 @@
   margin: 0;
 }
 
-:root .fluent-home {
-  display: grid;
-  gap: var(--ll-space-6);
-  padding-block: var(--ll-space-4);
-}
-
-:root .fluent-home .section-block {
-  margin: 0;
-  min-width: 0;
-}
-
-:root .current-reading {
-  display: grid;
-  gap: var(--ll-space-3);
-}
-
-:root .current-reading-card {
-  display: grid;
-  grid-template-columns: minmax(84px, 120px) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--ll-space-5);
-  padding: var(--ll-space-5);
-  border: 1px solid var(--ll-hair);
-  border-radius: var(--ll-radius-sm);
-  background: var(--ll-card);
-}
-
-:root .current-reading-cover {
-  display: block;
-  width: 100%;
-  align-self: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-}
-
-:root .current-reading-cover .book-cover {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 3;
-  border-radius: 4px;
-  box-shadow: var(--ll-light-2);
-}
-
-:root .current-reading-details {
-  min-width: 0;
-}
-
-:root .current-reading-details h3 {
-  font: 500 clamp(24px, 3.2vw, 34px)/1.12 var(--ll-serif);
-  color: var(--ll-ink);
-  margin: 0 0 4px;
-  overflow-wrap: anywhere;
-}
-
-:root .current-reading-author,
-:root .current-reading-location {
-  color: var(--ll-ink-2);
-  font-size: 13px;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-:root .current-reading-location {
-  margin-top: var(--ll-space-3);
-}
-
-:root .current-reading-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--ll-space-3);
-  max-width: 440px;
-  margin-top: var(--ll-space-2);
-  color: var(--ll-ink-2);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-:root .current-reading-progress .progress-track {
-  flex: 1;
-  width: auto;
-  height: 4px;
-  margin: 0;
-  background: var(--ll-raised);
-}
-
-:root .current-reading-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ll-space-2);
-  margin-top: var(--ll-space-4);
-}
-
-:root .current-reading-actions :is(button, .icon-button) {
-  min-height: 40px;
-  border-radius: var(--ll-radius-xs);
-}
-
-:root .current-reading-actions .icon-button {
-  width: 40px;
-  background: var(--ll-inset);
-}
-
-:root .fluent-home .bookshelf-row {
-  background: none;
-  box-shadow: none;
-  padding: 0;
-}
-
-:root .fluent-home .bookshelf-row::after {
-  display: none;
-}
-
-:root .fluent-home .start-card {
-  background: var(--ll-card);
-  border-radius: var(--ll-radius-sm);
-}
-
-:root .fluent-home .start-card h2 {
-  font: 600 20px/1.3 var(--ll-sans);
-}
-
 :root .fluent-reader-shell .path-tiles {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: var(--ll-space-3);
@@ -330,44 +206,6 @@
   :root .fluent-reader-shell .topbar-actions {
     gap: 2px;
   }
-
-  :root .fluent-home {
-    gap: var(--ll-space-5);
-  }
-
-  :root .current-reading-card {
-    grid-template-columns: minmax(70px, 92px) minmax(0, 1fr);
-    gap: 12px;
-    padding: 14px;
-  }
-}
-
-@media (max-width: 480px) {
-  :root .current-reading-card {
-    grid-template-columns: 76px minmax(0, 1fr);
-    align-items: start;
-  }
-
-  :root .current-reading-details h3 {
-    font-size: 24px;
-  }
-
-  :root .current-reading-actions .primary-button {
-    width: 100%;
-    justify-content: center;
-    white-space: normal;
-  }
-
-  :root .current-reading-actions .secondary-button {
-    flex: 1;
-    white-space: normal;
-  }
-}
-
-@media (pointer: coarse) {
-  :root .current-reading-actions button {
-    min-height: 44px;
-  }
 }
 
 @media (forced-colors: active) {
@@ -379,158 +217,6 @@
 }
 
 /* Catalog: familiar command bar, unframed covers and an optional details pane. */
-:root .fluent-reader-shell .library-command-bar {
-  padding: 10px 0 14px;
-  border-bottom: 1px solid var(--ll-hair);
-  gap: 12px;
-}
-:root .fluent-reader-shell .library-command-bar .field-with-icon {
-  min-width: 0;
-  max-width: 340px;
-}
-:root .fluent-reader-shell .library-command-bar .field-with-icon input {
-  font-size: 14px;
-}
-:root .fluent-reader-shell .library-command-bar button {
-  min-height: 38px;
-  border-radius: var(--ll-radius-xs);
-}
-:root .fluent-reader-shell .library-count {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--ll-ink-2);
-}
-:root .fluent-reader-shell .library-section .section-heading {
-  align-items: center;
-  gap: 12px;
-}
-:root .fluent-reader-shell .library-section .section-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-:root .fluent-reader-shell .library-details-toggle {
-  width: 38px;
-  height: 38px;
-  border: 0;
-  background: transparent;
-  color: var(--ll-ink-2);
-  border-radius: var(--ll-radius-xs);
-}
-:root .fluent-reader-shell .library-details-toggle[aria-pressed='true'] {
-  background: var(--ll-glow);
-  color: var(--ll-lamp);
-}
-:root .fluent-reader-shell .library-section .shelf-chips {
-  gap: 6px;
-}
-:root .fluent-reader-shell .library-section .shelf-chips button {
-  border: 0;
-  background: transparent;
-  font-weight: 500;
-}
-:root .fluent-reader-shell .library-section .shelf-chips button[aria-selected='true'] {
-  background: var(--ll-glow);
-  color: var(--ll-lamp);
-}
-:root .fluent-reader-shell .library-section .book-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
-  gap: 20px 12px;
-}
-:root .fluent-reader-shell .library-section .book-grid-large {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-}
-:root .fluent-reader-shell .library-section .book-card {
-  display: block;
-  padding: 8px;
-  border: 0;
-  border-radius: var(--ll-radius-xs);
-  background: transparent;
-}
-:root .fluent-reader-shell .library-section .book-card:hover,
-:root .fluent-reader-shell .library-section .book-card[aria-pressed='true'] {
-  background: var(--ll-card);
-}
-:root .fluent-reader-shell .library-section .book-card-selected .book-card-cover {
-  outline: none;
-}
-:root .fluent-reader-shell .library-section .book-card[aria-pressed='true'] {
-  outline: 1px solid var(--ll-lamp);
-  outline-offset: -1px;
-}
-:root .fluent-reader-shell .library-section .book-card-cover {
-  height: auto;
-  aspect-ratio: 2 / 3;
-  padding: 0;
-}
-:root .fluent-reader-shell .library-section .book-card-cover .book-cover {
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  border-radius: 4px;
-  background-size: contain;
-}
-:root .fluent-reader-shell .library-section .book-card-title {
-  margin-top: 10px;
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow-wrap: anywhere;
-}
-:root .fluent-reader-shell .catalog-reading-status {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--ll-ink-2);
-}
-:root .fluent-reader-shell .catalog-reading-status .book-card-progress {
-  display: block;
-  width: 100%;
-  height: 3px;
-  margin: 0;
-  border-radius: 3px;
-}
-:root .fluent-reader-shell .library-section .book-detail {
-  background: var(--ll-mica-surface);
-  border: 1px solid var(--ll-hair);
-  border-radius: var(--ll-radius-sm);
-  box-shadow: none;
-  min-width: 0;
-}
-:root .fluent-reader-shell .library-section .book-detail-actions .primary-button {
-  grid-row: 1;
-}
-@media (min-width: 1280px) {
-  :root .fluent-reader-shell .library-split .library-split-body {
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
-    gap: 20px;
-  }
-}
-@media (max-width: 620px) {
-  :root .fluent-reader-shell .library-command-bar .field-with-icon {
-    max-width: none;
-    width: 100%;
-  }
-  :root .fluent-reader-shell .library-command-bar .page-toolbar-actions {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-  :root .fluent-reader-shell .library-section .book-grid:not(.book-grid-large) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 10px;
-  }
-  :root .fluent-reader-shell .library-section .book-grid-large {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
-  }
-}
-@media (hover: hover) and (pointer: fine) {
-  :root .fluent-reader-shell .library-section .book-card:hover .book-cover {
-    transform: none;
-  }
-}
 
 /* Reading workspace: keep the reader's own navigation, not the library's shell. */
 @media (min-width: 901px) {
@@ -616,13 +302,6 @@
     display: none;
   }
 }
-@media (forced-colors: active) {
-  :root .fluent-reader-shell .library-section .book-card[aria-pressed='true'],
-  :root .fluent-reader-shell .library-details-toggle[aria-pressed='true'] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}
 
 /* Knowledge workspace: one command bar and a list/editor pair, not a dashboard of cards. */
 :root .fluent-reader-shell .brain-page-bar {
@@ -634,12 +313,6 @@
 :root .fluent-reader-shell .brain-page-bar-actions {
   align-items: center;
   flex: 1 1 100%;
-}
-:root .fluent-reader-shell .brain-page-bar-actions .brain-notes-link {
-  margin-left: auto;
-  padding: 8px;
-  background: transparent;
-  font-size: 13px;
 }
 :root .fluent-reader-shell .brain-page-bar-actions button {
   min-height: 38px;
@@ -671,20 +344,6 @@
 :root .fluent-reader-shell .brain-page-body .brain-page-editor {
   padding: clamp(16px, 3vw, 28px);
 }
-:root .fluent-reader-shell .brain-page-editor .brain-editor-title input {
-  font: 600 clamp(22px, 3vw, 28px)/1.3 var(--ll-sans);
-  border-color: transparent;
-  background: transparent;
-}
-:root .fluent-reader-shell .brain-page-editor .brain-editor-content textarea {
-  font-family: var(--ll-serif);
-  line-height: 1.65;
-  background: var(--ll-page);
-  border: 1px solid var(--ll-hair);
-}
-:root .brain-back-to-list {
-  display: none;
-}
 @media (max-width: 1000px) {
   :root .fluent-reader-shell .brain-page-body {
     grid-template-columns: minmax(0, 1fr);
@@ -696,13 +355,6 @@
   :root .fluent-reader-shell .brain-page:not(.brain-editor-open) .brain-page-editor,
   :root .fluent-reader-shell .brain-editor-open :is(.brain-page-list, .brain-page-bar, .brain-capture) {
     display: none;
-  }
-  :root .fluent-reader-shell .brain-back-to-list {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
-    gap: 6px;
-    margin-right: auto;
   }
 }
 /* Explore: use a searchable publication catalog, with the book cover or document glyph as the only art. */
@@ -808,9 +460,6 @@
 :root .fluent-reader-shell .settings-panel-head h2 {
   font-size: 26px;
 }
-:root .fluent-reader-shell .settings-subhead {
-  font: 600 18px/1.4 var(--ll-sans);
-}
 :root .fluent-reader-shell .setting-group.panel-card {
   border: 1px solid var(--ll-hair);
   border-radius: var(--ll-radius-xs);
@@ -845,9 +494,6 @@
   }
   :root .fluent-reader-shell .resource-card h3 {
     font-size: 18px;
-  }
-  :root .fluent-reader-shell .brain-page-bar-actions .brain-notes-link {
-    margin-left: 0;
   }
 }
 @media (pointer: coarse) {
@@ -914,12 +560,6 @@
   :root .fluent-reader-shell .brain-page:not(.brain-editor-open) .brain-page-editor,
   :root .fluent-reader-shell .brain-editor-open :is(.brain-page-list, .brain-page-bar, .brain-capture) {
     display: none;
-  }
-  :root .fluent-reader-shell .brain-back-to-list {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 40px;
   }
 }
 @media (prefers-contrast: more) {
@@ -1208,12 +848,6 @@
   min-width: 0;
   max-width: 100%;
   flex-wrap: wrap;
-}
-:root .fluent-reader-shell .settings-panel .settings-subhead {
-  border: 0;
-  margin: 12px 0 0;
-  padding: 0 2px;
-  font: 600 17px/1.4 var(--ll-sans);
 }
 :root .fluent-reader-shell .settings-panel .settings-more {
   margin: 0;

@@ -7,14 +7,12 @@ import { MARK_GLYPH } from './lib/markGlyph'
 import { createPortal } from 'react-dom'
 import {
   ArrowDown,
+  ArrowDownUp,
   ArrowRight,
-  MoreHorizontal,
   NotebookPen,
   Check,
-  ChevronDown,
   Clock,
   ExternalLink,
-  Heart,
   ListFilter,
   BookOpen,
   Brain,
@@ -24,7 +22,6 @@ import {
   Landmark,
   Target,
   CheckCircle2,
-  CircleHelp,
   Cloud,
   FileText,
   Highlighter,
@@ -37,7 +34,6 @@ import {
   Lightbulb,
   Menu,
   MessageCircleQuestion,
-  MoreVertical,
   Pause,
   PanelRight,
   Play,
@@ -85,7 +81,6 @@ import {
 import { epubBookFromParsed, openEpub, parseEpub, pdfBookFromSource, recapText } from './lib/epub'
 import {
   loadBookText,
-  INTENTS,
   WANT_SHELF,
   isStarted,
   readLibraryBooks,
@@ -119,7 +114,6 @@ import {
 import { BookCover } from './BookCover'
 import { friendlyBookError } from './lib/text'
 import { goalProgress } from './lib/goal'
-import { resumeLine } from './lib/resume'
 import { discoverQuery, interestTerms, libraryPicks } from './lib/readNext'
 import { duplicateGroups, resizeCover } from './lib/libraryTools'
 import { DRM_FREE_SOURCES } from './lib/drmFree'
@@ -155,11 +149,15 @@ import { WebdavBrowser } from './WebdavBrowser'
 import type { Command } from './lib/commands'
 import { SecondBrainPage } from './SecondBrainPage'
 import { FreeCopyContext } from './lib/freeCopy'
-import { HomeQuestions, SharedHoleView, SubjectStarter, SubjectView, type SourceHands } from './Subjects'
+import { HomeQuestions, pausedQuestion, SharedHoleView, SubjectStarter, SubjectView, type SourceHands } from './Subjects'
 import { keepSharedHole, readHoleCode, type SharedHole } from './lib/holeShare'
-import { AddExternalBook, Borrowed } from './Borrowed'
-import { newLoan, readLoans, writeLoans } from './lib/loans'
-import { cleanLink, linkLabel } from './lib/notesBooks'
+import { AddExternalBook, Borrowed, useLoans } from './Borrowed'
+import { dueSoon, dueText, newLoan, readLoans, writeLoans } from './lib/loans'
+import { hasFile, useFiles, useKeptBooks } from './lib/availability'
+import { BookShelf, BookTiles, type BookHands, type BookView } from './Books'
+import { CurrentBook, currentBook, HomeSection, HomeShelf, RecentNotes, TaskRow, type Task } from './Home'
+import { MenuButton, type MenuItem } from './Menu'
+import { cleanLink } from './lib/notesBooks'
 import { subjectFor, subjectOf, type HoleOrigin } from './lib/subjects'
 import { holeCounts } from './lib/rabbitHole'
 import type { EditSubject } from './lib/subjectExplore'
@@ -187,6 +185,7 @@ import {
   SURFACE_VARS,
   writeSettings,
   type Settings as AppSettings,
+  type LibrarySortSetting,
 } from './lib/settings'
 import { dueCards, readReviewCards, writeReviewCards } from './lib/review'
 import { markDeleted, markRemoved, markRestored, readTombstones } from './lib/tombstones'
@@ -251,7 +250,7 @@ type NoteDraft = {
   location?: BrainNoteLocation
   quote?: string // the passage a note is about, shown above the note
 }
-type LibrarySort = 'recent' | 'title' | 'progress'
+type LibrarySort = LibrarySortSetting
 type Resource = {
   id: string
   title: string
@@ -473,6 +472,14 @@ function App() {
     setRecoveringState(on)
   }
   const [shelfFilter, setShelfFilter] = useState('')
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter | ''>('')
+  const [bookView, setBookView] = useState<BookView>(readBookView)
+  const [detailsPane, setDetailsPane] = useState(() => store.getItem(DETAILS_KEY) === 'true')
+  const [addingLoan, setAddingLoan] = useState(false)
+  const wideScreen = useWideScreen()
+  const files = useFiles()
+  useKeptBooks()
+  const [loans] = useLoans()
   const [commandOpen, setCommandOpen] = useState(false)
   const [showDupes, setShowDupes] = useState(false)
   const [editing, setEditing] = useState<{
@@ -562,9 +569,13 @@ function App() {
     return matches.sort((a, b) =>
       librarySort === 'title'
         ? a.title.localeCompare(b.title)
-        : librarySort === 'progress'
-          ? b.progress - a.progress
-          : b.updated.localeCompare(a.updated),
+        : librarySort === 'author'
+          ? a.author.localeCompare(b.author)
+          : librarySort === 'progress'
+            ? b.progress - a.progress
+            : librarySort === 'added'
+              ? (b.added ?? '').localeCompare(a.added ?? '')
+              : b.updated.localeCompare(a.updated),
     )
   }, [books, libraryQuery, librarySort, shelfFilter])
   const allSeries = useMemo(
@@ -2617,128 +2628,142 @@ function App() {
       </Page>
     )
   }
+  function openBrainNote(note?: Note) {
+    setNoteToOpen(note?.id)
+    selectNav('Notes')
+  }
+  function bookHands(): BookHands {
+    return {
+      onOpen: openSavedBook,
+      onNotice: showNotice,
+      onFavorite: toggleFavorite,
+      onRead: setBookRead,
+      onEdit: editBook,
+      onDelete: (book) => void deleteBook(book),
+      shelves: allShelves,
+      onShelves: setBookShelves,
+      onSeries: setBookSeries,
+      onIntent: learner
+        ? (book, intent) =>
+            setBooks(upsertLibraryBook({ ...book, intent: intent || undefined, updated: new Date().toISOString() }))
+        : undefined,
+    }
+  }
+  /** What wants attention, most pressing first: loans running out, reviews, notes to see again, a question left open. */
+  function homeTasks(): Task[] {
+    const tasks: Task[] = dueSoon(loans)
+      .slice(0, 3)
+      .map((loan) => ({
+        id: loan.id,
+        icon: <Clock size={17} />,
+        title: loan.title,
+        detail: [dueText(loan), loan.lender].filter(Boolean).join(' · '),
+        onOpen: () => selectNav('My Library'),
+      }))
+    if (dueCount > 0)
+      tasks.push({
+        id: 'review',
+        icon: <RotateCcw size={17} />,
+        title: `${dueCount} review ${dueCount === 1 ? 'card' : 'cards'} due`,
+        onOpen: () => selectNav('Review'),
+      })
+    if (learner) {
+      const paused = pausedQuestion(paths)
+      if (paused)
+        tasks.push({
+          id: 'paused',
+          icon: <ListChecks size={17} />,
+          title: paused.question.text,
+          detail: `Open question in ${paused.path.title}`,
+          onOpen: () => {
+            setOpenAt({ pathId: paused.path.id, questionId: paused.question.id })
+            selectNav('Learning Paths')
+          },
+        })
+      for (const note of revisitDue.slice(0, 3)) {
+        const set = (revisit?: string) =>
+          void editNote({ ...note, revisit, updated: new Date().toISOString(), synced: undefined })
+        tasks.push({
+          id: note.id,
+          icon: <NotebookPen size={17} />,
+          title: note.title || note.body,
+          detail: 'Note to revisit',
+          onOpen: () => (note.bookId ? openNoteLocation(note) : openBrainNote(note)),
+          aside: (
+            <MenuButton
+              label="Reminder"
+              items={[
+                { label: 'Done', icon: <Check size={16} />, run: () => set(undefined) },
+                { label: 'Remind me in a week', icon: <Clock size={16} />, run: () => set(revisitDate(7)) },
+              ]}
+            />
+          ),
+        })
+      }
+    }
+    if (settings.library.goal.enabled) {
+      const { goal } = settings.library
+      const { done, target, percent } = goalProgress(books, goal)
+      tasks.push({
+        id: 'goal',
+        icon: <Target size={17} />,
+        title: `${done} of ${target} ${target === 1 ? 'book' : 'books'} this ${goal.period}`,
+        progress: percent,
+        onOpen: () => openSettings('library'),
+      })
+    }
+    return tasks
+  }
   function homePage() {
-    const current =
-      books
-        .filter((book) => isStarted(book) && !book.finished && book.progress < 100)
-        .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))[0] ??
-      books
-        .filter((book) => !book.finished && book.progress < 100)
-        .sort((a, b) => (b.added ?? b.updated ?? '').localeCompare(a.added ?? a.updated ?? ''))[0]
-    const started = current ? isStarted(current) : false
+    const current = currentBook(books)
+    const tasks = homeTasks()
+    const quoteCard = (note: Note, text: string) => {
+      const source = note.bookTitle ? `${note.bookTitle}${note.author ? ` · ${note.author}` : ''}` : note.source
+      void renderQuoteCard(text, source)
+        .then((blob) => downloadBlob(blob, 'noesis-quote.png'))
+        .catch((reason) => showNotice(reason instanceof Error ? reason.message : 'Could not make the card.'))
+    }
+    const daily = settings.library.resurface && notes.length > 0
     return (
-      <div className="reading-home fluent-home">
+      <div className="home">
         {current ? (
-          <section className="current-reading" aria-labelledby="current-reading-heading">
-            <div className="section-heading">
-              <h2 id="current-reading-heading">{started ? 'Continue reading' : 'Ready to read'}</h2>
-              <button className="text-button" onClick={() => selectNav('My Library')}>
-                Library <ChevronRight size={14} />
-              </button>
-            </div>
-            <article className="current-reading-card">
-              <button
-                className="current-reading-cover"
-                onClick={() => openSavedBook(current)}
-                aria-label={`Open ${current.title}`}
-              >
-                <BookCover book={current} />
-              </button>
-              <div className="current-reading-details">
-                <h3>{current.title}</h3>
-                <p className="current-reading-author">{current.author}</p>
-                <p className="current-reading-location">{started ? resumeLine(current) : 'Not started'}</p>
-                <div className="current-reading-progress">
-                  <div
-                    className="progress-track"
-                    role="progressbar"
-                    aria-label="Reading progress"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(current.progress)}
-                  >
-                    <span style={{ width: `${current.progress}%` }} />
-                  </div>
-                  <span aria-hidden="true">{Math.round(current.progress)}%</span>
-                </div>
-                <div className="current-reading-actions">
-                  <button className="primary-button" onClick={() => openSavedBook(current)}>
-                    {started ? 'Continue reading' : 'Start reading'} <ArrowRight size={16} />
-                  </button>
-                  {current.format === 'epub' && started ? (
-                    <button className="secondary-button" onClick={() => void recap(current)}>
-                      Where was I?
-                    </button>
-                  ) : null}
-                  <button className="icon-button" onClick={() => openNotePanel('', 'note')} aria-label="Add a note">
-                    <NotebookPen size={16} />
-                  </button>
-                </div>
-              </div>
-            </article>
-          </section>
-        ) : null}
-        {!fresh && books.length > 0 ? (
-          <ReadingShelfSection books={books} onOpen={openSavedBook} onImport={() => fileInput.current?.click()} />
-        ) : null}
-        {dueCount > 0 ? (
-          <button className="due-card panel-card" onClick={() => selectNav('Review')}>
-            <RotateCcw size={16} />
-            <span>
-              {dueCount} review {dueCount === 1 ? 'card is' : 'cards are'} due
-            </span>
-            <ArrowRight size={15} />
-          </button>
-        ) : null}
-        {learner && revisitDue.length > 0 ? (
-          <RevisitCard
-            notes={revisitDue}
-            onOpen={(note) => (note.bookId ? openNoteLocation(note) : selectNav('Notes'))}
-            onDone={(note) =>
-              void editNote({ ...note, revisit: undefined, updated: new Date().toISOString(), synced: undefined })
-            }
-            onLater={(note) =>
-              void editNote({ ...note, revisit: revisitDate(7), updated: new Date().toISOString(), synced: undefined })
-            }
+          <CurrentBook
+            book={current}
+            onOpen={() => openSavedBook(current)}
+            onRecap={current.format === 'epub' ? () => void recap(current) : undefined}
+            onNote={() => openNotePanel('', 'note')}
           />
         ) : null}
-        {settings.library.resurface && notes.length > 0 ? (
-          <DailyHighlightsCard
-            notes={notes}
-            count={settings.library.dailyCount}
-            onOpenInBook={openNoteLocation}
-            onMakeCard={(note) => {
-              setReviewStartNote(note.id)
-              selectNav('Review')
-            }}
-            onQuoteCard={(note, text) => {
-              const source = note.bookTitle ? `${note.bookTitle}${note.author ? ` · ${note.author}` : ''}` : note.source
-              void renderQuoteCard(text, source)
-                .then((blob) => downloadBlob(blob, 'noesis-quote.png'))
-                .catch((reason) => showNotice(reason instanceof Error ? reason.message : 'Could not make the card.'))
-            }}
-            onNotice={showNotice}
-          />
+        {tasks.length || daily ? (
+          <HomeSection title="Today">
+            <ul className="task-list task-columns">
+              {tasks.map((task) => (
+                <TaskRow key={task.id} task={task} />
+              ))}
+              {daily ? (
+                <DailyHighlightsCard
+                  notes={notes}
+                  count={settings.library.dailyCount}
+                  onOpenInBook={openNoteLocation}
+                  onMakeCard={(note) => {
+                    setReviewStartNote(note.id)
+                    selectNav('Review')
+                  }}
+                  onQuoteCard={quoteCard}
+                  onNotice={showNotice}
+                />
+              ) : null}
+            </ul>
+          </HomeSection>
         ) : null}
-        {settings.library.goal.enabled ? (
-          <div className="home-extras">
-            <GoalCard books={books} goal={settings.library.goal} onEdit={() => openSettings('library')} />
-          </div>
-        ) : null}
-        {learner ? (
-          <ReadNextCard
-            books={books}
-            notes={notes}
-            onOpenBook={openSavedBook}
-            onFind={(query) => {
-              setResourceQuery(query)
-              selectNav('Explore')
-              void searchResources(undefined, query)
-            }}
-          />
-        ) : null}
-        {books.length + paths.length + notes.length === 0 ? (
-          <section className="start-card panel-card">
+        <HomeShelf
+          books={books}
+          except={current?.id}
+          hands={bookHands()}
+          onLibrary={() => selectNav('My Library')}
+        />
+        {fresh ? (
+          <section className="start">
             <h2>Get started</h2>
             <div className="start-choices">
               <button
@@ -2754,80 +2779,56 @@ function App() {
               </button>
               <button className="start-choice" onClick={() => selectNav('Learning Paths')}>
                 <ListChecks size={20} />
-                <strong>Learn something</strong>
-                <span>Start a rabbit hole from a question</span>
+                <strong>Start a rabbit hole</strong>
+                <span>Follow a question through books and sources.</span>
               </button>
             </div>
             {authUser && !isAnonymousUser(authUser) ? null : (
               <button className="text-button" onClick={() => goSignIn('sign-up')}>
-                Create an account to keep your books on every device
+                Create an account to sync your library
               </button>
             )}
           </section>
         ) : null}
-        {fresh ? null : (
-          <>
-            {learner ? (
-              <HomeQuestions
-                paths={paths}
-                library={books}
-                onOpenBook={openSavedBook}
-                onOpenQuestion={(pathId, questionId) => {
-                  setOpenAt({ pathId, questionId })
-                  selectNav('Learning Paths')
-                }}
-                onFindBook={(title) => {
-                  setResourceQuery(title)
-                  selectNav('Explore')
-                  void searchResources(undefined, title)
-                }}
-              />
-            ) : null}
-            <Borrowed books={books} onOpenBook={openSavedBook} compact />
-            {learner ? (
-              <FreeCopyContext.Provider value={addResource}>
-                <PathSection
-                  paths={paths}
-                  books={books}
-                  onOpen={() => selectNav('Learning Paths')}
-                  onDelete={deletePath}
-                  onUpdate={(updated) => {
-                    const next = paths.map((path) => (path.id === updated.id ? updated : path))
-                    setPaths(next)
-                    writePaths(next)
-                  }}
-                  onAsk={(prompt) => {
-                    openNoemaPanel(prompt)
-                    void askNoema(prompt)
-                  }}
-                  onNote={openTopicNote}
-                  onOpenBook={(id) => {
-                    const found = books.find((book) => book.id === id)
-                    if (found) openSavedBook(found)
-                  }}
-                />
-              </FreeCopyContext.Provider>
-            ) : null}
-            {notes.length > 0 ? (
-              <NotesSection
-                notes={notes}
-                onOpen={() => setOverlay('brain')}
-                onViewAll={() => selectNav('Notes')}
-                onOpenNote={openNoteLocation}
-              />
-            ) : null}
-            {learner ? null : null}
-            <SuggestedSection
-              resources={resources}
-              onExplore={() => selectNav('Explore')}
-              onClear={() => {
-                const before = resources
-                setResources([])
-                showNotice('Suggestions cleared', { label: 'Undo', run: () => setResources(before) })
-              }}
-            />
-          </>
-        )}
+        {learner && !fresh ? (
+          <HomeQuestions
+            paths={paths}
+            library={books}
+            onAll={() => selectNav('Learning Paths')}
+            onOpenBook={openSavedBook}
+            onOpenQuestion={(pathId, questionId) => {
+              setOpenAt({ pathId, questionId })
+              selectNav('Learning Paths')
+            }}
+            onFindBook={(title) => {
+              setResourceQuery(title)
+              selectNav('Explore')
+              void searchResources(undefined, title)
+            }}
+          />
+        ) : null}
+        <RecentNotes
+          notes={notes}
+          onOpen={(note) => (note.bookId ? openNoteLocation(note) : openBrainNote(note))}
+          onAll={() => openBrainNote()}
+        />
+        <Suggestions
+          books={learner ? books : []}
+          notes={notes}
+          resources={resources}
+          onOpenBook={openSavedBook}
+          onExplore={() => selectNav('Explore')}
+          onFind={(query) => {
+            setResourceQuery(query)
+            selectNav('Explore')
+            void searchResources(undefined, query)
+          }}
+          onClear={() => {
+            const before = resources
+            setResources([])
+            showNotice('Suggestions cleared', { label: 'Undo', run: () => setResources(before) })
+          }}
+        />
       </div>
     )
   }
@@ -2841,11 +2842,38 @@ function App() {
             <Upload size={14} /> Add book
           </button>
         </section>
-        <BookSection books={books} onOpen={openSavedBook} />
+        <BookTiles books={books} hands={bookHands()} />
       </Page>
     )
   }
   function libraryPage() {
+    const filterItems = (ids: LibraryFilter[]): MenuItem[] =>
+      ids.map((id) => ({
+        label: FILTER_LABEL[id],
+        checked: libraryFilter === id,
+        run: () => setLibraryFilter(libraryFilter === id ? '' : id),
+      }))
+    const passes = (book: LibraryBook) => {
+      if (!libraryFilter) return true
+      if (libraryFilter !== 'offline' && libraryFilter !== 'online') return book.format === libraryFilter
+      if (!hasFile(book) || !files.here) return false
+      return files.here.has(book.id) === (libraryFilter === 'offline')
+    }
+    const shownBooks = filteredBooks.filter(passes)
+    const nextInSeries = shelfFilter.startsWith('series:')
+      ? filteredBooks.find((book) => !book.finished && book.progress < 99)
+      : undefined
+    const collections = [
+      { key: '', label: 'All books' },
+      ...(hasReading ? [{ key: 'reading', label: 'Reading' }] : []),
+      ...(hasFavorites ? [{ key: 'favorites', label: 'Favorites' }] : []),
+      ...allShelves
+        .filter((name) => name !== WANT_SHELF || books.some((book) => book.shelves?.includes(WANT_SHELF)))
+        .map((name) => ({ key: `shelf:${name}`, label: name })),
+      ...allSeries.map((name) => ({ key: `series:${name}`, label: name })),
+      ...(hasFinished ? [{ key: 'finished', label: 'Read' }] : []),
+    ]
+    const ViewIcon = BOOK_VIEWS.find(({ id }) => id === bookView)?.Icon ?? LayoutGrid
     return (
       <Page title="My library" subtitle="">
         <div
@@ -2859,26 +2887,104 @@ function App() {
             void importFiles([...event.dataTransfer.files])
           }}
         >
-          <div className="page-toolbar library-command-bar" role="group" aria-label="Library commands">
-            <div className="page-toolbar-actions">
-              <button className="primary-button" onClick={() => fileInput.current?.click()}>
-                <Plus size={16} /> Add books
-              </button>
-              {learner ? (
-                <button className="secondary-button" onClick={() => folderInput.current?.click()}>
-                  <Folder size={15} /> Add folder
-                </button>
-              ) : null}
-            </div>
-            <div className="field-with-icon">
-              <Search size={15} />
+          <div className="lib-bar" role="toolbar" aria-label="Library">
+            <MenuButton
+              label="Add"
+              className="primary-button"
+              items={[
+                {
+                  label: 'Books from this device',
+                  detail: 'EPUB, PDF and documents',
+                  icon: <Upload size={16} />,
+                  run: () => fileInput.current?.click(),
+                },
+                { label: 'A folder of books', icon: <Folder size={16} />, run: () => folderInput.current?.click() },
+                'line',
+                {
+                  label: 'External e-book',
+                  detail: 'Kindle, Apple Books and others',
+                  icon: <ExternalLink size={16} />,
+                  run: () => setAddingExternal(true),
+                },
+                {
+                  label: 'Borrowed item',
+                  detail: 'With its due date',
+                  icon: <Clock size={16} />,
+                  run: () => setAddingLoan(true),
+                },
+              ]}
+            >
+              <Plus size={16} /> Add
+            </MenuButton>
+            <label className="lib-search">
+              <Search size={16} aria-hidden="true" />
               <input
+                type="search"
                 value={libraryQuery}
                 onChange={(event) => setLibraryQuery(event.target.value)}
                 placeholder="Search your library"
                 aria-label="Search your library"
               />
-            </div>
+            </label>
+            <MenuButton
+              label={libraryFilter ? `Filter: ${FILTER_LABEL[libraryFilter]}` : 'Filter'}
+              className={`icon-button${libraryFilter ? ' nx-on' : ''}`}
+              items={() => [
+                { heading: 'Availability' },
+                ...filterItems(['offline', 'online']),
+                { heading: 'Type' },
+                ...filterItems(['epub', 'pdf', 'external']),
+                'line',
+                {
+                  label: 'Clear filter',
+                  icon: <X size={16} />,
+                  disabled: !libraryFilter,
+                  run: () => setLibraryFilter(''),
+                },
+              ]}
+            >
+              <ListFilter size={17} aria-label="Filter" />
+            </MenuButton>
+            <MenuButton
+              label="Sort"
+              items={(Object.keys(SORT_LABEL) as LibrarySort[]).map((id) => ({
+                label: SORT_LABEL[id],
+                checked: librarySort === id,
+                run: () => setLibrarySort(id),
+              }))}
+            >
+              <ArrowDownUp size={17} aria-label="Sort" />
+            </MenuButton>
+            <MenuButton
+              label="View"
+              items={[
+                ...BOOK_VIEWS.map(({ id, label, Icon }) => ({
+                  label,
+                  icon: <Icon size={16} />,
+                  checked: bookView === id,
+                  run: () => {
+                    setBookView(id)
+                    keep(BOOK_VIEW_KEY, id)
+                  },
+                })),
+                ...(wideScreen
+                  ? ([
+                      'line',
+                      {
+                        label: 'Details pane',
+                        icon: <PanelRight size={16} />,
+                        checked: detailsPane,
+                        run: () => {
+                          setDetailsPane(!detailsPane)
+                          keep(DETAILS_KEY, String(!detailsPane))
+                        },
+                      },
+                    ] as MenuItem[])
+                  : []),
+              ]}
+            >
+              <ViewIcon size={17} aria-label="View" />
+            </MenuButton>
           </div>
           {dupes.length > 0 ? (
             <div className="dupes-banner panel-card">
@@ -2916,86 +3022,11 @@ function App() {
                 </div>
               ))
             : null}
-          <Borrowed books={books} onOpenBook={openSavedBook} />
-          <BookSection
-            title="On this device"
-            views
-            sort={
-              <select
-                className="library-sort"
-                value={librarySort}
-                onChange={(event) => setLibrarySort(event.target.value as LibrarySort)}
-                aria-label="Sort library"
-              >
-                <option value="recent">Recently added</option>
-                <option value="title">Title</option>
-                <option value="progress">Progress</option>
-              </select>
-            }
-            filters={
-              <>
-                {books.length > 1 ? (
-                  <div className="shelf-chips" role="tablist" aria-label="Collections">
-                    {[
-                      { key: '', label: 'All books' },
-                      ...(hasFavorites ? [{ key: 'favorites', label: 'Favorites' }] : []),
-                      ...(hasReading ? [{ key: 'reading', label: 'Reading' }] : []),
-                      ...allShelves
-                        .filter(
-                          (name) => name !== WANT_SHELF || books.some((book) => book.shelves?.includes(WANT_SHELF)),
-                        )
-                        .map((name) => ({ key: `shelf:${name}`, label: name })),
-                      ...allSeries.map((name) => ({ key: `series:${name}`, label: `${name} (series)` })),
-                      ...(hasFinished ? [{ key: 'finished', label: 'Read' }] : []),
-                    ].map((chip) => (
-                      <button
-                        key={chip.key || 'all'}
-                        role="tab"
-                        aria-selected={shelfFilter === chip.key}
-                        className={shelfFilter === chip.key ? 'shelf-chip shelf-chip-on' : 'shelf-chip'}
-                        onClick={() => setShelfFilter(chip.key)}
-                      >
-                        {chip.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                {shelfFilter.startsWith('series:')
-                  ? (() => {
-                      const next = filteredBooks.find((book) => !book.finished && book.progress < 99)
-                      return next ? (
-                        <div className="series-next panel-card">
-                          <span>
-                            Next in this series: <strong>{next.title}</strong>
-                            {next.seriesIndex ? ` (#${next.seriesIndex})` : ''}
-                          </span>
-                          <button className="secondary-button" onClick={() => openSavedBook(next)}>
-                            {next.progress > 0 ? 'Continue' : 'Start'}
-                          </button>
-                        </div>
-                      ) : null
-                    })()
-                  : null}
-              </>
-            }
-            books={filteredBooks.filter((book) => book.format !== 'external')}
-            onOpen={openSavedBook}
-            onDelete={deleteBook}
-            shelves={allShelves}
-            onShelves={setBookShelves}
-            onSeries={setBookSeries}
-            onEdit={editBook}
-            detailPane
-            onFavorite={toggleFavorite}
-            onRead={setBookRead}
-            onIntent={
-              learner
-                ? (book, intent) =>
-                    setBooks(
-                      upsertLibraryBook({ ...book, intent: intent || undefined, updated: new Date().toISOString() }),
-                    )
-                : undefined
-            }
+          <Borrowed
+            books={books}
+            onOpenBook={openSavedBook}
+            adding={addingLoan}
+            onAdding={setAddingLoan}
           />
           {addingExternal ? (
             <AddExternalBook
@@ -3033,29 +3064,57 @@ function App() {
               }}
             />
           ) : null}
-          <BookSection
-            title="External e-books"
-            books={filteredBooks.filter((book) => book.format === 'external')}
-            onOpen={openSavedBook}
-            onDelete={deleteBook}
-            onEdit={editBook}
-            shelves={allShelves}
-            onShelves={setBookShelves}
-            onSeries={setBookSeries}
-            onFavorite={toggleFavorite}
-            onRead={setBookRead}
-            onImport={() => setAddingExternal(true)}
-            importLabel="Add an external e-book"
-            emptyText="Kindle, Apple Books and other e-books"
-          />
-          {learner ? (
+          <div className="lib-tabs">
+            {collections.length > 1 ? (
+              <div className="shelf-chips" role="tablist" aria-label="Collections">
+                {collections.map(({ key, label }) => (
+                  <button
+                    key={key || 'all'}
+                    role="tab"
+                    aria-selected={shelfFilter === key}
+                    className={shelfFilter === key ? 'shelf-chip shelf-chip-on' : 'shelf-chip'}
+                    onClick={() => setShelfFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <span className="lib-count" role="status">
+              {shownBooks.length} {shownBooks.length === 1 ? 'book' : 'books'}
+              {libraryFilter ? ` · ${FILTER_LABEL[libraryFilter]}` : ''}
+            </span>
+          </div>
+          {nextInSeries ? (
+            <div className="lib-next">
+              <span>
+                Next in this series: <strong>{nextInSeries.title}</strong>
+                {nextInSeries.seriesIndex ? ` (book ${nextInSeries.seriesIndex})` : ''}
+              </span>
+              <button className="secondary-button" onClick={() => openSavedBook(nextInSeries)}>
+                {nextInSeries.progress > 0 ? 'Continue' : 'Start'}
+              </button>
+            </div>
+          ) : null}
+          {learner && libraryQuery.trim().length > 2 ? (
             <LibraryDeepSearch
+              key={libraryQuery.trim()}
+              query={libraryQuery.trim()}
               books={books}
               onOpen={openAtPassage}
               onAsk={askAboutHits}
               byMeaning={settings.ai.onDevice}
             />
           ) : null}
+          {shownBooks.length ? (
+            <BookShelf books={shownBooks} view={bookView} details={detailsPane && wideScreen} hands={bookHands()} />
+          ) : (
+            <div className="empty-state">
+              {books.length
+                ? 'No books match. Change the search, filter or collection.'
+                : 'No books yet. Choose Add, or drop files here.'}
+            </div>
+          )}
         </div>
       </Page>
     )
@@ -3226,7 +3285,9 @@ function App() {
         </form>
         {localMatches.length > 0 ? (
           <section className="resource-section">
-            <BookSection title="In your library" books={localMatches} onOpen={openSavedBook} />
+            <HomeSection title="In your library">
+              <BookTiles books={localMatches} hands={bookHands()} />
+            </HomeSection>
           </section>
         ) : null}
         {resources.length === 0 && !searching ? null : (
@@ -3934,41 +3995,17 @@ function App() {
               ))}
           </nav>
           <div className="sidebar-bottom">
-            <div className="sidebar-search">
-              <Search size={16} />
-              <input
-                value={libraryQuery}
-                onChange={(event) => setLibraryQuery(event.target.value)}
-                placeholder="Search your library"
-                aria-label="Search your library"
-              />
-            </div>
-            <div className="quick-icon-row">
-              <button
-                className="quick-icon"
-                onClick={() => openNotePanel()}
-                aria-label="Open Second Brain"
-                title="Second Brain"
-              >
-                <Brain size={16} />
-              </button>
-              <button
-                className="quick-icon"
-                onClick={() => fileInput.current?.click()}
-                aria-label="Add a book file"
-                title="Add book"
-              >
-                <Plus size={16} />
-              </button>
-              <button
-                className="quick-icon"
-                onClick={() => selectNav('Learning Paths')}
-                aria-label="Start a rabbit hole"
-                title="Start a rabbit hole"
-              >
-                <ListChecks size={16} />
-              </button>
-            </div>
+            <button
+              className="sidebar-search"
+              onClick={() => {
+                setMobileNavOpen(false)
+                setCommandOpen(true)
+              }}
+            >
+              <Search size={16} aria-hidden="true" />
+              <span>Search</span>
+              <kbd>Ctrl K</kbd>
+            </button>
           </div>
         </div>
       </aside>
@@ -4013,10 +4050,10 @@ function App() {
             <button
               className="icon-button compact-tool-button"
               onClick={() => setOverlay('brain')}
-              aria-label="Open Second Brain"
-              title="Second Brain"
+              aria-label="Quick note"
+              title="Quick note"
             >
-              <Brain size={17} />
+              <NotebookPen size={17} />
             </button>
             <button
               className="icon-button compact-tool-button"
@@ -4559,82 +4596,26 @@ function Page({ subtitle, children }: { title?: string; subtitle: string; childr
     </div>
   )
 }
-function SuggestedSection({
-  resources,
-  onExplore,
-  onClear,
-}: {
-  resources: Resource[]
-  onExplore: () => void
-  onClear: () => void
-}) {
-  return (
-    <section className="section-block suggested-section">
-      <div className="section-heading">
-        <div>
-          <h2>Suggested for you</h2>
-        </div>
-        <div className="suggested-head-actions">
-          {resources.length > 0 ? (
-            <button className="text-button" onClick={onClear}>
-              Clear
-            </button>
-          ) : null}
-          <button className="text-button" onClick={onExplore}>
-            Explore <ArrowRight size={15} />
-          </button>
-        </div>
-      </div>
-      {resources.length === 0 ? (
-        <button className="suggested-empty panel-card" onClick={onExplore}>
-          <Search size={18} />
-          <span>Find a book or article</span>
-          <ArrowRight size={16} />
-        </button>
-      ) : (
-        <div className="suggested-grid">
-          {resources.slice(0, 5).map((resource) => (
-            <button className="suggested-card" key={`${resource.source}-${resource.id}`} onClick={onExplore}>
-              <div className="suggested-cover">
-                {resource.coverUrl ? (
-                  <img src={resource.coverUrl} alt="" />
-                ) : resource.kind === 'article' ? (
-                  <FileText size={19} />
-                ) : (
-                  <BookOpen size={19} />
-                )}
-              </div>
-              <strong>{resource.title}</strong>
-              <span>{resource.author}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
-  )
-}
-// Lets the reader put a book on shelves of their own making.
 // Searches the text inside every book, on the device. Noema is only asked when you press the button.
 function LibraryDeepSearch({
   books,
   onOpen,
   onAsk,
   byMeaning,
+  query,
 }: {
+  query: string
   books: LibraryBook[]
   onOpen: (bookId: string, phrase: string) => void
   onAsk: (question: string, hits: LibraryHit[]) => void
   byMeaning: boolean
 }) {
   const [step, setStep] = useState('')
-  const [query, setQuery] = useState('')
   const [hits, setHits] = useState<LibraryHit[] | null>(null)
   const [busy, setBusy] = useState(false)
   const searchable = books.filter((book) => book.format === 'epub')
   if (searchable.length === 0) return null
-  async function run(event: React.FormEvent) {
-    event.preventDefault()
-    if (query.trim().length < 3) return
+  async function run() {
     setBusy(true)
     try {
       setHits(await searchLibrary(searchable, query, loadBookText, 8, byMeaning ? onDeviceMeaning : undefined, setStep))
@@ -4644,22 +4625,13 @@ function LibraryDeepSearch({
     }
   }
   return (
-    <section className="deep-search panel-card">
-      <form onSubmit={(event) => void run(event)}>
-        <div className="field-with-icon">
-          <Search size={15} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Ask your library"
-            aria-label="Search inside your books"
-          />
-        </div>
-        <button className="secondary-button" type="submit" disabled={busy || query.trim().length < 3}>
-          {busy ? 'Searching…' : 'Search inside books'}
+    <section className="deep-search" aria-label="Search inside books">
+      {hits ? null : (
+        <button className="nx-chip" onClick={() => void run()} disabled={busy}>
+          <BookOpen size={14} aria-hidden="true" />
+          {busy ? step || 'Searching…' : `Search inside books for “${query}”`}
         </button>
-        {busy && step ? <small className="deep-search-step">{step}</small> : null}
-      </form>
+      )}
       {hits ? (
         hits.length === 0 ? (
           <p className="context-empty">Nothing in your books matches that.</p>
@@ -4688,488 +4660,39 @@ function LibraryDeepSearch({
   )
 }
 
-function ShelfPicker({
-  book,
-  all,
-  onChange,
-  onSeries,
-  onEdit,
-  onRead,
-  onDelete,
-}: {
-  onRead?: (book: LibraryBook, read: boolean) => void
-  onDelete?: (book: LibraryBook) => void
-  onEdit?: (book: LibraryBook) => void
-  book: LibraryBook
-  all: string[]
-  onChange: (book: LibraryBook, shelves: string[]) => void
-  onSeries?: (book: LibraryBook, series: string, index?: number) => void
-}) {
-  const [seriesName, setSeriesName] = useState(book.series ?? '')
-  const [seriesNo, setSeriesNo] = useState(book.seriesIndex ? String(book.seriesIndex) : '')
-  const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState('')
-  const root = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!open) return
-    const away = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', away)
-    return () => document.removeEventListener('mousedown', away)
-  }, [open])
-  const mine = book.shelves ?? []
-  const toggle = (name: string) =>
-    onChange(book, mine.includes(name) ? mine.filter((item) => item !== name) : [...mine, name])
-  return (
-    <div className="shelf-picker" ref={root}>
-      <button
-        className="book-shelf-button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={`More for ${book.title}`}
-        aria-expanded={open}
-      >
-        <MoreHorizontal size={15} />
-      </button>
-      {open ? (
-        <div className="shelf-picker-pop">
-          {onRead ? (
-            <button className="text-button shelf-edit" onClick={() => onRead(book, !book.finished)}>
-              {book.finished ? 'Mark as not read' : 'Mark as read'}
-            </button>
-          ) : null}
-          {onEdit ? (
-            <button
-              className="text-button shelf-edit"
-              onClick={() => {
-                setOpen(false)
-                onEdit(book)
-              }}
-            >
-              Edit title, author and cover
-            </button>
-          ) : null}
-          {onDelete ? (
-            <button
-              className="text-button shelf-edit shelf-remove"
-              onClick={() => {
-                setOpen(false)
-                onDelete(book)
-              }}
-            >
-              Remove from library
-            </button>
-          ) : null}
-          {all.map((name) => (
-            <label key={name}>
-              <input type="checkbox" checked={mine.includes(name)} onChange={() => toggle(name)} /> {name}
-            </label>
-          ))}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              const name = draft.trim().slice(0, 30)
-              if (name && !mine.includes(name)) onChange(book, [...mine, name])
-              setDraft('')
-            }}
-          >
-            <input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="New collection"
-              maxLength={30}
-              aria-label="New collection name"
-            />
-          </form>
-          {onSeries ? (
-            <form
-              className="series-form"
-              onSubmit={(event) => {
-                event.preventDefault()
-                onSeries(book, seriesName, Number(seriesNo) || undefined)
-              }}
-            >
-              <label>Series</label>
-              <input
-                value={seriesName}
-                onChange={(event) => setSeriesName(event.target.value)}
-                placeholder="Series name"
-                maxLength={60}
-                aria-label="Series name"
-              />
-              <input
-                value={seriesNo}
-                onChange={(event) => setSeriesNo(event.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
-                placeholder="Book no."
-                inputMode="numeric"
-                aria-label="Number in series"
-              />
-              <button className="text-button" type="submit">
-                Save series
-              </button>
-            </form>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-// How the books on this device are shown: covers in a grid, large covers, or a list. Kept on this device.
-type BookView = 'grid' | 'large' | 'list'
+// How the library shows its books. Kept on this device.
 const BOOK_VIEW_KEY = 'noesis:library-view:v1'
+const DETAILS_KEY = 'noesis:library-details'
 const BOOK_VIEWS: Array<{ id: BookView; label: string; Icon: typeof LayoutGrid }> = [
-  { id: 'grid', label: 'Grid', Icon: LayoutGrid },
-  { id: 'large', label: 'Large', Icon: Grid2x2 },
+  { id: 'grid', label: 'Medium icons', Icon: LayoutGrid },
+  { id: 'large', label: 'Large icons', Icon: Grid2x2 },
   { id: 'list', label: 'List', Icon: List },
 ]
 function readBookView(): BookView {
-  try {
-    const value = store.getItem(BOOK_VIEW_KEY)
-    return value === 'large' || value === 'list' ? value : 'grid'
-  } catch {
-    return 'grid'
-  }
+  const value = store.getItem(BOOK_VIEW_KEY)
+  return value === 'large' || value === 'list' ? value : 'grid'
 }
-function writeBookView(view: BookView) {
+function keep(key: string, value: string) {
   try {
-    store.setItem(BOOK_VIEW_KEY, view)
+    store.setItem(key, value)
   } catch {
     // Storage blocked: the choice lasts for this visit.
   }
 }
-
-function BookSection({
-  books,
-  onOpen,
-  onImport,
-  onDelete,
-  shelves,
-  onShelves,
-  onSeries,
-  onEdit,
-  detailPane,
-  onIntent,
-  onFavorite,
-  onRead,
-  views = false,
-  sort,
-  filters,
-  title = 'My library',
-  importLabel = 'Import',
-  emptyText = 'No books yet. Import a book file, or look in Explore.',
-}: {
-  views?: boolean
-  sort?: React.ReactNode
-  filters?: React.ReactNode
-  title?: string
-  importLabel?: string
-  emptyText?: string
-  detailPane?: boolean
-  onFavorite?: (book: LibraryBook) => void
-  onRead?: (book: LibraryBook, read: boolean) => void
-  onIntent?: (book: LibraryBook, intent: string) => void
-  books: LibraryBook[]
-  onOpen: (book: LibraryBook) => void
-  onImport?: () => void
-  onDelete?: (book: LibraryBook) => void
-  shelves?: string[]
-  onShelves?: (book: LibraryBook, shelves: string[]) => void
-  onSeries?: (book: LibraryBook, series: string, index?: number) => void
-  onEdit?: (book: LibraryBook) => void
-}) {
-  const wide = useWideScreen()
-  const [detailsOpen, setDetailsOpen] = useState(() => {
-    try {
-      return store.getItem('noesis:library-details') === 'true'
-    } catch {
-      return false
-    }
-  })
-  const [previewId, setPreviewId] = useState<string | null>(null)
-  const [chosenView, setChosenView] = useState<BookView>(readBookView)
-  const view: BookView = views ? chosenView : 'grid'
-  const choose = (next: BookView) => {
-    setChosenView(next)
-    writeBookView(next)
-  }
-  // On a wide screen a click shows the book's details beside the shelf; Open reads it.
-  const split = Boolean(detailPane) && wide && detailsOpen
-  const preview = split ? (books.find((book) => book.id === previewId) ?? books[0]) : undefined
-  const open = (book: LibraryBook) => (split && book.format !== 'external' ? setPreviewId(book.id) : onOpen(book))
-  const actions = (book: LibraryBook) => (
-    <>
-      {onFavorite ? (
-        <button
-          className={'book-fav' + (book.favorite ? ' book-fav-on' : '')}
-          onClick={() => onFavorite(book)}
-          aria-label={book.favorite ? `Remove ${book.title} from favorites` : `Add ${book.title} to favorites`}
-          aria-pressed={Boolean(book.favorite)}
-        >
-          <Heart size={14} fill={book.favorite ? 'currentColor' : 'none'} />
-        </button>
-      ) : null}
-      {onShelves ? (
-        <ShelfPicker
-          book={book}
-          all={shelves ?? []}
-          onChange={onShelves}
-          onSeries={onSeries}
-          onEdit={onEdit}
-          onRead={onRead}
-          onDelete={onDelete}
-        />
-      ) : null}
-      {onDelete && !onShelves ? (
-        <button className="book-delete" onClick={() => onDelete(book)} aria-label={`Remove ${book.title}`}>
-          <Trash2 size={13} />
-        </button>
-      ) : null}
-    </>
-  )
-  return (
-    <section className={'section-block library-section' + (split ? ' library-split' : '')}>
-      <div className="section-heading">
-        <div>
-          <h2>{title}</h2>
-          {views ? (
-            <p className="library-count">
-              {books.length} {books.length === 1 ? 'title' : 'titles'}
-            </p>
-          ) : null}
-        </div>
-        <div className="section-tools">
-          {books.length > 1 ? sort : null}
-          {views && books.length ? (
-            <div className="view-switch" role="radiogroup" aria-label="View">
-              {BOOK_VIEWS.map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={view === id}
-                  aria-label={label}
-                  title={label}
-                  onClick={() => choose(id)}
-                >
-                  <Icon size={16} />
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {detailPane && wide && books.length > 0 ? (
-            <button
-              className="icon-button library-details-toggle"
-              aria-label={split ? 'Hide book details' : 'Show book details'}
-              aria-pressed={split}
-              title={split ? 'Hide book details' : 'Show book details'}
-              onClick={() => {
-                const next = !detailsOpen
-                setDetailsOpen(next)
-                try {
-                  store.setItem('noesis:library-details', String(next))
-                } catch {
-                  // Keep the choice for this visit.
-                }
-              }}
-            >
-              <PanelRight size={16} />
-            </button>
-          ) : null}
-          {onImport ? (
-            <button className="text-button" onClick={onImport}>
-              {importLabel} {importLabel === 'Import' ? <Upload size={14} /> : <Plus size={14} />}
-            </button>
-          ) : null}
-        </div>
-      </div>
-      {filters}
-      {books.length === 0 ? (
-        <div className="empty-state">{emptyText}</div>
-      ) : (
-        <div className="library-split-body">
-          {view === 'list' ? (
-            <ul className="book-list">
-              {books.map((book) => (
-                <li className={'book-row' + (preview?.id === book.id ? ' book-row-selected' : '')} key={book.id}>
-                  <button
-                    className="book-row-main"
-                    onClick={() => open(book)}
-                    aria-pressed={split ? preview?.id === book.id : undefined}
-                    onDoubleClick={() => {
-                      if (split) onOpen(book)
-                    }}
-                  >
-                    <span className="book-row-cover">
-                      <BookCover book={book} compact />
-                    </span>
-                    <span className="book-row-text">
-                      <strong>{book.title}</strong>
-                      <span>{book.author}</span>
-                      {book.format === 'external' ? null : (
-                        <span className="book-row-progress" aria-hidden="true">
-                          <span style={{ width: `${Math.round(book.progress)}%` }} />
-                        </span>
-                      )}
-                    </span>
-                    <span className="book-row-state">
-                      {book.finished ? (
-                        <>
-                          <Check size={13} /> Read
-                        </>
-                      ) : book.progress > 0 ? (
-                        `${Math.round(book.progress)}%`
-                      ) : (
-                        'New'
-                      )}
-                    </span>
-                  </button>
-                  <span className="book-row-actions">{actions(book)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className={'book-grid' + (view === 'large' ? ' book-grid-large' : '')}>
-              {books.map((book) => (
-                <div
-                  className={'book-card-wrap' + (preview?.id === book.id ? ' book-card-selected' : '')}
-                  key={book.id}
-                >
-                  <button
-                    className="book-card"
-                    onClick={() => open(book)}
-                    aria-pressed={split ? preview?.id === book.id : undefined}
-                    onDoubleClick={() => {
-                      if (split) onOpen(book)
-                    }}
-                    title={
-                      book.format === 'external' && book.externalUrl
-                        ? `Open at ${linkLabel(book.externalUrl)}`
-                        : undefined
-                    }
-                  >
-                    <div className="book-card-cover">
-                      <BookCover book={book} compact />
-                      {book.cloudAt ? (
-                        <span
-                          className="book-cloud-mark"
-                          title="Synced to your cloud"
-                          aria-label="Synced to your cloud"
-                        >
-                          <Cloud size={12} />
-                        </span>
-                      ) : null}
-                      {book.finished ? (
-                        <span className="book-read-mark" title="Read" aria-label="Read">
-                          <Check size={13} />
-                        </span>
-                      ) : null}
-                      {book.format === 'external' ? (
-                        <span className="book-card-badge">
-                          {book.store ?? 'External'} <ExternalLink size={10} />
-                        </span>
-                      ) : book.accessType === 'borrow' ? (
-                        <span className="book-card-badge">Borrowed</span>
-                      ) : book.format === 'resource' ? (
-                        <span className="book-card-badge">Source</span>
-                      ) : null}
-                    </div>
-                    <div className="book-card-title">{book.title}</div>
-                    <div className="book-card-author">{book.author}</div>
-                    {book.format !== 'external' ? (
-                      <div className="catalog-reading-status">
-                        {book.finished
-                          ? 'Read'
-                          : book.progress > 0
-                            ? `${Math.round(book.progress)}% read`
-                            : 'Not started'}
-                        {book.progress > 0 && !book.finished ? (
-                          <div className="book-card-progress" aria-hidden="true">
-                            <span style={{ width: `${Math.round(book.progress)}%` }} />
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {book.review ? (
-                      <div className="book-card-review" title={book.review.line}>
-                        {'★'.repeat(book.review.stars)}
-                        {'☆'.repeat(5 - book.review.stars)}
-                        {book.review.line ? <span> {book.review.line}</span> : null}
-                      </div>
-                    ) : null}
-                  </button>
-                  {actions(book)}
-                </div>
-              ))}
-            </div>
-          )}
-          {preview ? (
-            <aside className="book-detail panel-card" aria-label="Book details">
-              <div className="book-detail-cover">
-                <BookCover book={preview} compact />
-              </div>
-              <h3>{preview.title}</h3>
-              <p className="book-detail-author">{preview.author}</p>
-              <div className="progress-track">
-                <span style={{ width: `${Math.round(preview.progress)}%` }} />
-              </div>
-              <small>
-                {Math.round(preview.progress)}% read
-                {preview.chapter ? ` · ${preview.chapter}` : ''}
-              </small>
-              {preview.series ? (
-                <small>
-                  {preview.series}
-                  {preview.seriesIndex ? ` · book ${preview.seriesIndex}` : ''}
-                </small>
-              ) : null}
-              {preview.shelves?.length ? <small>On: {preview.shelves.join(', ')}</small> : null}
-              <small>{bookSource(preview, chosenLibraryFolder()?.provider)}</small>
-              {onIntent ? (
-                <label className="book-detail-intent">
-                  Why this book?
-                  <select value={preview.intent ?? ''} onChange={(event) => onIntent(preview, event.target.value)}>
-                    <option value="">No reason set</option>
-                    {INTENTS.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              {preview.description ? <p className="book-detail-about">{preview.description.slice(0, 420)}</p> : null}
-              <div className="book-detail-actions">
-                {onFavorite ? (
-                  <button className="secondary-button" onClick={() => onFavorite(preview)}>
-                    <Heart size={14} fill={preview.favorite ? 'currentColor' : 'none'} />{' '}
-                    {preview.favorite ? 'Favorite' : 'Add to favorites'}
-                  </button>
-                ) : null}
-                {onRead ? (
-                  <button className="secondary-button" onClick={() => onRead(preview, !preview.finished)}>
-                    <Check size={14} /> {preview.finished ? 'Marked as read' : 'Mark as read'}
-                  </button>
-                ) : null}
-                <button className="primary-button" onClick={() => onOpen(preview)}>
-                  {preview.format === 'external' && preview.externalUrl
-                    ? `Open at ${linkLabel(preview.externalUrl)}`
-                    : preview.progress > 0
-                      ? 'Continue reading'
-                      : 'Start reading'}
-                </button>
-                {onEdit ? (
-                  <button className="secondary-button" onClick={() => onEdit(preview)}>
-                    Edit details
-                  </button>
-                ) : null}
-              </div>
-            </aside>
-          ) : null}
-        </div>
-      )}
-    </section>
-  )
+type LibraryFilter = 'offline' | 'online' | 'epub' | 'pdf' | 'external'
+const FILTER_LABEL: Record<LibraryFilter, string> = {
+  offline: 'Available offline',
+  online: 'Online only',
+  epub: 'EPUB',
+  pdf: 'PDF',
+  external: 'External e-books',
+}
+const SORT_LABEL: Record<LibrarySort, string> = {
+  recent: 'Recent',
+  added: 'Date added',
+  title: 'Title',
+  author: 'Author',
+  progress: 'Progress',
 }
 function useWideScreen() {
   const query = '(min-width: 1280px)'
@@ -5191,241 +4714,78 @@ function Metric({ label, value, detail }: { label: string; value: string; detail
     </article>
   )
 }
-function ReadNextCard({
+/** Books to read next: from the library by what the notes are about, then what Explore last suggested. */
+function Suggestions({
   books,
   notes,
+  resources,
   onOpenBook,
+  onExplore,
   onFind,
+  onClear,
 }: {
   books: LibraryBook[]
   notes: Note[]
+  resources: Resource[]
   onOpenBook: (book: LibraryBook) => void
+  onExplore: () => void
   onFind: (query: string) => void
+  onClear: () => void
 }) {
   const terms = useMemo(() => interestTerms(notes, books), [notes, books])
   const picks = useMemo(() => libraryPicks(books, terms), [books, terms])
-  const query = discoverQuery(terms)
-  if (!query) return null
+  const query = books.length ? discoverQuery(terms) : ''
+  if (!picks.length && !resources.length) return null
   return (
-    <section className="read-next-card panel-card" aria-label="What to read next">
-      <strong>What to read next</strong>
-      {picks.length > 0 ? (
-        <ul>
+    <HomeSection title="Suggested" action={resources.length ? { label: 'Clear', run: onClear } : undefined}>
+      {picks.length || query ? (
+        <ul className="task-list task-columns">
           {picks.map(({ book, because }) => (
-            <li key={book.id}>
-              <button className="text-button" onClick={() => onOpenBook(book)}>
-                {book.title}
-              </button>
-              <small> · matches your notes on {because.join(', ')}</small>
-            </li>
+            <TaskRow
+              key={book.id}
+              task={{
+                id: book.id,
+                icon: <BookOpen size={17} />,
+                title: book.title,
+                detail: `Related to your notes on ${because.join(', ')}`,
+                onOpen: () => onOpenBook(book),
+              }}
+            />
           ))}
+          {query ? (
+            <TaskRow
+              task={{
+                id: 'find',
+                icon: <Search size={17} />,
+                title: `Find free books about ${query}`,
+                onOpen: () => onFind(query),
+              }}
+            />
+          ) : null}
         </ul>
-      ) : (
-        <p className="brain-rail-empty">Nothing yet</p>
-      )}
-      <button className="text-button" onClick={() => onFind(query)}>
-        Find free books about {query}
-      </button>
-    </section>
-  )
-}
-
-function RevisitCard({
-  notes,
-  onOpen,
-  onDone,
-  onLater,
-}: {
-  notes: Note[]
-  onOpen: (note: Note) => void
-  onDone: (note: Note) => void
-  onLater: (note: Note) => void
-}) {
-  return (
-    <section className="revisit-card panel-card" aria-label="Notes you asked to see again">
-      <strong>You asked to see these again</strong>
-      <ul>
-        {notes.slice(0, 3).map((note) => (
-          <li key={note.id}>
-            <span>
-              <b>{note.title}</b>
-              <small>{note.body.length > 110 ? `${note.body.slice(0, 110)}…` : note.body}</small>
-            </span>
-            <span className="revisit-actions">
-              <button className="text-button" onClick={() => onOpen(note)}>
-                Open
-              </button>
-              <button className="text-button" onClick={() => onLater(note)}>
-                In a week
-              </button>
-              <button className="text-button" onClick={() => onDone(note)}>
-                Done
-              </button>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function GoalCard({
-  books,
-  goal,
-  onEdit,
-}: {
-  books: LibraryBook[]
-  goal: { target: number; period: 'month' | 'year' }
-  onEdit: () => void
-}) {
-  const { done, target, percent } = goalProgress(books, goal)
-  return (
-    <section className="goal-card panel-card" aria-label="Reading goal">
-      <strong>
-        {done} of {target} {target === 1 ? 'book' : 'books'} this {goal.period}
-      </strong>
-      <div className="progress-track">
-        <span style={{ width: `${percent}%` }} />
-      </div>
-      <button className="text-button" onClick={onEdit}>
-        Change goal
-      </button>
-    </section>
-  )
-}
-
-const SHELF_OPTIONS: Array<{ id: ShelfMode; label: string; detail: string; icon: typeof Clock }> = [
-  { id: 'added', label: 'Recently added', detail: 'Newest books in your library', icon: Clock },
-  { id: 'reading', label: 'Recently reading', detail: 'Books you’ve opened recently', icon: BookOpen },
-]
-
-// A small menu for choosing which books the Home shelf shows.
-function ShelfMenu({ mode, onChange }: { mode: ShelfMode; onChange: (mode: ShelfMode) => void }) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!open) return
-    const away = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', away)
-    document.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('mousedown', away)
-      document.removeEventListener('keydown', key)
-    }
-  }, [open])
-  const current = SHELF_OPTIONS.find((option) => option.id === mode) ?? SHELF_OPTIONS[0]
-  return (
-    <div className="shelf-menu" ref={root}>
-      <button
-        className={`shelf-menu-button${open ? ' shelf-menu-button-open' : ''}`}
-        onClick={() => setOpen((value) => !value)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Choose which books to show"
-      >
-        <ListFilter size={18} />
-        <span>{current.label}</span>
-        <ChevronDown size={16} className="shelf-menu-chevron" />
-      </button>
-      {open ? (
-        <ul className="shelf-menu-list" role="listbox">
-          {SHELF_OPTIONS.map((option) => (
-            <li key={option.id} role="option" aria-selected={option.id === mode}>
-              <button
-                className={option.id === mode ? 'shelf-menu-item shelf-menu-item-on' : 'shelf-menu-item'}
-                onClick={() => {
-                  onChange(option.id)
-                  setOpen(false)
-                }}
-              >
-                <option.icon size={20} />
-                <span>
-                  <strong>{option.label}</strong>
-                  <small>{option.detail}</small>
+      ) : null}
+      {resources.length ? (
+        <ul className="bk-grid bk-rowed">
+          {resources.slice(0, 6).map((resource) => (
+            <li className="bk-tile" key={`${resource.source}-${resource.id}`}>
+              <button className="bk-main" onClick={onExplore}>
+                <span className="bk-cover bk-cover-none">
+                  {resource.coverUrl ? (
+                    <img src={resource.coverUrl} alt="" />
+                  ) : resource.kind === 'article' ? (
+                    <FileText size={22} />
+                  ) : (
+                    <BookOpen size={22} />
+                  )}
                 </span>
-                {option.id === mode ? <Check size={16} /> : null}
+                <strong>{resource.title}</strong>
+                <span className="bk-author">{resource.author}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : null}
-    </div>
-  )
-}
-const SHELF_KEY = 'noesis:home-shelf:v1'
-type ShelfMode = 'reading' | 'added'
-
-function ReadingShelfSection({
-  books,
-  onOpen,
-  onImport,
-}: {
-  books: LibraryBook[]
-  onOpen: (book: LibraryBook) => void
-  onImport: () => void
-}) {
-  const [mode, setMode] = useState<ShelfMode>(() => {
-    try {
-      return store.getItem(SHELF_KEY) === 'reading' ? 'reading' : 'added'
-    } catch {
-      return 'added'
-    }
-  })
-  const change = (next: ShelfMode) => {
-    setMode(next)
-    try {
-      store.setItem(SHELF_KEY, next)
-    } catch {
-      // The choice just won't be remembered.
-    }
-  }
-  const shelf =
-    mode === 'reading'
-      ? books.filter((book) => isStarted(book)).sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
-      : [...books].sort((a, b) => (b.added ?? b.updated ?? '').localeCompare(a.added ?? a.updated ?? ''))
-  return (
-    <section className="section-block shelf-section">
-      <div className="section-heading">
-        <div>
-          <ShelfMenu mode={mode} onChange={change} />
-        </div>
-        <button className="text-button" onClick={onImport}>
-          Add book <Plus size={14} />
-        </button>
-      </div>
-      {books.length === 0 ? (
-        <button className="empty-state" onClick={onImport}>
-          No books yet
-        </button>
-      ) : shelf.length === 0 ? (
-        <div className="empty-state">No books started yet.</div>
-      ) : (
-        <div className="bookshelf-row">
-          {shelf.slice(0, 4).map((book) => (
-            <button className="shelf-book" key={book.id} onClick={() => onOpen(book)}>
-              <div className="shelf-cover">
-                <BookCover book={book} compact />
-                <span className="shelf-progress" style={{ width: `${Math.max(4, book.progress)}%` }} />
-              </div>
-              <strong>{book.title}</strong>
-              <span>{book.author}</span>
-              <small>{Math.round(book.progress)}% read</small>
-            </button>
-          ))}
-          <button className="shelf-book shelf-add" onClick={onImport}>
-            <div className="shelf-cover shelf-add-cover">
-              <Plus size={22} />
-            </div>
-            <strong>Add a book</strong>
-          </button>
-        </div>
-      )}
-    </section>
+    </HomeSection>
   )
 }
 function pathIcon(title: string) {
@@ -5442,7 +4802,6 @@ function pathIcon(title: string) {
 function PathSection({
   paths,
   books,
-  onOpen,
   editable = false,
   onDelete,
   onAssign,
@@ -5465,7 +4824,6 @@ function PathSection({
   paths: LearningPath[]
   books: LibraryBook[]
   initialOpen?: string | null
-  onOpen?: () => void
   editable?: boolean
   onDelete?: (id: string) => void
   onAssign?: (pathId: string, bookId: string) => void
@@ -5495,16 +4853,6 @@ function PathSection({
       .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))[0]
   return (
     <section className="section-block path-section">
-      <div className="section-heading">
-        <div>
-          <h2>Rabbit Holes</h2>
-        </div>
-        {onOpen ? (
-          <button className="text-button" onClick={onOpen}>
-            View all <ArrowRight size={15} />
-          </button>
-        ) : null}
-      </div>
       {paths.length === 0 ? (
         <div className="empty-state">No rabbit holes yet</div>
       ) : (
@@ -5531,12 +4879,6 @@ function PathSection({
               </button>
             )
           })}
-          {onOpen ? (
-            <button className="path-tile path-tile-new" onClick={onOpen}>
-              <Plus size={20} />
-              <strong>Start a rabbit hole</strong>
-            </button>
-          ) : null}
         </div>
       )}
       {active ? (
@@ -5610,76 +4952,6 @@ function PathSection({
           ) : null}
         </article>
       ) : null}
-    </section>
-  )
-}
-function NotesSection({
-  notes,
-  expanded = false,
-  onOpen,
-  onViewAll,
-  onOpenNote,
-}: {
-  notes: Note[]
-  expanded?: boolean
-  onOpen: (seed?: string) => void
-  onViewAll?: () => void
-  onOpenNote?: (note: Note) => void
-}) {
-  return (
-    <section className="section-block notes-section">
-      <div className="section-heading">
-        <div>
-          <h2>My notes</h2>
-        </div>
-        <div className="section-actions">
-          {onViewAll ? (
-            <button className="text-button" onClick={onViewAll}>
-              View all <ArrowRight size={14} />
-            </button>
-          ) : null}
-          <button className="text-button" onClick={() => onOpen()}>
-            Add note <Plus size={14} />
-          </button>
-        </div>
-      </div>
-      {notes.length === 0 ? (
-        <div className="empty-state">No notes yet</div>
-      ) : (
-        <div className="notes-grid">
-          {notes.slice(0, expanded ? 100 : 6).map((note) => (
-            <article key={note.id} className={`note-card note-${note.kind}`}>
-              <div className="note-icon">
-                {note.kind === 'highlight' ? (
-                  <Highlighter size={16} />
-                ) : note.kind === 'idea' ? (
-                  <Lightbulb size={16} />
-                ) : note.kind === 'connection' ? (
-                  <Link2 size={16} />
-                ) : (
-                  <CircleHelp size={16} />
-                )}
-              </div>
-              <p>{note.body}</p>
-              <span>
-                {note.bookTitle
-                  ? `${note.bookTitle}${note.chapter ? ` · ${note.chapter}` : ''}${note.page ? ` · p. ${note.page}` : ''}`
-                  : note.source}
-              </span>
-              <div className="note-footer">
-                <em>{note.title}</em>
-                <button
-                  className="icon-button tiny"
-                  onClick={() => (note.bookId && onOpenNote ? onOpenNote(note) : onOpen(note.body))}
-                  aria-label={note.bookId ? 'Open in book' : 'Open note'}
-                >
-                  {note.bookId ? <BookOpen size={15} /> : <MoreVertical size={15} />}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
     </section>
   )
 }
