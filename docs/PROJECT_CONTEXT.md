@@ -162,9 +162,8 @@ and a Wrangler dry run. The live health endpoint is
   to it. Notes reach a connected Google Drive, OneDrive or Dropbox through Noesis's Backup & Sync the next time Noesis
   syncs. Next: notes in IndexedDB with the person's own storage holding the full set (beyond 2,000), photo of a page
   to text, Kindle and Readwise imports, links to subjects, review cards, Markdown export, three panes on computers.
-- Library sections: Borrowed, On this device, External e-books. An external e-book (`format: 'external'`,
-  `externalUrl`, `store`) has no file; its cover opens the link (Kindle, Kobo, Apple Books…), and Edit details,
-  shelves, favorite and Remove work as for books on the device; with no link, opening asks for one.
+- An external e-book (`format: 'external'`, `externalUrl`, `store`) has no file; it opens its link (Kindle, Kobo, Apple
+  Books…). It stands among the other books with its store named; Filter shows only these. With no link, opening asks.
 - Borrowed (`lib/loans.ts`, `Borrowed.tsx`, synced preference `noesis:loans:v1`): e-book, audiobook or paper loans
   with a due date ("Due in 3 days", "Was due Oct 10"). Renew opens `renewLink` (the loan's own link, else the chosen
   library's BiblioCommons "checked out" page or website) and asks for the
@@ -218,9 +217,6 @@ and a Wrangler dry run. The live health endpoint is
   Rabbit Holes (read only; the address is cleaned) with Keep a copy (`keepSharedHole`: fresh ids, every question open,
   the sharer's words not kept as the reader's own, so the reader guesses first) and Not now. `readHoleCode` keeps only
   well-formed parts (https links only).
-- Library order (Oct 30): search, then Add books and Add a folder on one row; Borrowed; "On this device" with its
-  sort (`BookSection` `sort`, beside the view switch; on phones under the heading) and its collections and series card
-  (`filters`) right above the books; External e-books; Ask your library last.
 - Staying connected (`lib/cloudProviders.ts`): the one-hour fallback after a failed renewing sign-in now lasts three
   days and only follows a plain refusal (400/401), never a network error (the first version kept it for good, so one
   hiccup left a provider on one-hour connections). Only 400/401 on renewal drops the renewal token; 429 and 5xx are
@@ -256,11 +252,6 @@ and a Wrangler dry run. The live health endpoint is
   the lamp's light falling on their near side, a satin sheen, a shade beneath each, a vignette, dim stars and grain),
   made from the page color, the chosen color and the background's hue (`wallpaperColors`), set as `--lamplight` (tall,
   sidebar) and `--lamplight-wide` (home banner) by App's appearance effect. A chosen picture still replaces it.
-- Library views (On this device; `BookSection` `views`): Grid (the cover grid), Large (big covers with a calm shadow and a
-  thin progress line) and List (one grouped list: small cover, title, author, a progress line, 30% / New / Read, then
-  favorite, shelves and remove; hairlines start after the cover). Chosen with a segmented switch in the section
-  heading (`.view-switch`, iOS proportions with the lamp-tinted selection), kept on the device in
-  `noesis:library-view:v1`. The detail pane beside the shelf works in all three on computers.
 - Search: `public/robots.txt`, `public/sitemap.xml` (noesis.proairetos.com: /, /about/, /notes/, privacy, terms), a
   static About page (`public/about/`, real text for search engines, on `legal.css`), and in `index.html` and
   `notes/index.html` a description, canonical address, link-preview tags (`public/social/noesis.png`, 1200×630) and
@@ -288,7 +279,7 @@ and a Wrangler dry run. The live health endpoint is
   unseen select). Pages without a language get the book's, so justified text hyphenates; paragraphs use
   `text-wrap: pretty`.
 - Daily highlights (`lib/dailyHighlights.ts`, `DailyHighlights.tsx`, `highlights.css`; Settings > Library "Daily
-  highlights" = `library.resurface`, "Highlights a day" 3/5/10 = `library.dailyCount`): a Home card with today's few and
+  highlights" = `library.resurface`, "Highlights a day" 3/5/10 = `library.dailyCount`): one line under Home's Today and
   a full-screen review, one at a time (swipe, arrow keys, Next). The pool is highlights and notes written about a
   passage (`highlightPool`; bookmarks and scraps under 15 characters left out). Each comes back after 0, 7, 21, 45, 90,
   then 180 days by times seen; More often halves the wait (at least 3 days), Less often doubles it, Not again leaves it
@@ -319,3 +310,28 @@ and a Wrangler dry run. The live health endpoint is
   (`@supports (-webkit-touch-callout: none)` in `noesis.css`), since Safari zooms the page into smaller ones and the
   page then runs off the screen. On phones the Library's sort and Add books share a row and Search inside books sits
   under its field.
+- Shared surfaces (Dec 29; `workspace.css`, loaded last): one dialog (`lib/ask.ts` + `Dialog.tsx`; never
+  `window.confirm`), one menu (`Menu.tsx`: a flyout, or a sheet from the bottom at 640px and below), one progress line
+  (`.nx-progress`), one list row (`TaskRow` in `Home.tsx`), one book tile and book menu (`Books.tsx`). Controls take
+  `--nx-control-radius`. When a class goes from the TSX its rules go from the CSS; 900 unused rules were removed.
+- Home (`Home.tsx`, `homePage` in App): the current book without a card; Today (loans due, review cards, the question
+  left open, notes to revisit, goal, daily highlights: `homeTasks`); the shelf without the current book (one row; a
+  strip to swipe on phones); rabbit holes; recent notes; suggestions. A part with nothing in it is not shown.
+- Library (`libraryPage`, `Books.tsx`): one bar (Add, search, filter, sort, view and details pane), then collections and
+  the count. Search inside books uses the bar's own words. A book's menu is on its button, right-click and long press;
+  with the details pane open a click selects and a double-click opens.
+- Book storage (`lib/availability.ts`, `lib/fileMoves.ts`, `lib/bookFiles.ts`): Available offline, Always available
+  offline, Online only, Syncing, Sync failed (with the reason) and Not on this device. States come from the files
+  actually in IndexedDB (`filesHere`) and transfers under way, never from `cloudAt`. Free up space (`freeSpace`) removes
+  only the file, and only after the same bytes (SHA-256) were read back from the person's own storage; a book not there
+  is uploaded and read back first. The site's old bucket never counts as that copy. "Always keep" is per device
+  (`noesis:keep-offline:v1`) and is fetched again when missing.
+- Notes save themselves (`useNoteEditor.ts`, `lib/knowledge.ts`): 0.9 s after typing stops, and on hide or leave; a
+  draft is kept first (`lib/noteDrafts.ts`). Versions are kept on the device only (`lib/noteHistory.ts`, 40 a note).
+  An update to the account is conditional on `updated_at` (`rev`); when both sides changed, both texts are kept, one as
+  "(conflicting copy)".
+- Knowledge map (`lib/knowledgeMap.ts`, `KnowledgeMap.tsx`; Second Brain > Map): books, notes, highlights, rabbit holes
+  and tags, made on the device without AI. Solid lines are links the person made or the source itself; dashed ones are
+  suggestions by shared words, and "Link these notes" makes one real.
+- Sync joins what comes back to what is kept now (`writeSyncedBooks`, `takeCloudNotes`), so a change made while it ran
+  is not lost.

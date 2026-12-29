@@ -137,10 +137,7 @@ export function moveTo(change: () => void, direction?: 'forward' | 'back'): void
       startViewTransition?: (update: () => void) => { finished?: Promise<unknown> } | undefined
     }
   ).startViewTransition
-  const still =
-    document.documentElement.classList.contains('reduce-motion') ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  if (!start || still || document.visibilityState !== 'visible') {
+  if (!start || still() || document.visibilityState !== 'visible') {
     change()
     return
   }
@@ -156,4 +153,20 @@ export function moveTo(change: () => void, direction?: 'forward' | 'back'): void
     delete root.dataset.navDir
     change()
   }
+}
+
+const still = () =>
+  document.documentElement.classList.contains('reduce-motion') ||
+  Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
+/** Lets a menu, sheet or dialog leave the way it came, then calls `done`. At once where motion is turned down. */
+export function leave(element: Element | null | undefined, done: () => void): void {
+  if (!element || typeof element.animate !== 'function' || still()) return done()
+  const down = window.matchMedia?.('(max-width: 640px)').matches ? 'translateY(24px)' : 'translateY(-4px) scale(0.98)'
+  const going = element.animate([{}, { opacity: 0, transform: down }], {
+    duration: 120,
+    easing: 'ease-in',
+    fill: 'forwards',
+  })
+  going.finished.then(done, done)
 }

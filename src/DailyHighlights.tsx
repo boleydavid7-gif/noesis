@@ -3,7 +3,7 @@
 // The choosing and spacing live in lib/dailyHighlights.ts.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, BookOpen, Image, Layers, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Highlighter, Image, Layers, X } from 'lucide-react'
 import type { BrainNote } from './lib/knowledge'
 import { HIGHLIGHT_COLORS } from './lib/knowledge'
 import {
@@ -20,6 +20,7 @@ import {
   type DailyState,
   type Frequency,
 } from './lib/dailyHighlights'
+import { TaskRow } from './Home'
 import { tap } from './lib/device'
 import './highlights.css'
 
@@ -55,12 +56,7 @@ function useDaily(notes: BrainNote[], count: number) {
   return { ...day, date, save }
 }
 
-const sourceLine = (note: BrainNote) =>
-  [note.bookTitle ?? (note.source !== 'Noesis' ? note.source : ''), note.author, note.chapter]
-    .filter(Boolean)
-    .join(' · ')
-
-/** The Home card: today's highlights, or a quiet line once they have been read. */
+/** One line on Home: the first of today's highlights, or that they have been read. It opens all of them. */
 export function DailyHighlightsCard({ notes, count, ...actions }: { notes: BrainNote[]; count: number } & Actions) {
   const daily = useDaily(notes, count)
   const [open, setOpen] = useState(false)
@@ -68,29 +64,17 @@ export function DailyHighlightsCard({ notes, count, ...actions }: { notes: Brain
   const first = daily.items[0]
   return (
     <>
-      {daily.done ? (
-        <section className="daily-card daily-card-done panel-card" aria-label="Daily highlights">
-          <span>
-            <strong>Today’s highlights</strong>
-            <small>Read · next ones tomorrow</small>
-          </span>
-          <button className="text-button" onClick={() => setOpen(true)}>
-            Read again
-          </button>
-        </section>
-      ) : (
-        <button className="daily-card panel-card" onClick={() => setOpen(true)} aria-label="Read today’s highlights">
-          <span className="daily-card-head">
-            <strong>Today’s highlights</strong>
-            <small>{daily.items.length}</small>
-          </span>
-          <blockquote>{first.text}</blockquote>
-          <small className="daily-card-source">{sourceLine(first.note)}</small>
-          <span className="daily-card-go">
-            Read <ArrowRight size={15} />
-          </span>
-        </button>
-      )}
+      <TaskRow
+        task={{
+          id: 'daily',
+          icon: <Highlighter size={17} />,
+          title: daily.done ? 'Today’s highlights, read' : first.text,
+          detail: daily.done
+            ? 'New highlights tomorrow'
+            : `${daily.items.length} ${daily.items.length === 1 ? 'highlight' : 'highlights'} for today`,
+          onOpen: () => setOpen(true),
+        }}
+      />
       {open
         ? createPortal(
             <DailyReview

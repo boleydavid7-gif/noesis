@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { AskHost } from './Dialog'
 import './lamplight/selection.css'
 import { startSelectionIndicators } from './lamplight/selection'
 import { installNativeApi } from './lib/nativeApi'
@@ -31,6 +32,7 @@ void startLibrary().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
+      <AskHost />
     </StrictMode>,
   )
 })

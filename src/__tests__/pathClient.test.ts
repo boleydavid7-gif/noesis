@@ -5,7 +5,11 @@ vi.mock('../lib/auth', () => ({
   getCurrentSession: async () => ({ user: { id: 'u1' } }),
 }))
 
+import { setAsker } from '../lib/ask'
 import { bookKey, requestSubject, resolveBook, resolveBooks } from '../lib/pathClient'
+
+// The person has said they are 18 or over; noemaConsent.test.ts covers the question itself.
+setAsker(async () => true)
 
 const store = new Map<string, string>()
 beforeEach(() => {

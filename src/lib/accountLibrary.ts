@@ -1,7 +1,7 @@
 import { ownsPage, store, type Store } from './profile'
 import { oneAtATime } from './device'
 import { getAuthClient, isAnonymousUser } from './auth'
-import { cleanBooks, readLibraryBooks, saveBookText, writeLibraryBooks, type LibraryBook } from './library'
+import { cleanBooks, readLibraryBooks, saveBookText, writeSyncedBooks, type LibraryBook } from './library'
 import { parseEpub } from './epub'
 import { sanitizeSettings, type Settings } from './settings'
 import { mergeDiary, readDiary, writeDiary, type DiaryEntry } from './diary'
@@ -223,8 +223,7 @@ async function syncAccountLibraryHere(localBooks: LibraryBook[]): Promise<Librar
   const marked = books.map((book) =>
     inCloud.has(book.id) ? { ...book, cloudAt: book.cloudAt ?? stamp } : { ...book, cloudAt: undefined },
   )
-  writeLibraryBooks(marked)
-  return marked
+  return writeSyncedBooks(marked)
 }
 
 type SettingsFile = { version: 1; updatedAt: string; settings: unknown }

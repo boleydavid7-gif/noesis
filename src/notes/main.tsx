@@ -9,9 +9,11 @@ import '../lamplight/motion.css'
 import '../lamplight/noesis.css'
 import '../lamplight/selection.css'
 import '../lamplight/elevation.css'
+import '../workspace.css'
 import { startSelectionIndicators } from '../lamplight/selection'
 import { readSettings, rootAppearance } from '../lib/settings'
 import { startLibrary } from '../lib/library'
+import { AskHost } from '../Dialog'
 import { NotesApp } from './NotesApp'
 
 // The same colors and surface as Noesis, chosen in Noesis's Settings.
@@ -26,6 +28,7 @@ void startLibrary().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <NotesApp />
+      <AskHost />
     </StrictMode>,
   )
 })

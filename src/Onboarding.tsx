@@ -122,7 +122,7 @@ const PAGES: Page[] = [
         icon: Sparkles,
         tone: 'blue',
         title: 'Noema',
-        text: 'Ask about what you read. Your question and the page go to Google’s AI.',
+        text: 'Ask about what you read. Google’s AI answers, and Google may use what you send.',
       },
     ],
   },

@@ -21,7 +21,7 @@ export type SurfaceName =
   | 'olive'
 export type LetterSpacing = 'normal' | 'wide'
 export type AccentName = 'gold' | 'ember' | 'rose' | 'heather' | 'ink' | 'tide' | 'sage' | 'pewter'
-export type LibrarySortSetting = 'recent' | 'title' | 'progress'
+export type LibrarySortSetting = 'recent' | 'added' | 'title' | 'author' | 'progress'
 export type ParagraphStyle = 'book' | 'indent' | 'space'
 export type LineWidth = 'full' | 'comfortable' | 'narrow'
 export type AnswerLength = 'concise' | 'balanced' | 'detailed'
@@ -68,7 +68,7 @@ export type Settings = {
     enabled: boolean
     length: AnswerLength
     useReadingText: boolean
-    useNotes: boolean
+    shareNotes: boolean // off until the person turns it on; the older `useNotes` was on for everyone and is not carried over
     avoidSpoilers: boolean
     onDevice: boolean
   }
@@ -113,7 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
     goal: { enabled: false, target: 12, period: 'year' },
   },
   backup: { autoSync: true },
-  ai: { enabled: true, length: 'balanced', useReadingText: true, useNotes: true, avoidSpoilers: true, onDevice: false },
+  ai: { enabled: true, length: 'balanced', useReadingText: true, shareNotes: false, avoidSpoilers: true, onDevice: false },
   notifications: { reviewReminders: false },
   ui: { mode: 'auto' },
 }
@@ -293,7 +293,7 @@ export function sanitizeSettings(input: unknown): Settings {
       compact: bool(appearance.compact, d.appearance.compact),
     },
     library: {
-      defaultSort: pick(library.defaultSort, ['recent', 'title', 'progress'], d.library.defaultSort),
+      defaultSort: pick(library.defaultSort, ['recent', 'added', 'title', 'author', 'progress'], d.library.defaultSort),
       indexText: bool(library.indexText, d.library.indexText),
       confirmDelete: bool(library.confirmDelete, d.library.confirmDelete),
       resurface: bool(library.resurface, d.library.resurface),
@@ -309,7 +309,7 @@ export function sanitizeSettings(input: unknown): Settings {
       enabled: bool(ai.enabled, d.ai.enabled),
       length: pick(ai.length, ['concise', 'balanced', 'detailed'], d.ai.length),
       useReadingText: bool(ai.useReadingText, d.ai.useReadingText),
-      useNotes: bool(ai.useNotes, d.ai.useNotes),
+      shareNotes: bool(ai.shareNotes, d.ai.shareNotes),
       avoidSpoilers: bool(ai.avoidSpoilers, d.ai.avoidSpoilers),
       onDevice: bool(ai.onDevice, d.ai.onDevice),
     },

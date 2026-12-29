@@ -1633,7 +1633,7 @@ export function Reader({
               onClick={() => setMoreOpen((value) => !value)}
               aria-label="More reading tools"
               aria-expanded={moreOpen}
-              title="Define a word, page controls, background sound, where was I"
+              title="Define a word, page controls, background sound, recap"
             >
               <MoreHorizontal size={16} />
             </button>
@@ -1799,7 +1799,7 @@ export function Reader({
                   </span>
                 ) : null}
                 {book.format === 'epub' ? (
-                  <button className="icon-button" onClick={onRecap} aria-label="Where was I?" title="Where was I?">
+                  <button className="icon-button" onClick={onRecap} aria-label="Recap" title="Recap">
                     <History size={16} />
                   </button>
                 ) : null}

@@ -16,6 +16,7 @@ import {
   Download,
   ExternalLink,
   Headphones,
+  ListChecks,
   Map as MapIcon,
   MessageCircleQuestionMark as NoemaIcon,
   Newspaper,
@@ -27,6 +28,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
+import { HomeSection, TaskRow } from './Home'
 import { FreeCopyFinder } from './FreeCopyFinder'
 import { AtYourLibrary } from './PublicLibrary'
 import type { LibraryBook } from './lib/library'
@@ -1424,90 +1426,83 @@ function FoundPage({
 // ---------- On Home ----------
 
 // Books for the questions looked at lately, then those questions, then the way back down the latest hole.
+/** The question the reader was in most recently and has not finished. */
+export function pausedQuestion(paths: LearningPath[]): { path: LearningPath; question: Question } | undefined {
+  return paths
+    .map((path) => ({ path, question: lastOpen(subjectOf(path)) }))
+    .filter((item): item is { path: LearningPath; question: Question } => Boolean(item.question))
+    .sort((a, b) => (b.question.visitedAt ?? '').localeCompare(a.question.visitedAt ?? ''))[0]
+}
+
 export function HomeQuestions({
   paths,
   library,
+  onAll,
   onOpenBook,
   onOpenQuestion,
   onFindBook,
 }: {
   paths: LearningPath[]
   library: LibraryBook[]
+  onAll: () => void
   onOpenBook: (book: LibraryBook) => void
   onOpenQuestion: (pathId: string, questionId: string) => void
   onFindBook: (title: string) => void
 }) {
-  const books = booksForNow(paths).slice(0, 8)
-  const down = paths
-    .map((path) => ({ path, question: lastOpen(subjectOf(path)) }))
-    .filter((item): item is { path: LearningPath; question: Question } => Boolean(item.question))
-    .sort((a, b) => (b.question.visitedAt ?? '').localeCompare(a.question.visitedAt ?? ''))[0]
+  if (!paths.length) return null
+  const paused = pausedQuestion(paths)
+  const books = booksForNow(paths).slice(0, 3)
   const questions = paths
     .flatMap((path) => nowQuestions(subjectOf(path)).map((question) => ({ path, question })))
-    .filter((item) => item.question.id !== down?.question.id)
-    .slice(0, 3)
-  if (!books.length && !questions.length && !down) return null
+    .filter((item) => item.question.id !== paused?.question.id)
+    .slice(0, 4)
+  // A rabbit hole with nothing waiting is still one press away.
+  const quiet = paths.filter((path) => path.id !== paused?.path.id && !questions.some((item) => item.path === path))
+  if (!books.length && !questions.length && !quiet.length) return null
   return (
-    <section className="section-block home-questions" aria-label="Rabbit holes">
-      <div className="section-heading">
-        <div>
-          <h2>Rabbit holes</h2>
-        </div>
-      </div>
-      {down ? (
-        <button className="home-down panel-card" onClick={() => onOpenQuestion(down.path.id, down.question.id)}>
-          <ArrowDown size={18} aria-hidden="true" />
-          <span>
-            <small>Back down the rabbit hole</small>
-            <strong>{down.question.text}</strong>
-          </span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      ) : null}
-      {books.length ? (
-        <div className="bookshelf-row">
-          {books.map(({ path, question, pick }) => {
-            const owned = ownedBook(library, pick.title)
-            return (
-              <button
-                className="shelf-book"
-                key={`${path.id}-${pick.id}`}
-                title={`For: ${question.text}`}
-                onClick={() => (owned ? onOpenBook(owned) : onFindBook(pick.title))}
-              >
-                <div className={'shelf-cover' + (owned ? '' : ' shelf-add-cover')}>
-                  {owned && coverOf(owned) ? (
-                    <img src={coverOf(owned)} alt="" />
-                  ) : pick.book?.coverUrl ? (
-                    <img src={pick.book.coverUrl} alt="" referrerPolicy="no-referrer" />
-                  ) : (
-                    <BookOpen size={22} />
-                  )}
-                </div>
-                <strong>{pick.title}</strong>
-                {pick.source ? <span>{pick.source}</span> : null}
-                <small>{owned ? (owned.progress > 0 ? 'Carry on' : 'Start') : 'Find a copy'}</small>
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
-      {questions.length ? (
-        <ul className="hole-door-list">
-          {questions.map(({ path, question }) => (
-            <li key={`${path.id}-${question.id}`}>
-              <button onClick={() => onOpenQuestion(path.id, question.id)}>
-                <span className="hole-door-kind">{path.title}</span>
-                <span className="hole-door-text">
-                  <strong>{question.text}</strong>
-                </span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
+    <HomeSection title="Rabbit Holes" action={{ label: 'View all', run: onAll }}>
+      <ul className="task-list task-columns">
+        {questions.map(({ path, question }) => (
+          <TaskRow
+            key={`${path.id}-${question.id}`}
+            task={{
+              id: question.id,
+              icon: <ListChecks size={17} />,
+              title: question.text,
+              detail: path.title,
+              onOpen: () => onOpenQuestion(path.id, question.id),
+            }}
+          />
+        ))}
+        {quiet.slice(0, 2).map((path) => (
+          <TaskRow
+            key={path.id}
+            task={{
+              id: path.id,
+              icon: <ListChecks size={17} />,
+              title: path.title,
+              detail: path.description,
+              onOpen: () => onOpenQuestion(path.id, ''),
+            }}
+          />
+        ))}
+        {books.map(({ path, question, pick }) => {
+          const owned = ownedBook(library, pick.title)
+          return (
+            <TaskRow
+              key={`${path.id}-${pick.id}`}
+              task={{
+                id: pick.id,
+                icon: <BookOpen size={17} />,
+                title: pick.title,
+                detail: `${owned ? 'In your library' : 'Find a copy'} · ${question.text}`,
+                onOpen: () => (owned ? onOpenBook(owned) : onFindBook(pick.title)),
+              }}
+            />
+          )
+        })}
+      </ul>
+    </HomeSection>
   )
 }
 

@@ -554,7 +554,9 @@ function LibrarySection({
             onChange={(value) => set('library', 'defaultSort', value)}
             options={[
               { value: 'recent', label: 'Recent' },
+              { value: 'added', label: 'Date added' },
               { value: 'title', label: 'Title' },
+              { value: 'author', label: 'Author' },
               { value: 'progress', label: 'Progress' },
             ]}
           />
@@ -706,7 +708,7 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
         </Row>
         <Row
           title="Enable Noema"
-          detail="Questions are sent to Google Gemini through Noesis when Noema is enabled."
+          detail="For people 18 and over. Questions go to Google Gemini. Google may use them to improve its products, and people may read them. Leave out anything private."
         >
           <Toggle checked={ai.enabled} onChange={(value) => set('ai', 'enabled', value)} label="Enable Noema" />
         </Row>
@@ -746,8 +748,8 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
             />
           </Row>
         ) : null}
-        <Row title="Share notes" detail="Includes up to 30 recent notes with each question.">
-          <Toggle checked={ai.useNotes} onChange={(value) => set('ai', 'useNotes', value)} label="Share notes" />
+        <Row title="Share notes" detail="Off by default. When on, up to 30 recent notes go to Google with each question.">
+          <Toggle checked={ai.shareNotes} onChange={(value) => set('ai', 'shareNotes', value)} label="Share notes" />
         </Row>
       </Group>
     </>

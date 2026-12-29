@@ -93,15 +93,13 @@ body {
 }
 
 /* Cards: filled tonal surfaces with a hairline, never a box drawn around a box. */
-.panel-card,
-.rail-card {
+.panel-card {
   border: 1px solid var(--hair);
   border-radius: var(--radius-m);
   background: var(--tone-2);
   box-shadow: none;
 }
-.panel-card .panel-card,
-.panel-card .rail-card {
+.panel-card .panel-card {
   border-color: transparent;
   background: var(--tone-3);
 }
@@ -166,30 +164,19 @@ body {
 
 /* Chips: tonal pills, the chosen one lit. */
 .shelf-chips button,
-.pick-filter button,
-.chip {
+.pick-filter button {
   border: 0;
   color: var(--paper-2);
   background: rgba(200, 220, 245, 0.07);
 }
 .shelf-chips button[aria-selected='true'],
-.shelf-chips .shelf-chip-active,
-.pick-filter button[aria-selected='true'],
-.chip-on {
+.pick-filter button[aria-selected='true'] {
   color: var(--on-lamp);
   background: var(--lamp-soft);
 }
 
 /* Home banner: the drawn wallpaper (lib/wallpaper.ts, its lamp in place of the old glow) by default, a chosen
    picture when there is one. */
-.home-reading-hero {
-  border: 0;
-  border-radius: var(--radius-l);
-  background: var(--ll-card);
-}
-.home-reading-hero::after {
-  display: none;
-}
 
 /* Phone tab bar: Apple's translucent material with Material's pill indicator. */
 .mobile-bottom-nav {
@@ -209,11 +196,6 @@ body {
 }
 
 /* Right-hand rail on computers: lighter, so the page stays the focus. */
-.context-sidebar,
-.context-rail {
-  background: transparent;
-  border-left: 1px solid var(--hair);
-}
 
 /* Covers made from the title when a book has no picture, the way a printed spine is set. */
 .book-cover-made {
@@ -271,15 +253,11 @@ body {
 
 /* Remaining outlined pieces, made tonal like the rest. */
 .keep-banner,
-.subject-question,
-.shelf-menu-button,
 .sidebar-search,
-.quick-icon,
 .quick-actions button,
 .book-card,
 .explore-search,
-.resource-card,
-.home-down {
+.resource-card {
   border-color: transparent;
   background-color: var(--tone-2);
   box-shadow: none;
@@ -287,10 +265,7 @@ body {
 .keep-banner {
   border-radius: var(--radius-m);
 }
-.subject-question:hover,
-.quick-actions button:hover,
-.quick-icon:hover,
-.shelf-menu-button:hover {
+.quick-actions button:hover {
   background-color: var(--tone-3);
 }
 .book-card {
@@ -301,17 +276,6 @@ body {
 }
 
 /* The first-book button is the page's main action: a lit pill like the rest. */
-.hero-empty-reading {
-  border: 0;
-  border-radius: 999px;
-  color: var(--on-lamp);
-  background: var(--lamp);
-  font-size: 14px;
-  font-weight: 600;
-}
-.hero-empty-reading:hover {
-  background: var(--lamp-soft);
-}
 
 /* Links that act as buttons look like the buttons beside them. */
 a.primary-button,
@@ -320,54 +284,8 @@ a.text-button {
   text-decoration: none;
 }
 /* Library views (On this device): a segmented switch like iOS's, with Material's tinted selection. */
-.section-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.view-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(200, 220, 245, 0.07);
-}
-.view-switch button {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  color: var(--paper-3);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    background 0.18s ease,
-    color 0.18s ease;
-}
-.view-switch button[aria-checked='true'] {
-  color: var(--lamp);
-  background: var(--tone-4);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-.view-switch button:focus-visible {
-  outline: 2px solid var(--lamp);
-  outline-offset: 1px;
-}
 
 /* Large: big covers, a calm shadow, a thin line for how far along. */
-.library-section .book-grid-large {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 32px 24px;
-}
-.library-section .book-grid-large .book-card-cover {
-  height: auto;
-  aspect-ratio: 2 / 3;
-  padding-bottom: 0;
-}
 .book-grid-large .book-cover-compact {
   border-radius: 10px;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
@@ -388,12 +306,6 @@ a.text-button {
   height: 100%;
   border-radius: inherit;
   background: var(--lamp);
-}
-@media (max-width: 720px) {
-  .library-section .book-grid-large {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 16px;
-  }
 }
 
 /* List: one grouped list, small covers, hairlines that start after the cover. */
@@ -507,8 +419,7 @@ a.text-button {
   padding-right: 10px;
 }
 .book-row-actions .book-fav,
-.book-row-actions .book-delete,
-.book-row-actions .shelf-picker {
+.book-row-actions .book-delete {
   position: relative;
   inset: auto;
   opacity: 0.85;
@@ -525,10 +436,6 @@ a.text-button {
 .book-row-actions .book-fav-on {
   color: #ff7a8a;
 }
-.book-row-actions .shelf-picker-pop {
-  right: 0;
-  left: auto;
-}
 @media (max-width: 520px) {
   .book-row-main {
     padding-left: 12px;
@@ -537,9 +444,6 @@ a.text-button {
 }
 .book-row-actions .book-shelf-button {
   opacity: 1;
-}
-.book-grid-large .progress-ring {
-  display: none;
 }
 .book-grid-large .book-read-mark {
   left: auto;
