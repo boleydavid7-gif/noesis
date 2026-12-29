@@ -3,6 +3,9 @@ import { followProfile, profileKey } from '../lib/profile'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
+  Clock,
+  Redo2,
+  Undo2,
   BookOpen,
   ExternalLink,
   ChevronRight,
@@ -22,9 +25,10 @@ import {
   deleteNote,
   onNotesChanged,
   persistNote,
+  onNoteConflict,
+  NOTES_FULL,
   readLocalNotes,
   syncPendingNotes,
-  updateNote,
   type BrainNote,
   type BrainNoteKind,
 } from '../lib/knowledge'
@@ -42,7 +46,10 @@ import {
   type Notebook,
   type NotesBook,
 } from '../lib/notesBooks'
-import { markDeleted } from '../lib/tombstones'
+import { markRestored } from '../lib/tombstones'
+import { MenuButton } from '../Menu'
+import { NoteHistory, SaveStatus, parseTags } from '../NoteEditor'
+import { NEW_NOTE, useNoteEditor } from '../useNoteEditor'
 
 type View =
   | { kind: 'home' }
@@ -78,10 +85,21 @@ export function NotesApp() {
   const [outside, setOutside] = useState<NotesBook[]>(() => readNotesBooks())
   const [library, setLibrary] = useState<LibraryBook[]>(() => readLibraryBooks())
   const [view, setView] = useState<View>(viewFromAddress)
-  const [undo, setUndo] = useState<{ label: string; run: () => void } | null>(null)
+  // Changes with every note opened, not when a new note gets its id.
+  const [opened, setOpened] = useState(0)
+  const [undo, setUndo] = useState<{ label: string; run?: () => void } | null>(null)
   const [adding, setAdding] = useState(false)
 
   useEffect(() => onNotesChanged(() => setNotes(readLocalNotes())), [])
+  useEffect(() => {
+    const full = () => setUndo({ label: 'Not saved. This device is out of space.' })
+    const stop = onNoteConflict(() => setUndo({ label: 'Changed on two devices. Both versions are kept.' }))
+    window.addEventListener(NOTES_FULL, full)
+    return () => {
+      stop()
+      window.removeEventListener(NOTES_FULL, full)
+    }
+  }, [])
   useEffect(() => onLibraryChanged(() => setLibrary(readLibraryBooks())), [])
   useEffect(() => {
     const storage = (event: StorageEvent) => {
@@ -101,7 +119,10 @@ export function NotesApp() {
     return subscribeToAuth(() => void followProfile())
   }, [])
   useEffect(() => {
-    const back = () => setView(viewFromAddress())
+    const back = () => {
+      setView(viewFromAddress())
+      setOpened((value) => value + 1)
+    }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
@@ -115,6 +136,7 @@ export function NotesApp() {
     if (replace) history.replaceState(null, '', addressFor(next))
     else history.pushState(null, '', addressFor(next))
     setView(next)
+    setOpened((value) => value + 1)
     window.scrollTo({ top: 0 })
   }, [])
   const back = () => (history.length > 1 ? history.back() : go({ kind: 'home' }, true))
@@ -147,25 +169,14 @@ export function NotesApp() {
     writeNotesBooks(next)
   }
 
-  async function saveNote(note: BrainNote, isNew: boolean) {
-    const stamped = { ...note, updated: new Date().toISOString(), synced: undefined }
-    if (isNew) {
-      setNotes((current) => [stamped, ...current])
-      await persistNote(stamped)
-    } else {
-      setNotes((current) => current.map((item) => (item.id === note.id ? stamped : item)))
-      await updateNote(stamped)
-    }
-    setNotes(readLocalNotes())
-  }
-
   function removeNote(note: BrainNote) {
-    markDeleted('note', note.id)
-    setNotes((current) => current.filter((item) => item.id !== note.id))
     void deleteNote(note.id)
     setUndo({
       label: 'Note deleted.',
-      run: () => void saveNote({ ...note, id: `local-${Date.now().toString(36)}`, synced: undefined }, true),
+      run: () => {
+        markRestored('note', note.id)
+        void persistNote({ ...note, updated: new Date().toISOString() })
+      },
     })
   }
 
@@ -210,30 +221,21 @@ export function NotesApp() {
           <p className="notes-empty">This notebook is not on this device.</p>
         </div>
       ) : null}
-      {view.kind === 'new' ? (
+      {view.kind === 'new' || (view.kind === 'note' && editing) ? (
         <NoteEditor
-          note={noteFor(current, {})}
-          notebook={current}
-          isNew
-          onCancel={back}
-          onSave={(note) => {
-            void saveNote(note, true)
-            back()
+          key={opened}
+          id={view.kind === 'note' ? view.id : NEW_NOTE}
+          empty={noteFor(current, {})}
+          notebook={view.kind === 'new' ? current : editingBook}
+          onId={(id) => {
+            // The address follows, so coming back to it finds the note.
+            const next: View = { kind: 'note', id }
+            history.replaceState(null, '', addressFor(next))
+            setView(next)
           }}
-        />
-      ) : null}
-      {view.kind === 'note' && editing ? (
-        <NoteEditor
-          key={editing.id}
-          note={editing}
-          notebook={editingBook}
-          onCancel={back}
-          onSave={(note) => {
-            void saveNote(note, false)
-            back()
-          }}
-          onDelete={() => {
-            removeNote(editing)
+          onBack={back}
+          onDelete={(note) => {
+            removeNote(note)
             back()
           }}
         />
@@ -263,14 +265,16 @@ export function NotesApp() {
       {undo ? (
         <div className="notes-undo" role="status">
           <span>{undo.label}</span>
-          <button
-            onClick={() => {
-              undo.run()
-              setUndo(null)
-            }}
-          >
-            Undo
-          </button>
+          {undo.run ? (
+            <button
+              onClick={() => {
+                undo.run?.()
+                setUndo(null)
+              }}
+            >
+              Undo
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -550,52 +554,105 @@ function NotebookPage({
   )
 }
 
+type Draft = BrainNote & { tagText: string }
+const draftOf = (note: BrainNote): Draft => ({ ...note, tagText: (note.tags ?? []).join(', ') })
+function noteFrom({ tagText, ...draft }: Draft, base: BrainNote | null): BrainNote | null {
+  const quote = draft.quote?.trim() || undefined
+  const tags = parseTags(tagText)
+  if (!draft.body.trim() && !quote && !draft.title.trim()) return null
+  return {
+    ...(base ?? draft),
+    kind: draft.kind,
+    page: draft.page,
+    title: draft.title.trim(),
+    body: draft.body.trim(),
+    quote,
+    chapter: draft.chapter?.trim() || undefined,
+    tags: tags.length ? tags : undefined,
+    updated: new Date().toISOString(),
+  }
+}
+
 function NoteEditor({
-  note,
+  id,
+  empty,
   notebook,
-  isNew = false,
-  onCancel,
-  onSave,
+  onId,
+  onBack,
   onDelete,
 }: {
-  note: BrainNote
+  id: string
+  empty: BrainNote
   notebook: Notebook | null
-  isNew?: boolean
-  onCancel: () => void
-  onSave: (note: BrainNote) => void
-  onDelete?: () => void
+  onId: (id: string) => void
+  onBack: () => void
+  onDelete: (note: BrainNote) => void
 }) {
-  const [draft, setDraft] = useState(note)
-  const [tags, setTags] = useState((note.tags ?? []).join(', '))
+  const [blank] = useState(() => draftOf(empty))
+  const [isNew] = useState(id === NEW_NOTE)
+  const [history, setHistory] = useState(false)
+  const {
+    draft,
+    change: set,
+    note,
+    state,
+    flush,
+    undo,
+    redo,
+    put,
+    stop,
+  } = useNoteEditor<Draft>({ id, empty: blank, load: draftOf, build: noteFrom, onId })
   const chapters = useMemo(
     () => [...new Set((notebook?.notes ?? []).map((item) => item.chapter?.trim()).filter(Boolean))] as string[],
     [notebook],
   )
-  const set = (change: Partial<BrainNote>) => setDraft((current) => ({ ...current, ...change }))
-  const empty = !draft.body.trim() && !draft.quote?.trim() && !draft.title.trim()
-  const save = () =>
-    onSave({
-      ...draft,
-      title: draft.title.trim(),
-      body: draft.body.trim(),
-      quote: draft.quote?.trim() || undefined,
-      chapter: draft.chapter?.trim() || undefined,
-      tags: tags
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-        .slice(0, 12),
-    })
   return (
     <div className="notes-page notes-editor">
       <header className="notes-topbar">
-        <button className="notes-back" onClick={onCancel}>
-          Cancel
+        <button
+          className="notes-back"
+          onClick={() => {
+            flush()
+            onBack()
+          }}
+        >
+          <ArrowLeft size={18} /> {notebook?.title ?? 'Inbox'}
         </button>
-        <span className="notes-editor-where">{notebook?.title ?? 'Inbox'}</span>
-        <button className="notes-primary notes-small" onClick={save} disabled={empty}>
-          Done
-        </button>
+        <span className="note-tools">
+          <SaveStatus state={state} />
+          <button className="icon-button" onClick={undo} disabled={!undo} aria-label="Undo">
+            <Undo2 size={17} />
+          </button>
+          <button className="icon-button" onClick={redo} disabled={!redo} aria-label="Redo">
+            <Redo2 size={17} />
+          </button>
+          {note ? (
+            <MenuButton
+              label="More"
+              items={[
+                {
+                  label: 'Version history',
+                  icon: <Clock size={16} />,
+                  run: () => {
+                    flush()
+                    setHistory(true)
+                  },
+                },
+                'line',
+                {
+                  label: 'Delete',
+                  icon: <Trash2 size={16} />,
+                  danger: true,
+                  run: () => {
+                    const current = flush() ?? note
+                    stop()
+                    onDelete(current)
+                  },
+                },
+              ]}
+            />
+          ) : null}
+        </span>
       </header>
       <div className="notes-segmented" role="radiogroup" aria-label="Kind">
         {NOTE_KINDS.map((item) => (
@@ -669,16 +726,18 @@ function NoteEditor({
           autoFocus={isNew && draft.kind !== 'highlight'}
         />
         <input
-          value={tags}
-          onChange={(event) => setTags(event.target.value)}
+          value={draft.tagText}
+          onChange={(event) => set({ tagText: event.target.value })}
           placeholder="Tags (optional)"
           aria-label="Tags"
         />
       </div>
-      {onDelete ? (
-        <button className="notes-link notes-danger" onClick={onDelete}>
-          <Trash2 size={14} /> Delete note
-        </button>
+      {history && note ? (
+        <NoteHistory
+          noteId={note.id}
+          onRestore={(version) => put(draftOf(version))}
+          onClose={() => setHistory(false)}
+        />
       ) : null}
     </div>
   )
@@ -700,7 +759,7 @@ function BookPicker({
   const [author, setAuthor] = useState('')
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
-      if (event.key === profileKey('Escape')) onClose()
+      if (event.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { leave } from './lib/device'
 import { setAsker, type Question } from './lib/ask'
 
 type Open = Question & { answer: (yes: boolean) => void }
@@ -24,9 +25,11 @@ export function AskHost() {
   }, [open])
   if (!open) return null
   const close = (yes: boolean) => {
-    box.current?.close()
     open.answer(yes)
-    setOpen(null)
+    leave(box.current, () => {
+      box.current?.close()
+      setOpen((current) => (current === open ? null : current))
+    })
   }
   return (
     <dialog

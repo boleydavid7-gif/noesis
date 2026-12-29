@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Circle, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ask } from './lib/ask'
 import {
   EVENT_KINDS,
   REPEAT_OPTIONS,
@@ -136,10 +137,14 @@ export function CalendarPanel({
     setDraft(null)
     setProblem('')
   }
-  function remove(event: CalendarEvent) {
-    const message =
-      event.repeat === 'none' ? `Delete “${event.title}”?` : `Delete “${event.title}” and all of its repeats?`
-    if (!window.confirm(message)) return
+  async function remove(event: CalendarEvent) {
+    const yes = await ask({
+      title: `Delete “${event.title}”?`,
+      body: event.repeat === 'none' ? undefined : 'All of its repeats are deleted too.',
+      confirm: 'Delete',
+      danger: true,
+    })
+    if (!yes) return
     onChange(events.filter((item) => item.id !== event.id))
     if (draft?.id === event.id) setDraft(null)
   }
@@ -385,7 +390,7 @@ export function CalendarPanel({
                             <button onClick={() => setDraft(draftFrom(event))} aria-label={`Edit ${event.title}`}>
                               <Pencil size={14} />
                             </button>
-                            <button onClick={() => remove(event)} aria-label={`Delete ${event.title}`}>
+                            <button onClick={() => void remove(event)} aria-label={`Delete ${event.title}`}>
                               <Trash2 size={14} />
                             </button>
                           </div>

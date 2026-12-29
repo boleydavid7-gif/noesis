@@ -1,4 +1,6 @@
 import { noemaHeaders } from './lib/noemaAccess'
+import { ask } from './lib/ask'
+import { HISTORY_DB } from './lib/noteHistory'
 import { followProfile, holdPage, profileDatabase, store, takeFlash } from './lib/profile'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { MARK_GLYPH } from './lib/markGlyph'
@@ -62,6 +64,7 @@ import './lamplight/noesis.css'
 import './lamplight/glide.css'
 import './fluent-reader.css'
 import './lamplight/elevation.css'
+import './workspace.css'
 import { pageDirection, useGlide, useScrollBars } from './lamplight/glide'
 import {
   persistNote,
@@ -69,6 +72,11 @@ import {
   deleteNote,
   readLocalNotes,
   syncPendingNotes,
+  takeCloudNotes,
+  onNotesChanged,
+  onNoteConflict,
+  noteIdNow,
+  NOTES_FULL,
   type BrainNote,
   type BrainNoteKind,
   type BrainNoteLocation,
@@ -180,7 +188,7 @@ import {
   type Settings as AppSettings,
 } from './lib/settings'
 import { dueCards, readReviewCards, writeReviewCards } from './lib/review'
-import { markDeleted, markRemoved, markRestored, readTombstones } from './lib/tombstones'
+import { applyTombstones, markDeleted, markRemoved, markRestored, readTombstones } from './lib/tombstones'
 import { retrievedContext } from './lib/retrieval'
 import {
   indexDownloadedBook,
@@ -384,6 +392,7 @@ function App() {
   const [books, setBooks] = useState<LibraryBook[]>(() => readLibraryBooks())
   const [notes, setNotes] = useState<Note[]>(() => readLocalNotes())
   const [paths, setPaths] = useState<LearningPath[]>(() => readPaths())
+  const [noteToOpen, setNoteToOpen] = useState<string | undefined>()
   // The first visit's introduction: new people only; someone with books or notes already has it marked done.
   const [introStep, setIntroStep] = useState<number | null>(() => {
     const saved = readIntroStep()
@@ -944,6 +953,49 @@ function App() {
       readProfileName(authUserId) || firstNameFromValue(metadataName) || (authUser ? '' : readProfileName()),
     )
   }, [authUser, authUserId])
+  // The kept notes are the ones shown, whoever changed them: this page, a sync, or another tab.
+  useEffect(() => {
+    const take = () => {
+      const kept = readLocalNotes()
+      setNotes((current) => (JSON.stringify(current) === JSON.stringify(kept) ? current : kept))
+    }
+    const full = () => showNotice('Not saved. This device is out of space.')
+    const stops = [
+      onNotesChanged(take),
+      onNoteConflict(({ copyId }) =>
+        showNotice('A note was changed on two devices. Both versions are kept.', {
+          label: 'Show',
+          run: () => {
+            setNoteToOpen(copyId)
+            setActiveNav('Notes')
+          },
+        }),
+      ),
+    ]
+    window.addEventListener(NOTES_FULL, full)
+    return () => {
+      stops.forEach((stop) => stop())
+      window.removeEventListener(NOTES_FULL, full)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // Back online, or back to the app: what waited goes up, and what other devices wrote comes in.
+  useEffect(() => {
+    let last = Date.now()
+    const again = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return
+      const waiting = readLocalNotes().some((note) => !note.synced)
+      if (!waiting && Date.now() - last < 60_000) return
+      last = Date.now()
+      void syncPendingNotes(readLocalNotes())
+    }
+    window.addEventListener('online', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('online', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
   useEffect(() => {
     let canceled = false
     const hydrate = async () => {
@@ -975,16 +1027,11 @@ function App() {
         })
         if (canceled) return
         if (merged.bundle) applyBundle(merged.bundle)
-        setBooks((current) =>
-          JSON.stringify(current) === JSON.stringify(merged.books)
-            ? current
-            : (writeLibraryBooks(merged.books), merged.books),
-        )
-        setNotes((current) =>
-          JSON.stringify(current) === JSON.stringify(merged.notes)
-            ? current
-            : (writeLocalNotes(merged.notes), merged.notes),
-        )
+        // What changed here while the sync ran stays: the result is joined to what is kept now.
+        const keptBooks = applyTombstones('book', mergeById(readLibraryBooks(), merged.books), readTombstones())
+        setBooks((current) => (JSON.stringify(current) === JSON.stringify(keptBooks) ? current : keptBooks))
+        writeLibraryBooks(keptBooks)
+        takeCloudNotes(merged.notes)
         setPaths((current) =>
           JSON.stringify(current) === JSON.stringify(merged.paths)
             ? current
@@ -1415,7 +1462,9 @@ function App() {
       await navigator.clipboard.writeText(link)
       showNotice(`Link copied. It carries ${quotes.length} ${quotes.length === 1 ? 'passage' : 'passages'}.`)
     } catch {
-      window.prompt('Copy this link', link)
+      // Some browsers only copy straight after a tap.
+      if (await ask({ title: 'Copy this link', body: link, confirm: 'Copy', cancel: 'Close' }))
+        await navigator.clipboard.writeText(link).catch(() => showNotice('This browser did not allow copying.'))
     }
   }
   // Kindle's "My Clippings.txt".
@@ -1705,7 +1754,7 @@ function App() {
     setNotes((current) => [note, ...current])
     const destination = await persistNote(note)
     if (!fields.quiet) showNotice(destination === 'remote' ? 'Saved to your Second Brain.' : 'Saved on this device.')
-    return note
+    return { ...note, id: noteIdNow(note.id) }
   }
   // Keeps one of Noema's answers as a note, optionally going straight on to review questions for it.
   async function keepNoemaAnswer(makeCards: boolean) {
@@ -1742,7 +1791,7 @@ function App() {
     markDeleted('note', note.id)
     setNotes((current) => current.filter((item) => item.id !== note.id))
     void deleteNote(note.id)
-    if (!quiet) showNotice('Note deleted.')
+    if (!quiet) showNotice('Note deleted.', { label: 'Undo', run: () => restoreNote(note) })
   }
   async function askNoema(
     prompt: string,
@@ -2046,22 +2095,32 @@ function App() {
       link: book.externalUrl ?? '',
     })
   }
-  function deleteBook(book: LibraryBook) {
-    if (settings.library.confirmDelete && !window.confirm(`Remove ${book.title} from your library?`)) return
+  async function deleteBook(book: LibraryBook) {
+    if (
+      settings.library.confirmDelete &&
+      !(await ask({
+        title: `Remove “${book.title}”?`,
+        body: 'The book leaves your library and its file is deleted from this device. Your notes stay.',
+        confirm: 'Remove',
+        danger: true,
+      }))
+    )
+      return
     setBooks(removeLibraryBook(book.id))
     if (selectedBookId === book.id) setSelectedBookId(null)
     showNotice(`${book.title} was removed.`)
   }
-  function clearLocalData() {
-    if (
-      !window.confirm(
+  async function clearLocalData() {
+    const yes = await ask({
+      title: 'Delete everything on this device?',
+      body:
         authUserId && !isAnonymousUser(authUser)
-          ? 'Delete this account’s books, notes, review cards and settings from this device? What is synced to your account or your cloud storage is kept.'
-          : 'Delete the books, notes, review cards and settings on this device? They are nowhere else, unless you exported a backup.',
-      )
-    )
-      return
-    wipeLocalData()
+          ? 'This account’s books, notes, review cards and settings are deleted from this device. What is synced to your account or your cloud storage is kept.'
+          : 'Your books, notes, review cards and settings are deleted. They are nowhere else, unless you exported a backup.',
+      confirm: 'Delete',
+      danger: true,
+    })
+    if (yes) wipeLocalData()
   }
   function wipeLocalData() {
     try {
@@ -2070,6 +2129,7 @@ function App() {
       // Nothing more to clear if storage is unavailable.
     }
     indexedDB.deleteDatabase(profileDatabase('noesis-vectors'))
+    indexedDB.deleteDatabase(profileDatabase(HISTORY_DB))
     const request = indexedDB.deleteDatabase(profileDatabase('noesis-library'))
     const reload = () => window.location.assign('/')
     request.onsuccess = reload
@@ -2083,14 +2143,15 @@ function App() {
     payload.notes.forEach((note) => markRestored('note', note.id))
     payload.paths.forEach((path) => markRestored('path', path.id))
     const nextBooks = mergeById(readLibraryBooks(), payload.books)
-    const had = new Set(readLocalNotes().map((note) => note.id))
+    const had = new Map(readLocalNotes().map((note) => [note.id, note.rev]))
+    // A newer copy from the backup is an edit like any other: it goes up over the version this device last saw.
     const nextNotes = mergeById(
       readLocalNotes(),
-      payload.notes.map((note) => (had.has(note.id) ? note : { ...note, synced: undefined })),
+      payload.notes.map((note) => ({ ...note, synced: undefined, rev: had.get(note.id) })),
     )
     const nextPaths = mergeById(readPaths(), payload.paths as LearningPath[])
     writeLibraryBooks(nextBooks)
-    writeLocalNotes(nextNotes)
+    writeLocalNotes(nextNotes, 'restore')
     writePaths(nextPaths)
     setBooks(nextBooks)
     setNotes(nextNotes)
@@ -2316,13 +2377,16 @@ function App() {
     }
   }
   /** Settings › Clear the library: every book removed (on every device, once synced), then a fresh look at the folder. */
-  function clearLibrary() {
+  async function clearLibrary() {
     const all = readLibraryBooks()
     if (!all.length) return
     if (
-      !window.confirm(
-        `Remove all ${all.length} books from your library? Their notes stay. ${chosenLibraryFolder() ? 'The library folder is then read again, each book once.' : ''}`.trim(),
-      )
+      !(await ask({
+        title: `Remove all ${all.length} books?`,
+        body: `Your notes stay. ${chosenLibraryFolder() ? 'The library folder is then read again, each book once.' : ''}`.trim(),
+        confirm: 'Remove all',
+        danger: true,
+      }))
     )
       return
     for (const book of all) removeLibraryBook(book.id)
@@ -2398,9 +2462,12 @@ function App() {
   async function handleSignOut() {
     if (
       signOutClear &&
-      !window.confirm(
-        'Remove local books and notes when signing out? Anything not synced or exported is lost.',
-      )
+      !(await ask({
+        title: 'Sign out and remove local data?',
+        body: 'Books and notes on this device are deleted. Anything not synced or exported is lost.',
+        confirm: 'Sign out and remove',
+        danger: true,
+      }))
     )
       return
     holdPage(true)
@@ -3071,12 +3138,16 @@ function App() {
           onImportClippings={(file) => void importClippings(file)}
           embed={settings.ai.onDevice ? embedOnDevice : undefined}
           notes={notes}
-          onSave={(note) => void editNote(note)}
-          onCreate={(fields) => void addNote(fields)}
-          onDelete={(note) => removeNote(note)}
-          onMerge={(keep, remove) => {
-            void editNote(keep)
-            removeNote(remove)
+          paths={paths}
+          openId={noteToOpen}
+          onDelete={removeNote}
+          onOpenBook={(id) => {
+            const book = books.find((item) => item.id === id)
+            if (book) openSavedBook(book)
+          }}
+          onOpenHole={(pathId) => {
+            setOpenAt({ pathId, questionId: '' })
+            setActiveNav('Learning Paths')
           }}
           onOpenNote={openNoteLocation}
           onFallIn={(note) => {
@@ -3262,7 +3333,7 @@ function App() {
       const accountPaths = bundle.paths ?? paths
       let state: CloudSyncState = {
         books: current,
-        notes,
+        notes: await syncPendingNotes(readLocalNotes()),
         paths: accountPaths as unknown[],
         bundle: { ...bundle, paths: undefined },
       }
@@ -3276,24 +3347,34 @@ function App() {
           if (!(reason instanceof OtherLibraryError)) throw reason
           const label = cloudLabel(connection.provider)
           if (
-            !window.confirm(
-              `${label} already holds a Noesis library that is not from this account.\n\nIs it yours too? Combine it with this one?`,
-            )
+            !(await ask({
+              title: `Combine with the library in ${label}?`,
+              body: `${label} already holds a Noesis library that is not from this account. Combine them only if it is yours too.`,
+              confirm: 'Combine',
+              cancel: 'Leave apart',
+            }))
           )
             continue
           joinCloudLibrary(connection)
           state = await syncCloudState(fresh, state)
         }
       }
-      setBooks(state.books)
-      setNotes(state.notes)
+      const keptBooks = applyTombstones('book', mergeById(readLibraryBooks(), state.books), readTombstones())
+      setBooks(keptBooks)
       setPaths(state.paths as LearningPath[])
-      writeLibraryBooks(state.books)
-      writeLocalNotes(state.notes)
+      writeLibraryBooks(keptBooks)
+      takeCloudNotes(state.notes)
       writePaths(state.paths as LearningPath[])
       if (state.bundle) applyBundle(state.bundle)
       markSynced()
-      showNotice(needsReconnect ? 'Account synced. Reconnect cloud storage to finish syncing.' : 'Everything is up to date.')
+      const waiting = readLocalNotes().filter((note) => !note.synced).length
+      showNotice(
+        needsReconnect
+          ? 'Account synced. Reconnect cloud storage to finish syncing.'
+          : waiting
+            ? `${waiting === 1 ? 'One note' : `${waiting} notes`} could not be synced yet. Noesis will try again.`
+            : 'Everything is up to date.',
+      )
     } catch (reason) {
       showNotice(reason instanceof Error ? reason.message : 'Sync failed. Try again in a moment.')
     } finally {

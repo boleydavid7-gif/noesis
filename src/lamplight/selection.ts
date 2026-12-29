@@ -9,6 +9,7 @@ const GROUPS = [
   ['.brain-page-list ul', ':scope > li > button.brain-page-item-active'],
   ['.book-list', ':scope > li > button.book-row-main[aria-pressed="true"]'],
   ['.book-grid', ':scope > .book-card-wrap > button.book-card[aria-pressed="true"]'],
+  ['.note-versions ul', ':scope > li > button[aria-pressed="true"]'],
   ['.path-tiles', ':scope > .path-tile-active'],
   ['.shelf-menu-list', ':scope > li[aria-selected="true"] > button'],
   ['.reader-ambient-pop:not(.reader-controls-pop)', ':scope > button.reader-ambient-on'],

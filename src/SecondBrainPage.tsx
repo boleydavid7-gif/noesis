@@ -1,58 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, BookOpen, Download, ExternalLink, Image, Plus, Search, Share2, Trash2, Upload } from 'lucide-react'
+import { Download, FileText, ListFilter, MoreHorizontal, NotebookPen, Plus, Search, Share2, Upload, X } from 'lucide-react'
 import { diaryDays, type DiaryEntry } from './lib/diary'
 import { formatHours, readingStats } from './lib/stats'
 import { renderYearCard } from './lib/yearCard'
 import type { LibraryBook } from './lib/library'
 import { relatedNotes } from './lib/related'
 import { semanticRelated, type Embed } from './lib/semantic'
-import { downloadBlob, renderQuoteCard } from './lib/quoteCard'
+import { downloadBlob } from './lib/quoteCard'
+import { KnowledgeMap } from './KnowledgeMap'
+import { MenuButton } from './Menu'
+import { KIND_LABEL, NoteEditor, sourceLine } from './NoteEditor'
+import { readDrafts } from './lib/noteDrafts'
+import type { LearningPath } from './lib/pathPlan'
+import { NEW_NOTE } from './useNoteEditor'
 import { isBookmark } from './lib/bookmarks'
-import {
-  REVISIT_CHOICES,
-  backlinks as findBacklinks,
-  linkTitles,
-  mergeNotes,
-  notebookCounts,
-  readSavedSearches,
-  resolveLink,
-  revisitDate,
-  tagCounts,
-  writeSavedSearches,
-} from './lib/noteLinks'
-import { HIGHLIGHT_COLORS, type BrainNote, type BrainNoteKind, type HighlightColor } from './lib/knowledge'
+import { mergeNotes, notebookCounts, readSavedSearches, tagCounts, writeSavedSearches } from './lib/noteLinks'
+import { HIGHLIGHT_COLORS, findNote, persistNote, type BrainNote, type HighlightColor } from './lib/knowledge'
 
-type TabId = 'all' | 'highlight' | 'thoughts' | 'bookmarks' | 'elsewhere' | 'words' | 'diary'
+type TabId = 'all' | 'highlight' | 'thoughts' | 'bookmarks' | 'elsewhere' | 'words' | 'map' | 'diary'
 const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'all', label: 'Everything' },
+  { id: 'all', label: 'All notes' },
   { id: 'highlight', label: 'Highlights' },
   { id: 'thoughts', label: 'My thoughts' },
   { id: 'bookmarks', label: 'Bookmarks' },
   { id: 'words', label: 'Words' },
   { id: 'elsewhere', label: 'From elsewhere' },
+  { id: 'map', label: 'Map' },
   { id: 'diary', label: 'Diary' },
 ]
-const KIND_LABEL: Record<BrainNoteKind, string> = {
-  highlight: 'Highlight',
-  note: 'Note',
-  idea: 'Reflection',
-  question: 'Question',
-  connection: 'Connection',
-}
 type Sort = 'modified' | 'created' | 'title'
-type Draft = {
-  title: string
-  body: string
-  source: string
-  kind: BrainNoteKind
-  tags: string
-  notebook: string
-  revisit: string
-}
-
-const NEW = 'new'
 function inTab(note: BrainNote, tab: TabId): boolean {
-  if (tab === 'all' || tab === 'diary') return true
+  if (tab === 'all' || tab === 'map' || tab === 'diary') return true
   const word = (note.tags ?? []).includes('word')
   if (tab === 'elsewhere') return !note.bookId && !word && !isBookmark(note)
   if (tab === 'words') return word
@@ -61,30 +39,6 @@ function inTab(note: BrainNote, tab: TabId): boolean {
   return note.kind === tab
 }
 const stamp = (note: BrainNote) => note.updated ?? note.createdAt
-const emptyDraft = (): Draft => ({ title: '', body: '', source: '', kind: 'note', tags: '', notebook: '', revisit: '' })
-const draftOf = (note: BrainNote): Draft => ({
-  title: note.title,
-  body: note.body,
-  source: note.source,
-  kind: note.kind,
-  tags: (note.tags ?? []).join(', '),
-  notebook: note.notebook ?? '',
-  revisit: note.revisit ?? '',
-})
-const parseTags = (value: string) =>
-  [
-    ...new Set(
-      value
-        .split(',')
-        .map((tag) => tag.trim().replace(/^#/, ''))
-        .filter(Boolean),
-    ),
-  ].slice(0, 12)
-const sourceLine = (note: BrainNote) =>
-  note.bookTitle
-    ? `${note.bookTitle}${note.chapter ? ` · ${note.chapter}` : ''}${note.page ? ` · p. ${note.page}` : ''}`
-    : note.source
-
 function when(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.valueOf())
@@ -92,14 +46,21 @@ function when(iso: string): string {
     : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-// The full Second Brain: every note in one list, with an editor beside it.
+/** The note to open on arriving: one left half written, or the one asked for. */
+function firstOpen(openId?: string): { key: number; id: string } | null {
+  if (openId && findNote(openId)) return { key: 0, id: openId }
+  const left = readDrafts()[0]
+  return left && (left === NEW_NOTE || findNote(left)) ? { key: 0, id: left } : null
+}
+
+// The full Second Brain: every note in one list with an editor beside it, the map of how they connect, and the diary.
 export function SecondBrainPage({
   notes,
-  onSave,
-  onCreate,
+  openId,
   onDelete,
   onOpenNote,
-  onMerge,
+  onOpenBook,
+  onOpenHole,
   onFallIn,
   diary,
   bookmarklet,
@@ -107,9 +68,13 @@ export function SecondBrainPage({
   onShare,
   onImportClippings,
   embed,
-  books = [],
+  books,
+  paths,
 }: {
-  books?: Pick<LibraryBook, 'finished'>[]
+  books: LibraryBook[]
+  paths: LearningPath[]
+  /** A note to open straight away. */
+  openId?: string
   embed?: Embed
   diary: DiaryEntry[]
   bookmarklet: string
@@ -117,19 +82,10 @@ export function SecondBrainPage({
   onShare: (notes: BrainNote[]) => void
   onImportClippings: (file: File) => void
   notes: BrainNote[]
-  onSave: (note: BrainNote) => void
-  onCreate: (draft: {
-    title: string
-    body: string
-    source: string
-    kind: BrainNoteKind
-    tags: string[]
-    notebook?: string
-    revisit?: string
-  }) => void
-  onDelete: (note: BrainNote) => void
+  onDelete: (note: BrainNote, quiet?: boolean) => void
   onOpenNote: (note: BrainNote) => void
-  onMerge?: (keep: BrainNote, remove: BrainNote) => void
+  onOpenBook: (id: string) => void
+  onOpenHole: (id: string) => void
   onFallIn?: (note: BrainNote) => void
 }) {
   const [tab, setTab] = useState<TabId>('all')
@@ -143,17 +99,17 @@ export function SecondBrainPage({
   }, [bookmarklet, captureOpen])
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('modified')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  // `key` changes with every note opened; `id` can change under an open note, when the account gives it its own.
+  const [open, setOpen] = useState(() => firstOpen(openId))
+  const [editorOpen, setEditorOpen] = useState(open !== null)
   const [notebook, setNotebook] = useState('')
   const [tagFilter, setTagFilter] = useState('')
+  const [filters, setFilters] = useState(false)
   const [saved, setSaved] = useState<string[]>(readSavedSearches)
-  const [mergeId, setMergeId] = useState('')
-  const [today] = useState(() => new Date())
   const notebooks = useMemo(() => notebookCounts(notes), [notes])
   const tags = useMemo(() => tagCounts(notes).slice(0, 14), [notes])
+  const colors = useMemo(() => HIGHLIGHT_COLORS.filter((item) => notes.some((note) => note.color === item.id)), [notes])
+  const filtering = [colorFilter, notebook, tagFilter].filter(Boolean).length
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -176,7 +132,8 @@ export function SecondBrainPage({
       )
   }, [notes, tab, query, sort, colorFilter, notebook, tagFilter])
 
-  const selected = selectedId && selectedId !== NEW ? (notes.find((note) => note.id === selectedId) ?? null) : null
+  const selectedId = open?.id ?? null
+  const selected = open && open.id !== NEW_NOTE ? (notes.find((note) => note.id === open.id) ?? null) : null
   const keywordRelated = useMemo(() => (selected ? relatedNotes(selected, notes) : []), [selected, notes])
   // With the model on, notes that mean the same thing are added to the ones that share words.
   const vectorCache = useRef(new Map<string, Float32Array>())
@@ -198,73 +155,32 @@ export function SecondBrainPage({
     const extra = byMeaning.id === selected?.id ? byMeaning.found.filter((note) => !seen.has(note.id)) : []
     return [...keywordRelated, ...extra.map((note) => ({ note, shared: ['similar idea'] }))].slice(0, 5)
   }, [keywordRelated, byMeaning, selected])
-  const editing = selected !== null || selectedId === NEW
-  const dirty = JSON.stringify(draft) !== JSON.stringify(selected ? draftOf(selected) : emptyDraft())
+  const editing = selected !== null || open?.id === NEW_NOTE
 
-  function pick(note: BrainNote) {
-    if (selectedId === note.id) {
-      setEditorOpen(true)
-      return
-    }
-    if (dirty && !window.confirm('Discard unsaved changes?')) return
+  function openNote(id: string) {
     setEditorOpen(true)
-    setSelectedId(note.id)
-    setDraft(draftOf(note))
-    setConfirmDelete(false)
+    if (open?.id !== id) setOpen({ key: (open?.key ?? 0) + 1, id })
   }
   function startNew() {
-    if (selectedId === NEW) {
-      setEditorOpen(true)
-      return
-    }
-    if (dirty && !window.confirm('Discard unsaved changes?')) return
-    setTab('all')
-    setEditorOpen(true)
-    setSelectedId(NEW)
-    setDraft(emptyDraft())
-    setConfirmDelete(false)
+    setTab((current) => (current === 'map' || current === 'diary' ? 'all' : current))
+    openNote(NEW_NOTE)
   }
-  function save() {
-    const body = draft.body.trim()
-    if (body.length < 2) return
-    const tags = parseTags(draft.tags)
-    const notebookName = draft.notebook.trim().slice(0, 40) || undefined
-    if (selected) {
-      onSave({
-        ...selected,
-        kind: draft.kind,
-        title: draft.title.trim() || selected.title,
-        body,
-        source: selected.bookId ? selected.source : draft.source.trim() || 'Noesis',
-        tags: tags.length ? tags : undefined,
-        notebook: notebookName,
-        revisit: draft.revisit || undefined,
-        updated: new Date().toISOString(),
-        synced: undefined,
-      })
-    } else {
-      onCreate({
-        title: draft.title.trim(),
-        body,
-        source: draft.source.trim(),
-        kind: draft.kind,
-        tags,
-        notebook: notebookName,
-        revisit: draft.revisit || undefined,
-      })
-      setSelectedId(null)
-      setDraft(emptyDraft())
-      setEditorOpen(false)
-    }
+  function closeNote() {
+    setOpen(null)
+    setEditorOpen(false)
+  }
+  function showNote(id: string) {
+    setTab('all')
+    openNote(id)
   }
 
   return (
-    <div className={`brain-page${editorOpen && editing && tab !== 'diary' ? ' brain-editor-open' : ''}`}>
+    <div className={`brain-page${editorOpen && editing && tab !== 'diary' && tab !== 'map' ? ' brain-editor-open' : ''}`}>
       <div className="brain-page-bar">
         <div className="brain-page-tabs" role="tablist" aria-label="Note types">
           {TABS.filter(
             (item) =>
-              item.id === 'all' || item.id === 'diary' || item.id === tab || notes.some((note) => inTab(note, item.id)),
+              item.id === 'all' || item.id === 'map' || item.id === 'diary' || item.id === tab || notes.some((note) => inTab(note, item.id)),
           ).map((item) => (
             <button
               key={item.id}
@@ -277,48 +193,34 @@ export function SecondBrainPage({
             </button>
           ))}
         </div>
-        {notes.some((note) => note.color) ? (
-          <span className="brain-page-colors" role="group" aria-label="Filter by highlight color">
-            {HIGHLIGHT_COLORS.map((item) => (
-              <button
-                key={item.id}
-                className={'brain-color-dot' + (colorFilter === item.id ? ' brain-color-dot-on' : '')}
-                style={{ background: item.css }}
-                aria-label={`${item.label} highlights`}
-                aria-pressed={colorFilter === item.id}
-                onClick={() => setColorFilter(colorFilter === item.id ? '' : item.id)}
-              />
-            ))}
-          </span>
-        ) : null}
         <span className="brain-page-bar-actions">
           <button className="primary-button" onClick={startNew}>
-            <Plus size={15} /> Add note
+            <Plus size={16} /> New note
           </button>
-          <button
-            className="secondary-button"
-            onClick={() => setCaptureOpen((value) => !value)}
-            aria-expanded={captureOpen}
+          <MenuButton
+            label="More"
+            items={[
+              { label: 'Import…', icon: <Upload size={16} />, run: () => setCaptureOpen(true) },
+              {
+                label: 'Share these notes',
+                icon: <Share2 size={16} />,
+                disabled: shown.length === 0 || tab === 'diary' || tab === 'map',
+                run: () => onShare(shown),
+              },
+              { label: 'Export', icon: <Download size={16} />, run: onExport },
+              'line',
+              { label: 'Open Noesis Notes', icon: <NotebookPen size={16} />, href: '/notes/' },
+            ]}
           >
-            <Upload size={14} /> Import
-          </button>
-          <button
-            className="secondary-button"
-            onClick={() => onShare(shown)}
-            disabled={shown.length === 0 || tab === 'diary'}
-          >
-            <Share2 size={14} /> Share
-          </button>
-          <button className="secondary-button" onClick={onExport}>
-            <Download size={14} /> Export
-          </button>
-          <a className="text-button brain-notes-link" href="/notes/">
-            Noesis Notes <ExternalLink size={14} aria-hidden="true" />
-          </a>
+            <MoreHorizontal size={18} aria-label="More" />
+          </MenuButton>
         </span>
       </div>
       {captureOpen ? (
-        <section className="brain-capture panel-card" aria-label="Bring in notes from elsewhere">
+        <section className="brain-capture panel-card" aria-label="Import notes">
+          <button className="icon-button brain-capture-close" onClick={() => setCaptureOpen(false)} aria-label="Close">
+            <X size={16} />
+          </button>
           <div>
             <strong>From your phone</strong>
             <p>
@@ -361,7 +263,33 @@ export function SecondBrainPage({
           </div>
         </section>
       ) : null}
-      {tab === 'diary' ? (
+      {tab === 'map' ? (
+        <KnowledgeMap
+          notes={notes}
+          books={books}
+          paths={paths}
+          onOpenNote={showNote}
+          onOpenPassage={onOpenNote}
+          onOpenBook={onOpenBook}
+          onOpenHole={onOpenHole}
+          onShowTag={(tag) => {
+            setTagFilter(tag)
+            setFilters(true)
+            setTab('all')
+            closeNote()
+          }}
+          onLink={(from, to) => {
+            const note = findNote(from)
+            const other = findNote(to)
+            if (!note || !other) return
+            void persistNote({
+              ...note,
+              body: `${note.body.trimEnd()}${note.body.trim() ? '\n\n' : ''}[[${other.title}]]`,
+              updated: new Date().toISOString(),
+            })
+          }}
+        />
+      ) : tab === 'diary' ? (
         <section className="brain-diary panel-card" aria-label="Reading diary">
           <YearStats diary={diary} notes={notes} books={books} />
           {diaryDays(diary, notes).length === 0 ? (
@@ -416,10 +344,35 @@ export function SecondBrainPage({
                 <option value="created">Date created</option>
                 <option value="title">Title</option>
               </select>
+              {notebooks.length > 0 || tags.length > 0 || colors.length > 0 || saved.length > 0 ? (
+                <button
+                  className={`icon-button${filtering ? ' nx-on' : ''}`}
+                  aria-expanded={filters}
+                  aria-label={filtering ? `Filter (${filtering} on)` : 'Filter'}
+                  title="Filter"
+                  onClick={() => setFilters(!filters)}
+                >
+                  <ListFilter size={17} />
+                </button>
+              ) : null}
             </div>
-            {notebooks.length > 0 || tags.length > 0 || saved.length > 0 || query.trim() ? (
+            {filters || query.trim() ? (
               <div className="brain-organize">
-                {notebooks.length > 0 ? (
+                {filters && colors.length > 0 ? (
+                  <span className="brain-page-colors" role="group" aria-label="Highlight color">
+                    {colors.map((item) => (
+                      <button
+                        key={item.id}
+                        className={'brain-color-dot' + (colorFilter === item.id ? ' brain-color-dot-on' : '')}
+                        style={{ background: item.css }}
+                        aria-label={`${item.label} highlights`}
+                        aria-pressed={colorFilter === item.id}
+                        onClick={() => setColorFilter(colorFilter === item.id ? '' : item.id)}
+                      />
+                    ))}
+                  </span>
+                ) : null}
+                {filters && notebooks.length > 0 ? (
                   <select value={notebook} onChange={(event) => setNotebook(event.target.value)} aria-label="Notebook">
                     <option value="">All notebooks</option>
                     {notebooks.map((item) => (
@@ -429,7 +382,7 @@ export function SecondBrainPage({
                     ))}
                   </select>
                 ) : null}
-                {tags.length > 0 ? (
+                {filters && tags.length > 0 ? (
                   <div className="brain-tag-chips" aria-label="Tags">
                     {tags.map((item) => (
                       <button
@@ -443,7 +396,7 @@ export function SecondBrainPage({
                     ))}
                   </div>
                 ) : null}
-                {saved.length > 0 || query.trim() ? (
+                {(filters && saved.length > 0) || query.trim() ? (
                   <div className="brain-tag-chips" aria-label="Saved searches">
                     {saved.map((item) => (
                       <button
@@ -470,10 +423,22 @@ export function SecondBrainPage({
                           writeSavedSearches(next)
                         }}
                       >
-                        + Save this search
+                        <Plus size={13} /> Save this search
                       </button>
                     ) : null}
                   </div>
+                ) : null}
+                {filtering ? (
+                  <button
+                    className="text-button"
+                    onClick={() => {
+                      setColorFilter('')
+                      setNotebook('')
+                      setTagFilter('')
+                    }}
+                  >
+                    Clear filters
+                  </button>
                 ) : null}
               </div>
             ) : null}
@@ -489,7 +454,7 @@ export function SecondBrainPage({
                     <button
                       className={`brain-page-item${selectedId === note.id ? ' brain-page-item-active' : ''}`}
                       aria-pressed={selectedId === note.id}
-                      onClick={() => pick(note)}
+                      onClick={() => openNote(note.id)}
                     >
                       <strong>
                         {note.color ? (
@@ -498,9 +463,9 @@ export function SecondBrainPage({
                             style={{ background: HIGHLIGHT_COLORS.find((item) => item.id === note.color)?.css }}
                           />
                         ) : null}
-                        {note.title}
+                        {note.title || 'Untitled'}
                       </strong>
-                      <span>{note.body}</span>
+                      {note.body || note.quote ? <span>{note.body || note.quote}</span> : null}
                       <small>
                         {KIND_LABEL[note.kind]} · {sourceLine(note)} · {when(stamp(note))}
                       </small>
@@ -518,273 +483,30 @@ export function SecondBrainPage({
             )}
           </section>
           <section className="brain-page-editor panel-card" aria-label="Note editor">
-            {editing ? (
-              <>
-                <div className="brain-page-editor-head">
-                  <button className="text-button brain-back-to-list" onClick={() => setEditorOpen(false)}>
-                    <ArrowLeft size={16} /> Notes
-                  </button>
-                  <span className="plan-pill">{selected ? KIND_LABEL[selected.kind] : 'New note'}</span>
-                  <span className="brain-page-links">
-                    {selected ? (
-                      <button
-                        className="text-button"
-                        onClick={() =>
-                          void renderQuoteCard(selected.body, sourceLine(selected))
-                            .then((blob) => downloadBlob(blob, 'noesis-quote.png'))
-                            .catch(() => undefined)
-                        }
-                      >
-                        <Image size={13} /> Quote card
-                      </button>
-                    ) : null}
-                    {selected && onFallIn ? (
-                      <button className="text-button" onClick={() => onFallIn(selected)}>
-                        <ArrowDown size={13} /> Fall in
-                      </button>
-                    ) : null}
-                    {selected?.bookId ? (
-                      <button className="text-button" onClick={() => onOpenNote(selected)}>
-                        <BookOpen size={13} /> Open in book
-                      </button>
-                    ) : null}
-                  </span>
-                </div>
-                <label className="brain-editor-title">
-                  Title
-                  <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-                </label>
-                <div className="brain-page-row">
-                  <label>
-                    Type
-                    <select
-                      value={draft.kind}
-                      onChange={(event) => setDraft({ ...draft, kind: event.target.value as BrainNoteKind })}
-                    >
-                      {(Object.keys(KIND_LABEL) as BrainNoteKind[]).map((kind) => (
-                        <option key={kind} value={kind}>
-                          {KIND_LABEL[kind]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Source
-                    <input
-                      value={draft.source}
-                      onChange={(event) => setDraft({ ...draft, source: event.target.value })}
-                      readOnly={Boolean(selected?.bookId)}
-                    />
-                  </label>
-                </div>
-                <label className="brain-editor-content">
-                  Content
-                  <textarea
-                    value={draft.body}
-                    onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-                    rows={10}
-                  />
-                </label>
-                <div className="brain-page-row">
-                  <label>
-                    Notebook
-                    <input
-                      list="brain-notebooks"
-                      value={draft.notebook}
-                      onChange={(event) => setDraft({ ...draft, notebook: event.target.value })}
-                      maxLength={40}
-                    />
-                    <datalist id="brain-notebooks">
-                      {notebooks.map((item) => (
-                        <option key={item.name} value={item.name} />
-                      ))}
-                    </datalist>
-                  </label>
-                  <label>
-                    See this again
-                    <select
-                      value={draft.revisit}
-                      onChange={(event) => setDraft({ ...draft, revisit: event.target.value })}
-                    >
-                      <option value="">No reminder</option>
-                      {draft.revisit &&
-                      !REVISIT_CHOICES.some((item) => revisitDate(item.days, today) === draft.revisit) ? (
-                        <option value={draft.revisit}>On {draft.revisit}</option>
-                      ) : null}
-                      {REVISIT_CHOICES.map((item) => (
-                        <option key={item.id} value={revisitDate(item.days, today)}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <label>
-                  Tags
-                  <input value={draft.tags} onChange={(event) => setDraft({ ...draft, tags: event.target.value })} />
-                </label>
-                {selected ? (
-                  <>
-                    {/^https?:\/\//i.test(selected.source) ? (
-                      <a className="text-button" href={selected.source} target="_blank" rel="noreferrer noopener">
-                        Open the source
-                      </a>
-                    ) : null}
-                    {selected.quote ? <blockquote className="reader-note-quote">{selected.quote}</blockquote> : null}
-                    {(() => {
-                      const outgoing = linkTitles(selected.body).map((title) => ({
-                        title,
-                        note: resolveLink(title, notes),
-                      }))
-                      const incoming = findBacklinks(selected, notes)
-                      if (outgoing.length === 0 && incoming.length === 0) return null
-                      return (
-                        <div className="brain-related">
-                          {outgoing.length > 0 ? (
-                            <>
-                              <strong>Links to</strong>
-                              <ul>
-                                {outgoing.map(({ title, note }) => (
-                                  <li key={title}>
-                                    {note ? (
-                                      <button className="text-button" onClick={() => pick(note)}>
-                                        {note.title}
-                                      </button>
-                                    ) : (
-                                      <span>{title}</span>
-                                    )}
-                                    {!note ? <small> · no note with this title yet</small> : null}
-                                  </li>
-                                ))}
-                              </ul>
-                            </>
-                          ) : null}
-                          {incoming.length > 0 ? (
-                            <>
-                              <strong>Linked from</strong>
-                              <ul>
-                                {incoming.map((note) => (
-                                  <li key={note.id}>
-                                    <button className="text-button" onClick={() => pick(note)}>
-                                      {note.title}
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
-                            </>
-                          ) : null}
-                        </div>
-                      )
-                    })()}
-                    {related.length > 0 ? (
-                      <div className="brain-related">
-                        <strong>Related</strong>
-                        <ul>
-                          {related.map(({ note, shared }) => (
-                            <li key={note.id}>
-                              <button className="text-button" onClick={() => pick(note)}>
-                                {note.title}
-                              </button>
-                              <small> · {shared.join(', ')}</small>
-                              <button
-                                className="text-button"
-                                title="Add a link to this note in the text"
-                                onClick={() =>
-                                  setDraft((current) => ({
-                                    ...current,
-                                    body: `${current.body.trimEnd()}${current.body.trim() ? '\n\n' : ''}Connects to [[${note.title}]]`,
-                                  }))
-                                }
-                              >
-                                Link
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                  </>
-                ) : null}
-                {selected && onMerge ? (
-                  <div className="brain-merge">
-                    <select
-                      value={mergeId}
-                      onChange={(event) => setMergeId(event.target.value)}
-                      aria-label="Merge with another note"
-                    >
-                      <option value="">Merge with another note…</option>
-                      {notes
-                        .filter((note) => note.id !== selected.id && !isBookmark(note))
-                        .slice(0, 80)
-                        .map((note) => (
-                          <option key={note.id} value={note.id}>
-                            {note.title}
-                          </option>
-                        ))}
-                    </select>
-                    {mergeId ? (
-                      <button
-                        className="secondary-button"
-                        onClick={() => {
-                          const other = notes.find((note) => note.id === mergeId)
-                          if (!other) return
-                          const merged = mergeNotes(selected, other)
-                          onMerge(merged, other)
-                          setDraft(draftOf(merged))
-                          setMergeId('')
-                        }}
-                      >
-                        Merge into this note
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-                <div className="brain-page-actions">
-                  {selected ? (
-                    confirmDelete ? (
-                      <span className="brain-page-confirm">
-                        Delete this note?
-                        <button
-                          className="secondary-button"
-                          onClick={() => {
-                            onDelete(selected)
-                            setSelectedId(null)
-                            setConfirmDelete(false)
-                          }}
-                        >
-                          Yes, delete
-                        </button>
-                        <button className="text-button" onClick={() => setConfirmDelete(false)}>
-                          Keep
-                        </button>
-                      </span>
-                    ) : (
-                      <button className="text-button" onClick={() => setConfirmDelete(true)}>
-                        <Trash2 size={13} /> Delete
-                      </button>
-                    )
-                  ) : (
-                    <span />
-                  )}
-                  <span className="brain-page-save">
-                    {dirty ? <small className="brain-edit-status" role="status">Unsaved changes</small> : null}
-                    <button
-                      className="text-button"
-                      disabled={!dirty}
-                      onClick={() => (selected ? setDraft(draftOf(selected)) : setDraft(emptyDraft()))}
-                    >
-                      Discard changes
-                    </button>
-                    <button className="primary-button" disabled={!dirty || draft.body.trim().length < 2} onClick={save}>
-                      Save note
-                    </button>
-                  </span>
-                </div>
-              </>
+            {editing && open ? (
+              <NoteEditor
+                key={open.key}
+                id={open.id}
+                notes={notes}
+                related={related}
+                onId={(id) => setOpen((current) => (current?.key === open.key ? { ...current, id } : current))}
+                onPick={(note) => openNote(note.id)}
+                onBack={() => setEditorOpen(false)}
+                onDelete={(note) => {
+                  closeNote()
+                  onDelete(note)
+                }}
+                onMerge={(keep, other) => {
+                  onDelete(other, true)
+                  return mergeNotes(keep, other)
+                }}
+                onOpenInBook={onOpenNote}
+                onFallIn={onFallIn}
+              />
             ) : (
               <div className="brain-page-placeholder">
-                <BookOpen size={22} />
-                <p>Select a note</p>
+                <FileText size={22} aria-hidden="true" />
+                <p>{notes.length ? 'Select a note' : 'Write your first note'}</p>
               </div>
             )}
           </section>

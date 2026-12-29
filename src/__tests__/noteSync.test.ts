@@ -77,6 +77,7 @@ import {
   readLocalNotes,
   sendNote,
   syncPendingNotes,
+  takeCloudNotes,
   writeLocalNotes,
   type BrainNote,
 } from '../lib/knowledge'
@@ -231,6 +232,16 @@ describe('notes and the account', () => {
     expect(mergeNoteLists([waiting], [newer])[0].body).toBe('mine')
     expect(mergeNoteLists([base], [newer])[0].body).toBe('theirs')
     expect(mergeNoteLists([base], [{ ...base, id: 'local-a' }])).toHaveLength(1)
+  })
+
+  it('an edit or a deletion made while a cloud sync ran is not undone by its result', async () => {
+    const first = await savedNote('old')
+    const other = await savedNote('gone')
+    const sent = readLocalNotes()
+    keepNote({ ...first, body: 'typed meanwhile' }, first)
+    await deleteNote(other.id)
+    takeCloudNotes(sent)
+    expect(bodies()).toEqual(['typed meanwhile'])
   })
 
   it('says so when the device has no room, and changes nothing', async () => {

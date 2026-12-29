@@ -1,0 +1,853 @@
+/*
+ * Noesis's shared surfaces and controls, loaded last: menus, dialogs, chips, the save status, the note editor, the
+ * knowledge map, Home and the library. One hierarchy: the page; a pane set into it, told apart by a hairline; and
+ * flyouts, sheets and dialogs above it. Values come from lamplight/tokens.css only.
+ */
+
+/* ---------- Dialogs ---------- */
+:root .nx-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(720px, calc(100dvh - 48px));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--ll-radius-sm);
+  color: var(--ll-ink);
+  background: var(--ll-mica, var(--ll-card));
+  animation: nx-rise var(--ll-calm) var(--ll-ease-light);
+}
+:root .nx-dialog::backdrop {
+  background: rgba(var(--ll-page-rgb, 4, 5, 6), 0.6);
+  animation: nx-fade var(--ll-calm) var(--ll-ease-out);
+}
+:root .nx-dialog-wide {
+  width: min(820px, calc(100vw - 32px));
+}
+:root .nx-dialog-body {
+  display: grid;
+  gap: var(--ll-space-3);
+  padding: var(--ll-space-5);
+}
+:root .nx-dialog h2 {
+  margin: 0;
+  font: var(--ll-type-title);
+  overflow-wrap: anywhere;
+}
+:root .nx-dialog p {
+  margin: 0;
+  color: var(--ll-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+:root .nx-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+:root .nx-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--ll-space-2);
+  padding: var(--ll-space-4) var(--ll-space-5);
+  border-top: 1px solid var(--ll-hair);
+  background: var(--ll-inset);
+}
+:root .nx-dialog-actions button {
+  justify-content: center;
+  min-height: 36px;
+  margin: 0;
+}
+:root .nx-dialog-actions .secondary-button {
+  border: 0;
+  background: var(--ll-raised);
+}
+:root .nx-dialog .nx-danger {
+  color: #fff;
+  background: #b3372f;
+}
+
+/* ---------- Menus: a flyout, or a sheet from the bottom on a phone ---------- */
+:root .nx-menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+}
+:root:root:root .nx-menu {
+  position: fixed;
+  min-width: 212px;
+  max-width: min(340px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 4px;
+  overflow: auto;
+  border-radius: var(--ll-radius-xs);
+  color: var(--ll-ink);
+  background: var(--ll-mica, var(--ll-card));
+  box-shadow: var(--ll-elev-flyout);
+  animation: nx-drop var(--ll-calm) var(--ll-ease-light);
+}
+:root .nx-menu-title {
+  display: none;
+}
+:root .nx-menu hr {
+  height: 1px;
+  margin: 4px -4px;
+  border: 0;
+  background: var(--ll-hair);
+}
+:root .nx-menu-heading {
+  display: block;
+  padding: 8px 12px 4px;
+  color: var(--ll-ink-3);
+  font-size: 12px;
+}
+:root .nx-menu .nx-menu-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 12px 5px 10px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ll-ink);
+  background: transparent;
+  font: 400 14px/1.35 var(--ll-sans);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+:root .nx-menu .nx-menu-item :is(small, span small) {
+  display: block;
+  color: var(--ll-ink-3);
+  font-size: 12px;
+}
+:root .nx-menu .nx-menu-item:is(:hover, :focus-visible):not(:disabled) {
+  outline: 0;
+  background: var(--nx-hover);
+}
+:root .nx-menu .nx-menu-item:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(var(--ll-ink-rgb), 0.35);
+}
+:root .nx-menu .nx-menu-item:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+:root .nx-menu-icon {
+  display: grid;
+  place-items: center;
+  color: var(--ll-ink-2);
+}
+:root .nx-menu .nx-menu-on .nx-menu-icon {
+  color: var(--ll-lamp);
+}
+:root .nx-menu .nx-menu-danger,
+:root .nx-menu .nx-menu-danger .nx-menu-icon {
+  color: var(--ll-remove);
+}
+@media (max-width: 640px) {
+  :root .nx-menu-layer {
+    background: rgba(var(--ll-page-rgb, 4, 5, 6), 0.6);
+    animation: nx-fade var(--ll-calm) var(--ll-ease-out);
+  }
+  :root:root:root .nx-menu {
+    inset: auto 0 0 !important;
+    max-width: none;
+    max-height: 80dvh;
+    padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
+    border-radius: var(--ll-radius-md) var(--ll-radius-md) 0 0;
+    box-shadow: var(--ll-elev-pane);
+    animation: nx-sheet var(--ll-calm) var(--ll-ease-light);
+  }
+  :root .nx-menu-title {
+    display: block;
+    margin: 0;
+    padding: 10px 12px;
+    color: var(--ll-ink-2);
+    font: var(--ll-type-label);
+    overflow-wrap: anywhere;
+  }
+  :root .nx-menu .nx-menu-item {
+    min-height: 48px;
+    font-size: 16px;
+  }
+}
+
+@keyframes nx-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nx-rise {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes nx-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes nx-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* ---------- Small shared controls ---------- */
+:root .nx-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-pill);
+  color: var(--ll-ink-3);
+  background: transparent;
+  font: 500 13px/1.3 var(--ll-sans);
+  cursor: pointer;
+}
+:root .nx-chip:hover {
+  background: var(--nx-hover);
+}
+:root .nx-chip[aria-pressed='true'] {
+  border-color: transparent;
+  color: var(--ll-ink);
+  background: var(--ll-raised);
+}
+:root .nx-eyebrow {
+  color: var(--ll-ink-3);
+  font: var(--ll-type-caption);
+}
+:root .icon-button.nx-on {
+  color: var(--ll-lamp);
+  background: var(--ll-glow);
+}
+:root .icon-button:disabled {
+  opacity: 0.35;
+}
+
+/* ---------- Second Brain ---------- */
+:root .fluent-reader-shell .brain-page {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root .fluent-reader-shell .brain-page-search {
+  flex-wrap: nowrap;
+}
+:root .fluent-reader-shell .brain-page-search .field-with-icon {
+  flex: 1 1 90px;
+}
+:root .fluent-reader-shell .brain-page-search select {
+  flex: 0 1 132px;
+}
+:root .fluent-reader-shell .brain-page-bar {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-block: 0 8px;
+  border-bottom: 0;
+}
+:root .fluent-reader-shell .brain-page-tabs {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root .fluent-reader-shell .brain-page-tabs button {
+  flex: none;
+}
+:root .fluent-reader-shell .brain-page-bar-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: auto;
+}
+:root .brain-capture {
+  position: relative;
+  padding-right: 56px;
+}
+:root .brain-capture-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+:root .brain-page-search .icon-button {
+  flex: none;
+}
+:root .fluent-reader-shell .brain-page-body .brain-page-editor {
+  align-content: start;
+  gap: var(--ll-space-3);
+  padding: var(--ll-space-3) clamp(16px, 3vw, 32px) var(--ll-space-5);
+}
+:root .note-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ll-space-2);
+  min-height: 40px;
+}
+:root .note-back {
+  display: none;
+}
+:root .note-tools {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+:root .save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ll-ink-3);
+  font: var(--ll-type-caption);
+}
+:root .save-status svg {
+  flex: none;
+}
+:root .save-full {
+  color: var(--ll-remove);
+}
+:root :is(.save-saving, .save-syncing) svg {
+  animation: nx-turn 1.2s linear infinite;
+}
+@keyframes nx-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+:root .brain-page .brain-page-editor :is(.note-title, .note-text) {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+  color: var(--ll-ink);
+  background: transparent;
+}
+:root .brain-page .brain-page-editor .note-title {
+  font: 500 clamp(24px, 2.6vw, 30px) / 1.25 var(--ll-serif);
+}
+:root .brain-page .brain-page-editor .note-text {
+  min-height: 34vh;
+  resize: none;
+  font: 400 18px/1.65 var(--ll-serif);
+  field-sizing: content;
+}
+:root .brain-page .brain-page-editor :is(.note-title, .note-text)::placeholder {
+  color: var(--ll-ink-3);
+}
+:root .note-details {
+  border-top: 1px solid var(--ll-hair);
+}
+:root .note-details summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--ll-ink-2);
+  font: var(--ll-type-label);
+  cursor: pointer;
+}
+:root .note-details summary small {
+  overflow: hidden;
+  color: var(--ll-ink-3);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root .note-details[open] summary small {
+  display: none;
+}
+:root .note-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--ll-space-3);
+  padding-bottom: var(--ll-space-3);
+}
+:root .note-field-wide {
+  grid-column: 1 / -1;
+}
+:root .note-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--ll-space-4) var(--ll-space-5);
+  padding-top: var(--ll-space-3);
+  border-top: 1px solid var(--ll-hair);
+}
+:root .note-links h3 {
+  margin: 0 0 4px;
+  color: var(--ll-ink-3);
+  font: var(--ll-type-caption);
+}
+:root .note-links ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root .note-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 32px;
+  font-size: 14px;
+}
+:root .note-links .text-button {
+  color: var(--ll-ink);
+  text-align: left;
+}
+:root .note-links small {
+  color: var(--ll-ink-3);
+}
+:root .note-links .note-link-add {
+  margin-left: auto;
+  color: var(--ll-lamp);
+}
+:root .note-conflict {
+  display: grid;
+  gap: var(--ll-space-2);
+  padding: var(--ll-space-3) var(--ll-space-4);
+  border-left: 3px solid var(--ll-lamp);
+  border-radius: 4px;
+  background: var(--ll-inset);
+  font-size: 14px;
+}
+:root .note-conflict p {
+  margin: 0;
+}
+:root .note-conflict span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-space-2) var(--ll-space-3);
+}
+:root .note-versions {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--ll-space-4);
+  min-height: 240px;
+}
+:root .note-versions ul {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+:root .note-versions li button {
+  display: grid;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+:root .note-versions li button strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+:root .note-versions li button small {
+  color: var(--ll-ink-3);
+}
+:root .note-versions li button:hover {
+  background: var(--nx-hover);
+}
+:root .note-versions li button[aria-pressed='true'] {
+  background: var(--ll-raised);
+}
+:root .note-versions article {
+  max-height: 46vh;
+  overflow: auto;
+  font-family: var(--ll-serif);
+}
+:root .note-versions article h3 {
+  margin: 0 0 8px;
+  font: 500 20px/1.3 var(--ll-serif);
+}
+:root .note-versions article p {
+  color: var(--ll-ink);
+  font-size: 16px;
+  white-space: pre-wrap;
+}
+@media (max-width: 1000px) {
+  :root .note-back {
+    display: inline-grid;
+  }
+  :root .fluent-reader-shell .brain-page-body {
+    border: 0;
+    border-radius: 0;
+  }
+  :root .fluent-reader-shell .brain-page-body .brain-page-list {
+    padding: 0;
+    background: transparent;
+  }
+  :root .fluent-reader-shell .brain-page-body .brain-page-editor {
+    padding: 0 0 var(--ll-space-5);
+  }
+}
+@media (max-width: 640px) {
+  :root .note-versions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .note-versions ul {
+    max-height: 22vh;
+  }
+  :root .fluent-reader-shell .brain-page-bar {
+    flex-wrap: wrap-reverse;
+  }
+  :root .fluent-reader-shell .brain-page-tabs {
+    flex: 1 1 100%;
+  }
+  :root .fluent-reader-shell .brain-page-bar-actions {
+    flex: 1 1 100%;
+  }
+  :root .fluent-reader-shell .brain-page-bar-actions button {
+    flex: 0 0 auto;
+  }
+  :root .fluent-reader-shell .brain-page-bar-actions .icon-button {
+    margin-left: auto;
+  }
+}
+
+/* ---------- Knowledge map ---------- */
+:root .km {
+  display: grid;
+  gap: var(--ll-space-3);
+}
+:root .km-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-space-2) var(--ll-space-4);
+}
+:root .km .km-search {
+  flex: 0 1 240px;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--nx-control-radius);
+  color: var(--ll-ink-2);
+  background: var(--ll-inset);
+}
+:root .km-kinds {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root .km-body {
+  display: grid;
+  height: clamp(420px, calc(100dvh - 250px), 900px);
+  overflow: clip;
+  border: 1px solid var(--ll-hair);
+  border-radius: var(--ll-radius-sm);
+}
+:root .km-body-picked {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+}
+:root .km-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+:root .km-stage svg[role='application'] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+:root .km-stage svg[role='application']:active {
+  cursor: grabbing;
+}
+:root .km-stage svg[role='application']:focus-visible {
+  outline: 2px solid var(--ll-lamp);
+  outline-offset: -2px;
+}
+:root {
+  --km-book: #d9a65b;
+  --km-note: #7fb1e0;
+  --km-highlight: #d9c65b;
+  --km-hole: #b79be6;
+  --km-concept: #7cc4a4;
+}
+:root .km-node {
+  cursor: pointer;
+  transition: opacity var(--ll-calm) var(--ll-ease-out);
+}
+:root .km-node :is(rect, path, circle:not(.km-hit)) {
+  stroke: var(--ll-page);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+:root .km-hit {
+  fill: transparent;
+}
+:root .km-node text {
+  fill: var(--ll-ink-2);
+  font-family: var(--ll-sans);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--ll-page);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+:root .km-node.km-on text {
+  fill: var(--ll-ink);
+  font-weight: 600;
+}
+:root .km-node.km-on :is(rect, path, circle:not(.km-hit)) {
+  stroke: var(--ll-ink);
+  stroke-width: 2.5;
+}
+:root .km-node.km-book :is(rect, path, circle:not(.km-hit)) {
+  fill: var(--km-book);
+}
+:root .km-node.km-note :is(rect, path, circle:not(.km-hit)) {
+  fill: var(--km-note);
+}
+:root .km-node.km-highlight :is(rect, path, circle:not(.km-hit)) {
+  fill: var(--km-highlight);
+}
+:root .km-node.km-hole :is(rect, path, circle:not(.km-hit)) {
+  fill: var(--km-hole);
+}
+:root .km-node.km-concept :is(rect, path, circle:not(.km-hit)) {
+  fill: var(--km-concept);
+}
+:root :is(.nx-chip[aria-pressed='true'], .km-name).km-book svg {
+  color: var(--km-book);
+}
+:root :is(.nx-chip[aria-pressed='true'], .km-name).km-note svg {
+  color: var(--km-note);
+}
+:root :is(.nx-chip[aria-pressed='true'], .km-name).km-highlight svg {
+  color: var(--km-highlight);
+}
+:root :is(.nx-chip[aria-pressed='true'], .km-name).km-hole svg {
+  color: var(--km-hole);
+}
+:root :is(.nx-chip[aria-pressed='true'], .km-name).km-concept svg {
+  color: var(--km-concept);
+}
+:root .km-node.km-dim {
+  opacity: 0.18;
+}
+:root .km-link {
+  cursor: pointer;
+}
+:root .km-link-hit {
+  stroke: transparent;
+}
+:root .km-link-line {
+  stroke: rgba(var(--ll-ink-rgb), 0.34);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+:root .km-link-suggested .km-link-line {
+  stroke: rgba(var(--ll-ink-rgb), 0.24);
+  stroke-dasharray: 3 5;
+}
+:root .km-link:hover .km-link-line,
+:root .km-link.km-on .km-link-line {
+  stroke: var(--ll-lamp);
+  stroke-width: 2;
+}
+:root .km-link.km-dim {
+  opacity: 0.25;
+}
+:root .km-suggested {
+  border-style: dashed;
+}
+:root .km-suggested[aria-pressed='true'] {
+  border-color: var(--ll-ink-3);
+}
+:root .km-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  padding: 2px;
+  border-radius: var(--ll-radius-xs);
+  background: var(--ll-mica, var(--ll-card));
+  box-shadow: var(--ll-elev-control);
+}
+:root .km-count {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  margin: 0;
+  color: var(--ll-ink-3);
+  font: var(--ll-type-caption);
+  pointer-events: none;
+}
+:root .km-pane {
+  position: relative;
+  min-width: 0;
+  padding: var(--ll-space-4);
+  overflow: auto;
+  border-left: 1px solid var(--ll-hair);
+  background: var(--ll-mica-surface);
+  animation: nx-fade var(--ll-calm) var(--ll-ease-out);
+}
+:root .km-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+:root .km-pane h2 {
+  margin: 2px 32px 8px 0;
+  font: var(--ll-type-title);
+  overflow-wrap: anywhere;
+}
+:root .km-pane h3 {
+  margin: var(--ll-space-4) 0 4px;
+  color: var(--ll-ink-2);
+  font: var(--ll-type-label);
+}
+:root .km-pane h3 small {
+  color: var(--ll-ink-3);
+  font-weight: 400;
+}
+:root .km-pane p {
+  margin: 0 0 var(--ll-space-3);
+  color: var(--ll-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:root .km-pane ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root .km-pane li {
+  padding: 4px 0;
+}
+:root .km-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-space-2);
+}
+:root .km-name,
+:root .km-why {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 4px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ll-ink);
+  background: transparent;
+  font: 500 14px/1.35 var(--ll-sans);
+  text-align: left;
+  cursor: pointer;
+}
+:root .km-name svg {
+  flex: none;
+  margin-top: 2px;
+}
+:root .km-why {
+  padding: 0 4px 2px 27px;
+  color: var(--ll-ink-3);
+  font: var(--ll-type-caption);
+}
+:root :is(.km-name, .km-why):hover {
+  background: var(--nx-hover);
+}
+:root .km-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--ll-space-2);
+  padding: 72px var(--ll-space-4);
+  color: var(--ll-ink-2);
+  text-align: center;
+}
+:root .km-empty h2 {
+  margin: 0;
+  color: var(--ll-ink);
+  font: var(--ll-type-title);
+}
+:root .km-empty p {
+  max-width: 44ch;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  :root .km-body {
+    height: calc(100dvh - 300px);
+    min-height: 380px;
+  }
+  :root .km-body-picked {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 46%);
+  }
+  :root .km-pane {
+    border-top: 1px solid var(--ll-hair);
+    border-left: 0;
+  }
+  :root .km-search {
+    flex: 1 1 100%;
+  }
+}
+:root[data-theme='light'] {
+  --km-book: #a8701c;
+  --km-note: #2f6fab;
+  --km-highlight: #8a7600;
+  --km-hole: #7a55bd;
+  --km-concept: #2a7f5b;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme='system'] {
+    --km-book: #a8701c;
+    --km-note: #2f6fab;
+    --km-highlight: #8a7600;
+    --km-hole: #7a55bd;
+    --km-concept: #2a7f5b;
+  }
+}
+
+@media (pointer: coarse) {
+  :root .nx-chip {
+    min-height: 40px;
+  }
+  :root :is(.km-name, .km-why) {
+    min-height: 40px;
+    align-items: center;
+  }
+}
+:root.reduce-motion :is(.nx-dialog, .nx-dialog::backdrop, .nx-menu-layer, .nx-menu, .km-pane, .save-status svg) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.nx-dialog, .nx-menu-layer, .nx-menu, .km-pane, .save-status svg),
+  :root .nx-dialog::backdrop {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  :root .nx-chip[aria-pressed='true'],
+  :root .nx-menu .nx-menu-on {
+    outline: 1px solid Highlight;
+  }
+}

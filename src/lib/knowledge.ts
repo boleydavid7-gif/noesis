@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { oneAtATime } from './device'
 import { moveDraft } from './noteDrafts'
 import { moveHistory, pruneHistory, recordVersion, type VersionReason } from './noteHistory'
-import { markDeleted, readTombstones, tombstoneKey } from './tombstones'
+import { applyTombstones, markDeleted, readTombstones, tombstoneKey } from './tombstones'
 import { deleteAccount, getAuthClient, isAnonymousUser } from './auth'
 
 export type BrainNoteKind = 'highlight' | 'idea' | 'question' | 'note' | 'connection'
@@ -506,6 +506,13 @@ export function mergeNoteLists(local: BrainNote[], remote: BrainNote[]): BrainNo
     if (!mine || (mine.synced && !sameNote(mine, note) && time(note) > time(mine))) merged.set(note.id, note)
   }
   return sortNotes([...merged.values()])
+}
+
+/** Joins what a cloud sync brought to the notes kept now, which may have changed while it ran. */
+export function takeCloudNotes(remote: BrainNote[]): void {
+  const now = readLocalNotes()
+  const next = applyTombstones('note', mergeNoteLists(now, remote), readTombstones())
+  if (JSON.stringify(next) !== JSON.stringify(now)) writeLocalNotes(next, 'sync')
 }
 
 export async function deleteNote(id: string): Promise<void> {

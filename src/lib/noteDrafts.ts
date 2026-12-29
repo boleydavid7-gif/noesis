@@ -28,6 +28,12 @@ export function readDraft<D>(key: string): StoredDraft<D> | null {
   const found = all()[key]
   return found && typeof found === 'object' && found.draft ? (found as StoredDraft<D>) : null
 }
+/** The notes with unfinished words, the latest first. */
+export const readDrafts = (): string[] =>
+  Object.entries(all())
+    .sort(([, a], [, b]) => String(b?.at).localeCompare(String(a?.at)))
+    .map(([key]) => key)
+
 export const writeDraft = <D>(key: string, draft: D, base?: BrainNote): void =>
   write({ ...all(), [key]: { draft, base, at: new Date().toISOString() } })
 
