@@ -94,6 +94,7 @@ import {
   saveEpubFile,
   loadEpubFile,
   deleteEpubFile,
+  filesHere,
   onLibraryChanged,
   shrinkStoredCovers,
   upsertLibraryBook,
@@ -188,7 +189,7 @@ import {
   type Settings as AppSettings,
 } from './lib/settings'
 import { dueCards, readReviewCards, writeReviewCards } from './lib/review'
-import { applyTombstones, markDeleted, markRemoved, markRestored, readTombstones } from './lib/tombstones'
+import { markDeleted, markRemoved, markRestored, readTombstones } from './lib/tombstones'
 import { retrievedContext } from './lib/retrieval'
 import {
   indexDownloadedBook,
@@ -1028,9 +1029,8 @@ function App() {
         if (canceled) return
         if (merged.bundle) applyBundle(merged.bundle)
         // What changed here while the sync ran stays: the result is joined to what is kept now.
-        const keptBooks = applyTombstones('book', mergeById(readLibraryBooks(), merged.books), readTombstones())
-        setBooks((current) => (JSON.stringify(current) === JSON.stringify(keptBooks) ? current : keptBooks))
-        writeLibraryBooks(keptBooks)
+        const kept = readLibraryBooks()
+        setBooks((current) => (JSON.stringify(current) === JSON.stringify(kept) ? current : kept))
         takeCloudNotes(merged.notes)
         setPaths((current) =>
           JSON.stringify(current) === JSON.stringify(merged.paths)
@@ -2266,10 +2266,19 @@ function App() {
         const book = readLibraryBooks().find((each) => each.id === bookId)
         if (!book) continue
         try {
-          const bytes = await downloadById(connection, item)
-          await saveEpubFile(bookId, bytes)
-          void indexDownloadedBook(book, bytes)
-          upsertLibraryBook({ ...book, fileSize: item.size, updated: new Date().toISOString() })
+          // A book kept online only stays that way; only where its file is gets noted.
+          if ((await filesHere()).has(bookId)) {
+            const bytes = await downloadById(connection, item)
+            await saveEpubFile(bookId, bytes)
+            void indexDownloadedBook(book, bytes)
+          }
+          const now = readLibraryBooks().find((each) => each.id === bookId) ?? book
+          upsertLibraryBook({
+            ...now,
+            fileSize: item.size,
+            foundIn: { provider: connection.provider, id: item.id },
+            updated: new Date().toISOString(),
+          })
           known[path] = { bookId, size: item.size }
           saveFolderBooks(known)
           replaced += 1
@@ -3359,10 +3368,8 @@ function App() {
           state = await syncCloudState(fresh, state)
         }
       }
-      const keptBooks = applyTombstones('book', mergeById(readLibraryBooks(), state.books), readTombstones())
-      setBooks(keptBooks)
+      setBooks(readLibraryBooks())
       setPaths(state.paths as LearningPath[])
-      writeLibraryBooks(keptBooks)
       takeCloudNotes(state.notes)
       writePaths(state.paths as LearningPath[])
       if (state.bundle) applyBundle(state.bundle)

@@ -1,6 +1,7 @@
 import { profileDatabase, store, storeFor, type Store } from './profile'
 import { webLink } from './safeUrl'
-import { markDeleted, markRestored } from './tombstones'
+import { mergeById } from './merge'
+import { applyTombstones, markDeleted, markRestored, readTombstones } from './tombstones'
 // 'external': an e-book read in another app or store (Kindle, Kobo…); Noesis keeps its details and a link to it.
 export type BookFormat = 'epub' | 'pdf' | 'resource' | 'web' | 'external'
 
@@ -192,6 +193,19 @@ export function writeLibraryBooks(books: LibraryBook[]): void {
   writeToBrowserStorage(books)
 }
 
+/**
+ * Keeps what a sync brought, joined to the library as it is now: a page turned or a book added while the sync ran
+ * stays, and a book removed meanwhile stays removed. Returns the list kept.
+ */
+export function writeSyncedBooks(synced: LibraryBook[]): LibraryBook[] {
+  const marks = new Map(synced.map((book) => [book.id, book.cloudAt]))
+  const books = applyTombstones('book', mergeById(readLibraryBooks(), synced), readTombstones()).map((book) =>
+    marks.has(book.id) && book.cloudAt !== marks.get(book.id) ? { ...book, cloudAt: marks.get(book.id) } : book,
+  )
+  writeLibraryBooks(books)
+  return books
+}
+
 /** Resolves when everything written so far has reached IndexedDB. */
 export function libraryIdle(): Promise<void> {
   return saving
@@ -305,6 +319,56 @@ function openDatabase(profile?: string): Promise<IDBDatabase> {
   })
 }
 
+// ---------- Book files ----------
+
+const fileListeners = new Set<() => void>()
+let fileChannel: BroadcastChannel | null = null
+const hearFiles = () => {
+  if (fileChannel || typeof BroadcastChannel === 'undefined') return
+  fileChannel = new BroadcastChannel(`${profileDatabase(DB_NAME)}-files`)
+  fileChannel.onmessage = () => fileListeners.forEach((listener) => listener())
+}
+function filesChanged(): void {
+  fileListeners.forEach((listener) => listener())
+  fileChannel?.postMessage('changed')
+}
+/** Runs when a book's file arrives on this device or leaves it, here or in another tab. */
+export function onFilesChanged(listener: () => void): () => void {
+  hearFiles()
+  fileListeners.add(listener)
+  return () => fileListeners.delete(listener)
+}
+
+/** The books whose files are on this device, asked of the storage itself. */
+export async function filesHere(): Promise<Set<string>> {
+  const db = await openDatabase()
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(FILE_STORE, 'readonly').objectStore(FILE_STORE).getAllKeys()
+      request.onsuccess = () => resolve(new Set(request.result.map(String)))
+      request.onerror = () => reject(request.error ?? new Error('Could not read local book storage.'))
+    })
+  } finally {
+    db.close()
+  }
+}
+
+/** Takes only the file off this device. The text kept for search, and everything about the reading, stays. */
+export async function releaseBookFile(id: string): Promise<void> {
+  const db = await openDatabase()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(FILE_STORE, 'readwrite')
+      transaction.objectStore(FILE_STORE).delete(id)
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error ?? new Error('Could not free the space.'))
+    })
+  } finally {
+    db.close()
+  }
+  filesChanged()
+}
+
 export async function saveEpubFile(id: string, file: ArrayBuffer): Promise<void> {
   const db = await openDatabase()
   await new Promise<void>((resolve, reject) => {
@@ -312,8 +376,9 @@ export async function saveEpubFile(id: string, file: ArrayBuffer): Promise<void>
     transaction.objectStore(FILE_STORE).put(file, id)
     transaction.oncomplete = () => resolve()
     transaction.onerror = () => reject(transaction.error ?? new Error('Could not save the EPUB.'))
-  })
-  db.close()
+    transaction.onabort = () => reject(transaction.error ?? new Error('Could not save the EPUB.'))
+  }).finally(() => db.close())
+  filesChanged()
 }
 
 export async function loadEpubFile(id: string): Promise<ArrayBuffer | null> {
@@ -342,6 +407,7 @@ export async function deleteEpubFile(id: string): Promise<void> {
       transaction.onerror = () => resolve()
     })
     db.close()
+    filesChanged()
   } catch {
     // Metadata can still be removed when IndexedDB is unavailable.
   }

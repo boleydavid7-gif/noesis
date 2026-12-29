@@ -1,8 +1,9 @@
 import { ownsPage, store } from './profile'
 import { oneAtATime } from './device'
-import { cleanBooks, loadEpubFile, readLibraryBooks, writeLibraryBooks, type LibraryBook } from './library'
+import { cleanBooks, loadEpubFile, readLibraryBooks, writeSyncedBooks, type LibraryBook } from './library'
 import { cleanNotes, mergeNoteLists, type BrainNote } from './knowledge'
 import { mergeById } from './merge'
+import { moveFile } from './fileMoves'
 import {
   applyTombstones,
   mergeTombstones,
@@ -117,20 +118,15 @@ async function uploadLocalBooks(connection: CloudConnection, books: LibraryBook[
     if (uploaded.has(book.id)) continue
     const bytes = await loadEpubFile(book.id).catch(() => null)
     if (!bytes) continue
-    const contentType = book.format === 'pdf' ? 'application/pdf' : 'application/epub+zip'
-    await writeCloudFile(
-      connection,
-      `books/${book.id}.${extensionFor(book)}`,
-      new Blob([bytes], { type: contentType }),
-      contentType,
-    )
-    uploaded.add(book.id)
-    try {
-      store.setItem(uploadedKey(connection), JSON.stringify([...uploaded]))
-    } catch {
-      // Without the note, the book is simply sent again next time.
-    }
+    await moveFile(book.id, 'upload', () => uploadBook(connection, book, bytes))
   }
+}
+
+/** Sends one book's file to the cloud's Noesis folder. */
+export async function uploadBook(connection: CloudConnection, book: LibraryBook, bytes: ArrayBuffer): Promise<void> {
+  const contentType = book.format === 'pdf' ? 'application/pdf' : 'application/epub+zip'
+  await writeCloudFile(connection, cloudBookPath(book), new Blob([bytes], { type: contentType }), contentType)
+  markUploaded(connection, book.id)
 }
 
 const joinKey = (connection: CloudConnection) => `noesis:cloud-joined:${connection.provider}`
@@ -196,8 +192,7 @@ async function syncCloudStateHere(connection: CloudConnection, local: CloudSyncS
   }
   await writeCloudFile(connection, 'manifest.json', jsonBlob(manifest), 'application/json')
   await uploadLocalBooks(connection, merged.books)
-  writeLibraryBooks(merged.books)
-  return merged
+  return { ...merged, books: writeSyncedBooks(merged.books) }
 }
 
 /** syncCloudState, one tab or window at a time (Web Locks), so two never write the same records at once. */
