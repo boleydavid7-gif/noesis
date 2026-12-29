@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { normalizeSection, searchSettings, SETTINGS_SECTIONS } from '../settings/sections'
 import { DEFAULT_SETTINGS, rootAppearance, sanitizeSettings, updateSetting } from '../lib/settings'
 
 describe('settings', () => {
@@ -51,5 +52,18 @@ describe('settings', () => {
     expect(sanitizeSettings({ appearance: { accent: 'teal' } }).appearance.accent).toBe('tide')
     expect(sanitizeSettings({ appearance: { accent: 'rose' } }).appearance.accent).toBe('rose')
     expect(sanitizeSettings({ appearance: { accent: 'nope' } }).appearance.accent).toBe('gold')
+  })
+})
+
+describe('settings navigation', () => {
+  it('keeps every settings destination reachable without aliases or duplicates', () => {
+    expect(new Set(SETTINGS_SECTIONS.map((section) => section.id)).size).toBe(10)
+    for (const section of SETTINGS_SECTIONS) expect(normalizeSection(section.id)).toBe(section.id)
+  })
+  it('finds settings by multiple words and familiar terminology', () => {
+    expect(searchSettings('cloud storage').map((section) => section.id)).toContain('backup')
+    expect(searchSettings('sign in').map((section) => section.id)).toContain('account')
+    expect(searchSettings('review reminders').map((section) => section.id)).toContain('notifications')
+    expect(searchSettings('nonsense xyz')).toEqual([])
   })
 })

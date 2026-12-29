@@ -107,7 +107,7 @@ export function PasskeySignIn({ onSignedIn, onNotice }: { onSignedIn: () => void
   )
 }
 
-/** Signed in: this account's passkeys, Add a passkey, Remove. */
+/** Signed in: this account's passkeys, Add passkey, Remove. */
 export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }) {
   const ready = useServerPasskeys()
   const [rows, setRows] = useState<PasskeyRow[]>()
@@ -140,7 +140,7 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
       <h3 className="passkeys-heading">
         <KeyRound size={20} aria-hidden="true" /> Passkeys
       </h3>
-      <p className="passkeys-detail">Sign in with Face ID, a fingerprint or your device PIN.</p>
+      <p className="passkeys-detail">Sign in with your device’s face recognition, fingerprint or PIN.</p>
       {problem ? (
         <p className="passkeys-problem" role="status">
           {problem}
@@ -199,7 +199,7 @@ export function PasskeysPanel({ onNotice }: { onNotice: (text: string) => void }
               .finally(() => setBusy(false))
           }}
         >
-          {busy ? 'Adding…' : 'Add a passkey'}
+          {busy ? 'Adding…' : 'Add passkey'}
         </button>
       ) : null}
     </section>

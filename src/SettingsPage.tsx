@@ -5,7 +5,7 @@ import { LibraryChooser } from './PublicLibrary'
 import { clearCustomFont, customFontName, saveCustomFont } from './lib/customFont'
 import { canEmbedOnDevice } from './lib/embeddings'
 import { SCENES, IMAGE_PRESETS, readImages, saveImage, applySidebarImage, shrinkPicture } from './lib/images'
-import { SETTINGS_SECTIONS, normalizeSection, type SettingsSectionId } from './settings/sections'
+import { SETTINGS_SECTIONS, normalizeSection, searchSettings, type SettingsSectionId } from './settings/sections'
 import {
   ACCENTS,
   FONT_STACKS,
@@ -30,7 +30,7 @@ type Props = {
   account: ReactNode
   backup: ReactNode
   books: LibraryBook[]
-  learner: boolean
+  onClearLibrary: () => void
   dueCount: number
   signedInEmail?: string
   onClearLocal: () => void
@@ -44,13 +44,7 @@ export function SettingsPage(props: Props) {
   const { onSection, settings, onChange, onNotice } = props
   const section = normalizeSection(props.section)
   const [query, setQuery] = useState('')
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    if (!needle) return SETTINGS_SECTIONS
-    return SETTINGS_SECTIONS.filter((item) =>
-      `${item.title} ${item.subtitle} ${item.keywords}`.toLowerCase().includes(needle),
-    )
-  }, [query])
+  const visible = useMemo(() => searchSettings(query), [query])
   const set = <S extends keyof Settings, K extends keyof Settings[S]>(sectionKey: S, key: K, value: Settings[S][K]) =>
     onChange(updateSetting(settings, sectionKey, key, value))
   const active = SETTINGS_SECTIONS.find((item) => item.id === section) ?? SETTINGS_SECTIONS[0]
@@ -76,7 +70,7 @@ export function SettingsPage(props: Props) {
               key={item.id}
               type="button"
               className={item.id === active.id ? 'settings-menu-active' : ''}
-              onClick={() => onSection(item.id)}
+              onClick={() => { onSection(item.id); setQuery('') }}
               aria-current={item.id === active.id ? 'page' : undefined}
             >
               <item.icon size={20} />
@@ -91,32 +85,22 @@ export function SettingsPage(props: Props) {
             <active.icon size={26} />
             <div>
               <h2>{active.title}</h2>
+              <p>{active.subtitle}</p>
             </div>
           </header>
-          {section === 'account' ? (
-            <>
-              {props.account}
-              <h4 className="settings-subhead" id="settings-backup">
-                Backup and sync
-              </h4>
-              {props.backup}
-              <h4 className="settings-subhead">Privacy</h4>
-              <PrivacySection
-                email={props.signedInEmail}
-                onClearLocal={props.onClearLocal}
-                guestCopy={props.guestCopy}
-              />
-              <h4 className="settings-subhead">About</h4>
-              <AboutSection onIntro={props.onIntro} />
-            </>
+          {section === 'account' ? props.account : null}
+          {section === 'backup' ? props.backup : null}
+          {section === 'privacy' ? (
+            <PrivacySection email={props.signedInEmail} onClearLocal={props.onClearLocal} guestCopy={props.guestCopy} />
           ) : null}
-          {section === 'reading' ? <ReadingSection settings={settings} set={set} learner={props.learner} /> : null}
+          {section === 'about' ? <AboutSection onIntro={props.onIntro} /> : null}
+          {section === 'reading' ? <ReadingSection settings={settings} set={set} /> : null}
           {section === 'appearance' ? <AppearanceSection settings={settings} set={set} onChange={onChange} /> : null}
           {section === 'library' ? (
-            <>
-              <LibrarySection settings={settings} set={set} books={props.books} onNotice={onNotice} />
-              <NotificationsSection settings={settings} set={set} dueCount={props.dueCount} onNotice={onNotice} />
-            </>
+            <LibrarySection settings={settings} set={set} books={props.books} onNotice={onNotice} onClearLibrary={props.onClearLibrary} />
+          ) : null}
+          {section === 'notifications' ? (
+            <NotificationsSection settings={settings} set={set} dueCount={props.dueCount} onNotice={onNotice} />
           ) : null}
           {section === 'ai' ? <AiSection settings={settings} set={set} /> : null}
           {section === 'plus' ? <div className="settings-plus">{props.plus}</div> : null}
@@ -128,30 +112,26 @@ export function SettingsPage(props: Props) {
 
 type SetFn = <S extends keyof Settings, K extends keyof Settings[S]>(section: S, key: K, value: Settings[S][K]) => void
 
-function ReadingSection({ settings, set, learner }: { settings: Settings; set: SetFn; learner: boolean }) {
+function ReadingSection({ settings, set }: { settings: Settings; set: SetFn }) {
   const reading = settings.reading
   const [fontName, setFontName] = useState(() => customFontName())
   const [fontNote, setFontNote] = useState('')
   const colors = READER_COLORS[reading.theme]
   return (
     <>
-      <Group title="How you use Noesis">
-        <Row wide title="Mode" detail="Reading and learning adds rabbit holes and a study panel">
+      <Group title="Reading mode">
+        <Row wide title="App mode" detail="Reading and learning includes study tools and rabbit holes.">
           <Segmented
-            label="Mode"
-            value={learner ? 'learner' : 'reader'}
+            label="App mode"
+            value={settings.ui.mode}
             onChange={(value) => set('ui', 'mode', value)}
             options={[
+              { value: 'auto', label: 'Automatic' },
               { value: 'reader', label: 'Reading' },
               { value: 'learner', label: 'Reading and learning' },
             ]}
           />
         </Row>
-      </Group>
-      <Group title="Your public library">
-        <div className="library-settings">
-          <LibraryChooser />
-        </div>
       </Group>
       <Group title="Text">
         <Row wide title="Text size" detail={`${reading.fontSize}%`}>
@@ -165,24 +145,24 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
             aria-label="Text size"
           />
         </Row>
-        <Row wide title="Font">
+        <Row wide title="Font family">
           <Segmented
-            label="Font"
+            label="Font family"
             value={reading.font}
             onChange={(value) => set('reading', 'font', value)}
             options={[
-              { value: 'book', label: "Book's own" },
+              { value: 'book', label: 'Book default' },
               { value: 'serif', label: 'Serif' },
-              { value: 'sans', label: 'Sans' },
-              { value: 'easy', label: 'Easy-read' },
-              ...(fontName ? [{ value: 'custom' as const, label: 'Yours' }] : []),
+              { value: 'sans', label: 'Sans serif' },
+              { value: 'easy', label: 'Easy to read' },
+              ...(fontName ? [{ value: 'custom' as const, label: 'Custom' }] : []),
             ]}
           />
         </Row>
-        <Row title="Your own font" detail={fontNote || (fontName ? fontName : 'TTF, OTF or WOFF2')}>
+        <Row title="Custom font" detail={fontNote || (fontName ? fontName : 'TTF, OTF, WOFF or WOFF2')}>
           <div className="image-picker-options">
             <label className="image-option">
-              {fontName ? 'Change' : 'Add a font'}
+              {fontName ? 'Change' : 'Add font'}
               <input
                 type="file"
                 accept=".ttf,.otf,.woff,.woff2"
@@ -229,7 +209,7 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
           />
         </Row>
       </Group>
-      <Group title="Page">
+      <Group title="Page layout">
         <Row wide title="Page color">
           <Segmented
             label="Page color"
@@ -238,25 +218,13 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
             options={[
               { value: 'paper', label: 'Paper' },
               { value: 'sepia', label: 'Sepia' },
-              { value: 'night', label: 'Night' },
+              { value: 'night', label: 'Dark' },
               { value: 'contrast', label: 'High contrast' },
             ]}
           />
         </Row>
-        <Row wide title="Listening speed">
-          <Segmented
-            label="Listening speed"
-            value={String(reading.speechRate)}
-            onChange={(value) => set('reading', 'speechRate', Number(value))}
-            options={[
-              { value: '0.8', label: 'Slow' },
-              { value: '1', label: 'Normal' },
-              { value: '1.3', label: 'Fast' },
-            ]}
-          />
-        </Row>
         <details className="settings-more">
-          <summary>More page options</summary>
+          <summary>Advanced typography</summary>
           <Row wide title="Letter spacing">
             <Segmented
               label="Letter spacing"
@@ -266,27 +234,6 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
                 { value: 'normal', label: 'Normal' },
                 { value: 'wide', label: 'Wide' },
               ]}
-            />
-          </Row>
-          <Row title="Pause at the end of a chapter">
-            <Toggle
-              checked={reading.chapterEnd}
-              onChange={(value) => set('reading', 'chapterEnd', value)}
-              label="Pause at the end of a chapter"
-            />
-          </Row>
-          <Row title="Keep the screen on">
-            <Toggle
-              checked={reading.keepAwake}
-              onChange={(value) => set('reading', 'keepAwake', value)}
-              label="Keep the screen on"
-            />
-          </Row>
-          <Row title="Tap to turn pages">
-            <Toggle
-              checked={reading.tapZones}
-              onChange={(value) => set('reading', 'tapZones', value)}
-              label="Tap to turn pages"
             />
           </Row>
           <Row wide title="Page width">
@@ -301,23 +248,23 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
               ]}
             />
           </Row>
-          <Row wide title="Paragraphs">
+          <Row wide title="Paragraph style">
             <Segmented
-              label="Paragraphs"
+              label="Paragraph style"
               value={reading.paragraphs}
               onChange={(value) => set('reading', 'paragraphs', value)}
               options={[
-                { value: 'book', label: 'Book’s own' },
+                { value: 'book', label: 'Book default' },
                 { value: 'indent', label: 'Indented' },
                 { value: 'space', label: 'Spaced' },
               ]}
             />
           </Row>
-          <Row title="Justified text">
+          <Row title="Justify text">
             <Toggle
               checked={reading.justify}
               onChange={(value) => set('reading', 'justify', value)}
-              label="Justified text"
+              label="Justify text"
             />
           </Row>
           <Row title="Drop caps">
@@ -341,6 +288,43 @@ function ReadingSection({ settings, set, learner }: { settings: Settings; set: S
           We suffer more often in imagination than in reality.
         </div>
       </Group>
+      <Group title="Read aloud">
+        <Row wide title="Reading speed">
+          <Segmented
+            label="Reading speed"
+            value={String(reading.speechRate)}
+            onChange={(value) => set('reading', 'speechRate', Number(value))}
+            options={[
+              { value: '0.8', label: 'Slow' },
+              { value: '1', label: 'Normal' },
+              { value: '1.3', label: 'Fast' },
+            ]}
+          />
+        </Row>
+          <Row title="Pause at the end of a chapter">
+            <Toggle
+              checked={reading.chapterEnd}
+              onChange={(value) => set('reading', 'chapterEnd', value)}
+              label="Pause at the end of a chapter"
+            />
+          </Row>
+      </Group>
+      <Group title="Reader controls">
+          <Row title="Keep the screen on">
+            <Toggle
+              checked={reading.keepAwake}
+              onChange={(value) => set('reading', 'keepAwake', value)}
+              label="Keep the screen on"
+            />
+          </Row>
+          <Row title="Tap to turn pages">
+            <Toggle
+              checked={reading.tapZones}
+              onChange={(value) => set('reading', 'tapZones', value)}
+              label="Tap to turn pages"
+            />
+          </Row>
+      </Group>
     </>
   )
 }
@@ -349,8 +333,10 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
   const appearance = settings.appearance
   const scheme = appearanceScheme(settings)
   return (
-    <Group title="Look and feel">
+    <>
+    <Group title="Colors">
       <Row wide title="Accent color">
+        <div className="settings-color-options">
         <div className="swatches" role="radiogroup" aria-label="Accent color">
           {(Object.keys(ACCENTS) as AccentName[]).map((name) => (
             <button
@@ -366,14 +352,14 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
             />
           ))}
         </div>
-      </Row>
-      <Row wide title="Custom accent">
+          <span className="settings-color-caption">Custom color</span>
         <ColorSelector label="Custom accent" hue={appearance.ownHue} active={appearance.accent === 'own'}
           color={appearance.accent === 'own' ? scheme.lamp : `hsl(${appearance.ownHue} 55% 65%)`}
           onChange={(hue) => onChange(setCustomColor(settings, 'accent', hue))} />
+        </div>
       </Row>
-      <Row wide title="Color strength">
-        <div className="segmented" role="radiogroup" aria-label="Color strength">
+      <Row wide title="Accent color intensity">
+        <div className="segmented" role="radiogroup" aria-label="Accent color intensity">
           {(['subtle', 'medium', 'strong'] as const).map((level) => (
             <button
               key={level}
@@ -388,8 +374,9 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
           ))}
         </div>
       </Row>
-      <Row wide title="App color">
-        <div className="swatches" role="radiogroup" aria-label="App colors">
+      <Row wide title="Background color">
+        <div className="settings-color-options">
+        <div className="swatches" role="radiogroup" aria-label="Background colors">
           {(Object.keys(SURFACES) as SurfaceName[]).map((name) => (
             <button
               key={name}
@@ -404,22 +391,24 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
             />
           ))}
         </div>
-      </Row>
-      <Row wide title="Custom app color">
-        <ColorSelector label="Custom app color" hue={appearance.ownSurfaceHue} active={appearance.surface === 'own'}
+          <span className="settings-color-caption">Custom color</span>
+        <ColorSelector label="Custom background color" hue={appearance.ownSurfaceHue} active={appearance.surface === 'own'}
           color={appearance.surface === 'own' ? scheme.page : `hsl(${appearance.ownSurfaceHue} 25% 22%)`}
           onChange={(hue) => onChange(setCustomColor(settings, 'surface', hue))} />
+        </div>
       </Row>
-      <Row title="Sidebar picture">
+    </Group>
+    <Group title="Background">
+      <Row title="Show sidebar background">
         <Toggle
           checked={appearance.scenery}
           onChange={(value) => set('appearance', 'scenery', value)}
-          label="Show sidebar picture"
+          label="Show sidebar background"
         />
       </Row>
       {appearance.scenery ? <SidebarImagePicker /> : null}
-      <details className="settings-more">
-        <summary>More</summary>
+    </Group>
+    <Group title="Visual effects and layout">
         <Row title="Reduce motion">
           <Toggle
             checked={appearance.reduceMotion}
@@ -434,8 +423,8 @@ function AppearanceSection({ settings, set, onChange }: { settings: Settings; se
             label="Compact layout"
           />
         </Row>
-      </details>
     </Group>
+    </>
   )
 }
 
@@ -473,11 +462,11 @@ function SidebarImagePicker() {
     applySidebarImage()
   }
   return (
-    <Row wide title="Choose picture">
+    <Row wide title="Background image">
       <div className="image-picker sidebar-picture-picker">
         <div className="image-picker-options">
           <button type="button" className={!current ? 'image-option image-option-on' : 'image-option'} aria-pressed={!current} onClick={() => choose(null)}>
-            Original
+            Default
           </button>
           {SCENES.map((scene) => (
             <button
@@ -498,7 +487,7 @@ function SidebarImagePicker() {
           ))}
           <button type="button" className={current?.startsWith('data:') ? 'image-option image-option-on' : 'image-option'}
             aria-pressed={Boolean(current?.startsWith('data:'))}
-            onClick={() => input.current?.click()}>Upload</button>
+            onClick={() => input.current?.click()}>Browse</button>
           <input ref={input} type="file" accept="image/*" hidden onChange={(event) => {
             const file = event.target.files?.[0]
             event.target.value = ''
@@ -516,11 +505,13 @@ function LibrarySection({
   set,
   books,
   onNotice,
+  onClearLibrary,
 }: {
   settings: Settings
   set: SetFn
   books: LibraryBook[]
   onNotice: (message: string) => void
+  onClearLibrary: () => void
 }) {
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -555,10 +546,10 @@ function LibrarySection({
 
   return (
     <>
-      <Group title="Library">
-        <Row wide title="Sort library by">
+      <Group title="Library preferences">
+        <Row wide title="Default sort order">
           <Segmented
-            label="Default sort"
+            label="Default sort order"
             value={settings.library.defaultSort}
             onChange={(value) => set('library', 'defaultSort', value)}
             options={[
@@ -568,14 +559,9 @@ function LibrarySection({
             ]}
           />
         </Row>
-        <Row title="Search inside books">
-          <Toggle
-            checked={settings.library.indexText}
-            onChange={(value) => set('library', 'indexText', value)}
-            label="Index book text"
-          />
-        </Row>
-        <Row title="Daily highlights">
+    </Group>
+    <Group title="Reading goals and highlights">
+        <Row title="Show daily highlights">
           <Toggle
             checked={settings.library.resurface}
             onChange={(value) => set('library', 'resurface', value)}
@@ -583,9 +569,9 @@ function LibrarySection({
           />
         </Row>
         {settings.library.resurface ? (
-          <Row title="Highlights a day">
+          <Row title="Highlights per day">
             <Segmented
-              label="Highlights a day"
+              label="Highlights per day"
               value={String(settings.library.dailyCount)}
               onChange={(value) => set('library', 'dailyCount', Number(value))}
               options={[
@@ -604,7 +590,7 @@ function LibrarySection({
           />
         </Row>
         {settings.library.goal.enabled ? (
-          <Row wide title="Books to finish">
+          <Row wide title="Book target">
             <span className="setting-goal">
               <input
                 type="number"
@@ -617,41 +603,42 @@ function LibrarySection({
                     target: Math.max(1, Math.min(365, Number(event.target.value) || 1)),
                   })
                 }
-                aria-label="Books to finish"
+                aria-label="Book target"
               />
               <Segmented
                 label="Goal period"
                 value={settings.library.goal.period}
                 onChange={(value) => set('library', 'goal', { ...settings.library.goal, period: value })}
                 options={[
-                  { value: 'month', label: 'a month' },
-                  { value: 'year', label: 'a year' },
+                  { value: 'month', label: 'Per month' },
+                  { value: 'year', label: 'Per year' },
                 ]}
               />
             </span>
           </Row>
         ) : null}
-        <Row title="Confirm before removing a book">
+      </Group>
+      <Group title="Library management">
+        <Row title="Confirm before removing books">
           <Toggle
             checked={settings.library.confirmDelete}
             onChange={(value) => set('library', 'confirmDelete', value)}
-            label="Confirm before removing a book"
+            label="Confirm before removing books"
           />
         </Row>
-      </Group>
-      <Group title="On this device">
-        <Row
-          title="Storage used"
-          detail={
-            usage
-              ? `${formatBytes(usage.used)}${usage.quota ? ` of ${formatBytes(usage.quota)} available` : ''} · books: ${formatBytes(bookBytes)}`
-              : `Books: ${formatBytes(bookBytes)}`
-          }
-        >
-          <span className="setting-pill">
-            {books.length} {books.length === 1 ? 'book' : 'books'}
-          </span>
+        <Row title="Remove all books" detail="Removes books from your library across synced devices. Notes are kept.">
+          <button className="secondary-button setting-danger" onClick={onClearLibrary} disabled={!books.length}>Remove</button>
         </Row>
+      </Group>
+      <Group title="Search indexing">
+        <Row title="Index book text">
+          <Toggle
+            checked={settings.library.indexText}
+            onChange={(value) => set('library', 'indexText', value)}
+            label="Index book text"
+          />
+        </Row>
+
         <Row title="Rebuild search index">
           <button
             className="secondary-button"
@@ -662,6 +649,21 @@ function LibrarySection({
           </button>
         </Row>
       </Group>
+      <Group title="Storage">
+        <Row
+          title="Device storage usage"
+          detail={
+            usage
+              ? `${formatBytes(usage.used)}${usage.quota ? ` of ${formatBytes(usage.quota)} available` : ''} · books: ${formatBytes(bookBytes)}`
+              : `Books: ${formatBytes(bookBytes)}`
+          }
+        >
+          <span className="setting-pill">
+            {books.length} {books.length === 1 ? 'book' : 'books'}
+          </span>
+        </Row>
+      </Group>
+      <Group title="Public library"><div className="library-settings"><LibraryChooser /></div></Group>
     </>
   )
 }
@@ -685,14 +687,14 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
   const ai = settings.ai
   return (
     <>
-      <Group title="Noema">
+      <Group title="General">
         <Row
-          title="Status"
+          title="Service status"
           detail={
             status === 'checking'
               ? 'Checking…'
               : status === 'ready'
-                ? 'Noema is connected.'
+                ? undefined
                 : status === 'missing'
                   ? 'Noema is not configured on this server yet.'
                   : 'Could not reach the server.'
@@ -703,14 +705,14 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
           </span>
         </Row>
         <Row
-          title="Noema"
-          detail="When you ask, your question is sent through Noesis to Google’s Gemini. When off, nothing is."
+          title="Enable Noema"
+          detail="Questions are sent to Google Gemini through Noesis when Noema is enabled."
         >
           <Toggle checked={ai.enabled} onChange={(value) => set('ai', 'enabled', value)} label="Enable Noema" />
         </Row>
-        <Row wide title="Answer length">
+        <Row wide title="Response length">
           <Segmented
-            label="Answer length"
+            label="Response length"
             value={ai.length}
             onChange={(value) => set('ai', 'length', value)}
             options={[
@@ -720,36 +722,32 @@ function AiSection({ settings, set }: { settings: Settings; set: SetFn }) {
             ]}
           />
         </Row>
+        <Row title="Avoid spoilers">
+          <Toggle checked={ai.avoidSpoilers} onChange={(value) => set('ai', 'avoidSpoilers', value)} label="Avoid spoilers" />
+        </Row>
       </Group>
-      <Group title="What Noema can see">
+      <Group title="Data permissions">
         <Row
-          title="Text from my books"
-          detail="The page you are on, what you select and related passages. When off, only the title, author, description and your place are sent."
+          title="Share book text"
+          detail="Includes the current page, selected text and related passages. When disabled, only book details and reading position are shared."
         >
           <Toggle
             checked={ai.useReadingText}
             onChange={(value) => set('ai', 'useReadingText', value)}
-            label="Share text from my books"
+            label="Share book text"
           />
         </Row>
         {canEmbedOnDevice() ? (
-          <Row title="Find related passages" detail="Finds relevant text, even without matching words. Runs on this device after a one-time 25 MB download.">
+          <Row title="Find related passages on device" detail="Finds relevant text, even without matching words. Runs on this device after a one-time 25 MB download.">
             <Toggle
               checked={ai.onDevice}
               onChange={(value) => set('ai', 'onDevice', value)}
-              label="Find related passages"
+              label="Find related passages on device"
             />
           </Row>
         ) : null}
-        <Row title="Avoid spoilers">
-          <Toggle
-            checked={ai.avoidSpoilers}
-            onChange={(value) => set('ai', 'avoidSpoilers', value)}
-            label="Avoid spoilers"
-          />
-        </Row>
-        <Row title="My notes" detail="Up to 30 recent notes go with each question.">
-          <Toggle checked={ai.useNotes} onChange={(value) => set('ai', 'useNotes', value)} label="Share my notes" />
+        <Row title="Share notes" detail="Includes up to 30 recent notes with each question.">
+          <Toggle checked={ai.useNotes} onChange={(value) => set('ai', 'useNotes', value)} label="Share notes" />
         </Row>
       </Group>
     </>
@@ -794,7 +792,7 @@ function NotificationsSection({
             ? 'Not supported in this browser.'
             : permission === 'denied'
               ? 'Blocked in browser settings.'
-              : 'Once a day at most.'
+              : 'At most once per day.'
         }
       >
         <Toggle
@@ -804,10 +802,10 @@ function NotificationsSection({
           disabled={!supported}
         />
       </Row>
-      <Row title="Cards due now">
+      <Row title="Review cards due">
         <span className="setting-pill">{dueCount}</span>
       </Row>
-      <Row title="Send a test notification">
+      <Row title="Test notification">
         <button
           className="secondary-button"
           disabled={!supported || permission !== 'granted'}
@@ -833,30 +831,22 @@ function PrivacySection({
 }) {
   return (
     <>
-      <Group title="Where things are kept">
-        <Row title="On this device" detail="Books, notes and settings, kept apart for each account. Not encrypted by Noesis; your device’s own encryption applies." />
+      <Group title="Data storage">
+        <Row title="On this device" detail="Books, notes and settings are separated by account. Noesis does not encrypt local data; device encryption may apply." />
         <Row
-          title="Your Noesis account"
+          title="Account storage"
           detail={
             email
-              ? 'Library list, notes, highlights, rabbit holes, cards and settings. Private to your account, encrypted in transit, and not end-to-end encrypted. Book files are not kept here.'
-              : 'Nothing. You are not signed in.'
+              ? 'Library list, notes, highlights, rabbit holes, cards and settings. Private to your account, encrypted in transit, and not end-to-end encrypted. New book files are not uploaded here; older files may remain until moved.'
+              : 'Not signed in.'
           }
         />
         <Row
-          title="Your cloud storage"
-          detail="If you connect one: book files and a copy of your library and notes, in a Noesis folder. Encrypted in transit, readable by you and your provider."
+          title="Cloud storage"
+          detail="Connected providers store book files and library data. Encrypted in transit, readable by you and your provider."
         />
-        <Row
-          title="Encrypted backup"
-          detail="The one copy only your passphrase opens."
-        >
-          <button className="secondary-button" onClick={() => document.getElementById('settings-backup')?.scrollIntoView({ block: 'start' })}>
-            Back up
-          </button>
-        </Row>
       </Group>
-      <Group title="Your data">
+      <Group title="Policies">
         <Row title="Privacy policy">
           <a className="secondary-button" href="/privacy" target="_blank" rel="noreferrer">
             Open
@@ -864,24 +854,18 @@ function PrivacySection({
         </Row>
         <Row title="Terms of service">
           <a className="secondary-button" href="/terms" target="_blank" rel="noreferrer">
-            Read terms
+            Open
           </a>
         </Row>
       </Group>
-      <Group title="Remove data">
+      <Group title="Local data">
         <Row title="Delete data on this device" detail={email ? 'What is synced to your account or cloud storage is kept.' : 'There is no other copy unless you exported one.'}>
           <button className="secondary-button setting-danger" onClick={onClearLocal}>
             Delete
           </button>
         </Row>
         {guestCopy}
-        {email ? (
-          <Row title="Delete my account">
-            <button className="secondary-button setting-danger" onClick={() => document.getElementById('settings-security')?.scrollIntoView({ block: 'center' })}>
-              Open
-            </button>
-          </Row>
-        ) : null}
+
       </Group>
     </>
   )
@@ -909,19 +893,19 @@ function AboutSection({ onIntro }: { onIntro?: () => void }) {
         <span className="setting-pill">{__APP_VERSION__}</span>
       </Row>
       {onIntro ? (
-        <Row title="Introduction">
+        <Row title="Getting started">
           <button className="secondary-button" onClick={onIntro}>
             Show
           </button>
         </Row>
       ) : null}
-      <Row title="Made by" detail="Proairetos">
+      <Row title="Publisher" detail="Proairetos">
         <a className="secondary-button" href="mailto:boleydavid7@gmail.com">
           Contact
         </a>
       </Row>
       {credits.length > 0 ? (
-        <Row wide title="Sounds">
+        <Row wide title="Audio credits">
           <span className="setting-links setting-credits">
             {credits.map((credit) => (
               <a key={credit.name} href={credit.url} target="_blank" rel="noreferrer">
@@ -931,16 +915,6 @@ function AboutSection({ onIntro }: { onIntro?: () => void }) {
           </span>
         </Row>
       ) : null}
-      <Row title="Legal">
-        <span className="setting-links">
-          <a href="/privacy" target="_blank" rel="noreferrer">
-            Privacy
-          </a>
-          <a href="/terms" target="_blank" rel="noreferrer">
-            Terms
-          </a>
-        </span>
-      </Row>
     </Group>
   )
 }

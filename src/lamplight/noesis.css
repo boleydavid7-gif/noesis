@@ -2320,3 +2320,20 @@
 @media (max-width: 360px) {
   :root .storage-settings .storage-provider-actions { flex-direction: column; align-items: flex-end; gap: 2px; }
 }
+
+/* Settings: related choices share one row, with a consistent compact hierarchy. */
+:root .settings-color-options { display: grid; gap: 10px; width: 100%; min-width: 0; }
+:root .settings-color-options .swatches { flex-wrap: wrap; }
+:root .settings-color-caption { font-size: 12px; color: var(--ll-ink-2); }
+:root .settings-panel-head p { color: var(--ll-ink-2); font-size: 13px; }
+:root .settings-menu button > svg { flex-shrink: 0; }
+@media (max-width: 860px) {
+  :root .settings-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .settings-menu button { gap: 8px; padding-inline: 8px; }
+  :root .settings-menu button strong { font-size: 13px; }
+  :root .settings-panel .setting-row:not(.setting-row-wide) { flex-direction: row; align-items: center; }
+  :root .settings-panel .setting-row:not(.setting-row-wide) .setting-label { min-width: 0; flex: 1; }
+  :root .settings-panel .setting-row:not(.setting-row-wide) .setting-control { flex-shrink: 0; max-width: 55%; justify-content: flex-end; }
+  :root .settings-panel .setting-row-wide .setting-control { width: 100%; max-width: 100%; }
+}
+:root .settings-panel .storage-settings .setting-control { max-width: none; }

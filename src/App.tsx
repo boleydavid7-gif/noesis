@@ -2399,7 +2399,7 @@ function App() {
     if (
       signOutClear &&
       !window.confirm(
-        'Remove this account’s books and notes from this device? Anything not synced or exported is lost.',
+        'Remove local books and notes when signing out? Anything not synced or exported is lost.',
       )
     )
       return
@@ -3356,6 +3356,11 @@ function App() {
             <p className="sync-status-detail">{detail}</p>
           </section>
         )}
+        <Group title="Sync preferences">
+          <Row title="Automatic sync">
+            <Toggle checked={settings.backup.autoSync} onChange={(value) => updateSettings({ ...settings, backup: { ...settings.backup, autoSync: value } })} label="Automatic sync" />
+          </Row>
+        </Group>
         {storageGroup()}
         <Group title="Library folder" icon={<FolderOpen size={18} />}>
           {pickingFolder ? (
@@ -3388,7 +3393,7 @@ function App() {
                   onClick={() => void lookAtFolder()}
                   disabled={folderBusy || !online}
                 >
-                  <RotateCcw size={14} /> {folderBusy ? 'Looking…' : 'Look now'}
+                  <RotateCcw size={14} /> {folderBusy ? 'Scanning…' : 'Scan now'}
                 </button>
               </Row>
               <div className="setting-actions">
@@ -3401,7 +3406,7 @@ function App() {
                   const target = here.includes(libraryFolder.provider) ? libraryFolder.provider : here[0]
                   return target ? (
                     <button className="text-button" onClick={() => setPickingFolder(target)}>
-                      Choose another folder
+                      Change folder
                     </button>
                   ) : null
                 })()}
@@ -3414,7 +3419,7 @@ function App() {
                     setFolderSaid('')
                   }}
                 >
-                  Stop using it
+                  Remove folder
                 </button>
               </div>
             </>
@@ -3426,7 +3431,7 @@ function App() {
                   <Row
                     key={connection.provider}
                     title={`A folder in ${cloudLabel(connection.provider)}`}
-                    detail={`${cloudLabel(connection.provider)} will ask to let Noesis read all your files there. Noesis changes only its own folder.`}
+                    detail={`${cloudLabel(connection.provider)} requires read access to your files. Write access remains limited to the Noesis folder.`}
                   >
                     <button className="secondary-button" onClick={() => void connectCloud(connection.provider, true)}>
                       Allow
@@ -3445,20 +3450,8 @@ function App() {
             </>
           )}
         </Group>
-        <Group title="Backup options" icon={<RotateCcw size={18} />}>
-          <Row title="Automatic sync">
-            <Toggle
-              checked={settings.backup.autoSync}
-              onChange={(value) => updateSettings({ ...settings, backup: { ...settings.backup, autoSync: value } })}
-              label="Automatic sync"
-            />
-          </Row>
+        <Group title="Local backups" icon={<RotateCcw size={18} />}>
           <BackupRows data={backupData} onRestore={restorePayload} onNotice={showNotice} />
-          <Row title="Clear the library" detail="Notes are kept.">
-            <button className="secondary-button setting-danger" onClick={clearLibrary} disabled={!books.length}>
-              Clear
-            </button>
-          </Row>
         </Group>
       </>
     )
@@ -3466,7 +3459,7 @@ function App() {
   function storageGroup() {
     const signedIn = Boolean(authUser && !isAnonymousUser(authUser))
     return (
-      <Group title="Your storage" icon={<Cloud size={18} />} className="storage-settings">
+      <Group title="Cloud storage" icon={<Cloud size={18} />} className="storage-settings">
         {cloudProviders.map((provider) => {
           const connection = signedIn
             ? cloudConnectionForUser(
@@ -3590,9 +3583,9 @@ function App() {
         ) : null}
         <p className="auth-footnote">
           {authMode === 'sign-in' && books.length + notes.length + paths.length > 0
-            ? 'What is on this device stays here. You choose whether to add it to your account.'
+            ? 'You can choose whether to add existing local data to your account.'
             : authMode === 'sign-up'
-              ? 'New passwords are checked against known leaks. Only part of a scrambled code is sent, never the password.'
+              ? 'New passwords are checked against known data breaches without sending the password.'
               : ''}
         </p>
       </form>
@@ -3604,7 +3597,7 @@ function App() {
       <>
         <section className="profile-settings panel-card">
           <div>
-            <h3>Your name</h3>
+            <h3>Profile</h3>
           </div>
           <form className="profile-name-form" onSubmit={saveFirstName}>
             <label>
@@ -3616,7 +3609,7 @@ function App() {
               />
             </label>
             <button className="primary-button" type="submit">
-              Save name
+              Save
             </button>
           </form>
         </section>
@@ -3640,7 +3633,7 @@ function App() {
                   checked={signOutClear}
                   onChange={(event) => setSignOutClear(event.target.checked)}
                 />
-                Remove this account’s books and notes from this device
+                Remove local books and notes when signing out
               </label>
             </div>
           </section>
@@ -3784,7 +3777,7 @@ function App() {
         account={accountSection()}
         backup={backupSection()}
         books={books}
-        learner={learner}
+        onClearLibrary={clearLibrary}
         dueCount={dueCount}
         signedInEmail={authUser && !isAnonymousUser(authUser) ? (authUser.email ?? undefined) : undefined}
         guestCopy={<GuestCopyRow onNotice={showNotice} />}

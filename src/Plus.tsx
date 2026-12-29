@@ -29,7 +29,7 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
                 : plus.plan === 'month'
                   ? 'Monthly'
                   : ''}
-            {plus.status === 'trialing' ? ' · Free week' : ''}
+            {plus.status === 'trialing' ? ' · Free trial' : ''}
           </span>
         </div>
         {plus.renews ? (
@@ -74,7 +74,7 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
           name="Yearly"
           price={status.prices.year}
           per="year"
-          note={`${perMonth(status.prices.year)} a month`}
+          note={`${perMonth(status.prices.year)} per month`}
         />
         <PlanChoice
           on={plan === 'month'}
@@ -88,8 +88,8 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
         <li>
           <Check size={17} aria-hidden="true" />
           <span>
-            <strong>Noema, {status.included} questions a month</strong>
-            <span>Free: {status.free} a month</span>
+            <strong>Noema, {status.included} questions per month</strong>
+            <span>Free: {status.free} per month</span>
           </span>
         </li>
         <li>
@@ -107,10 +107,10 @@ export function PlusPanel({ onSignIn, onNotice }: { onSignIn: () => void; onNoti
       </ul>
       {use ? <Usage used={use.used} limit={use.limit} resets={use.resets} /> : null}
       <button type="button" className="primary-button plus-button" disabled={busy} onClick={() => void start()}>
-        {status.signedIn ? 'Subscribe' : 'Create an account to subscribe'}
+        {status.signedIn ? 'Subscribe' : 'Create account to subscribe'}
       </button>
       <p className="plus-fine">
-        The first {status.trialDays} days are free, then {price} a {plan}. Cancel in Settings.
+        The first {status.trialDays} days are free, then {price} per {plan}. Manage or cancel in Settings.
       </p>
     </div>
   )
@@ -148,8 +148,8 @@ export function Usage({ used, limit, resets }: { used: number; limit: number; re
   return (
     <div className="plus-usage">
       <span>
-        {left} of {limit} Noema questions left this month
-        {left === 0 ? ` · more from ${shortDate(resets)}` : ''}
+        {left} of {limit} Noema questions remaining this month
+        {left === 0 ? ` · Resets ${shortDate(resets)}` : ''}
       </span>
       <span className="plus-meter" aria-hidden="true">
         <span style={{ width: `${Math.min(100, (used / Math.max(1, limit)) * 100)}%` }} />

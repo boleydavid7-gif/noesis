@@ -72,7 +72,7 @@ export function BackupRows(props: {
   return (
     <>
       <Row
-        title="Export a backup"
+        title="Create backup"
         detail="Your library, notes and the book files on this device. The ZIP is not encrypted."
       >
         <button className="secondary-button" disabled={busy} onClick={() => void exportNow()}>
@@ -94,7 +94,7 @@ export function BackupRows(props: {
           onSubmit={(event) => {
             event.preventDefault()
             if (passphrase.length < PASSPHRASE_MIN) props.onNotice(`Use at least ${PASSPHRASE_MIN} characters.`)
-            else if (passphrase !== again) props.onNotice('The two passphrases are different.')
+            else if (passphrase !== again) props.onNotice('Passphrases do not match.')
             else void exportNow(passphrase)
           }}
         >
@@ -109,7 +109,7 @@ export function BackupRows(props: {
             />
           </label>
           <label>
-            Passphrase again
+            Confirm passphrase
             <input
               type="password"
               autoComplete="new-password"
@@ -118,18 +118,18 @@ export function BackupRows(props: {
             />
           </label>
           <button className="primary-button" type="submit" disabled={busy}>
-            {busy ? 'Encrypting…' : 'Export encrypted'}
+            {busy ? 'Encrypting…' : 'Save encrypted backup'}
           </button>
         </form>
       ) : null}
-      <Row title="Restore a backup" detail="Adds to your library. Nothing is removed.">
+      <Row title="Restore backup" detail="Adds to your library. Nothing is removed.">
         <button className="secondary-button" disabled={busy} onClick={() => input.current?.click()}>
           <Upload size={15} /> Restore
         </button>
       </Row>
       <input
         ref={input}
-        aria-label="Restore a backup"
+        aria-label="Restore backup"
         tabIndex={-1}
         className="visually-hidden"
         type="file"
@@ -249,8 +249,8 @@ export function AccountSafety(props: { email?: string; plus: boolean; onDeleted:
   }
   return (
     <div id="settings-security">
-      <Group title="Security">
-        <Row title="Other devices" detail="Each is signed out within the hour.">
+      <Group title="Account security">
+        <Row title="Sign out of other devices" detail="Other sessions may remain active for up to an hour.">
           <button
             className="secondary-button"
             onClick={() =>
@@ -263,7 +263,7 @@ export function AccountSafety(props: { email?: string; plus: boolean; onDeleted:
             Sign out
           </button>
         </Row>
-        <Row title="Delete my account">
+        <Row title="Delete account">
           <button
             className="secondary-button setting-danger"
             aria-expanded={deleting}
@@ -289,7 +289,7 @@ export function AccountSafety(props: { email?: string; plus: boolean; onDeleted:
               />
             </label>
             <button className="secondary-button setting-danger" type="submit" disabled={busy}>
-              {busy ? 'Deleting…' : 'Delete my account'}
+              {busy ? 'Deleting…' : 'Delete account'}
             </button>
           </form>
         ) : null}
@@ -303,7 +303,7 @@ export function GuestCopyRow({ onNotice }: { onNotice: Notice }) {
   const [here, setHere] = useState(hasGuestCopy)
   if (!here) return null
   return (
-    <Row title="Online copy of my notes" detail="Kept by an earlier version. All of them are on this device now.">
+    <Row title="Legacy online notes" detail="Kept by an earlier version. All of them are on this device now.">
       <button
         className="secondary-button setting-danger"
         onClick={() =>
