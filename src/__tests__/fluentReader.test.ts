@@ -50,8 +50,16 @@ describe('shared settings layout', () => {
     expect(controls).toContain('setting-row-wide')
     expect(shell).toContain('@container (max-width: 540px)')
     expect(shell).toContain('.settings-panel .setting-row-wide')
-    expect(settings).toContain('<Row wide title="Custom app color">')
+    expect(settings).toContain('<Row wide title="Accent color">')
     expect(settings).toContain('<Row title="Privacy policy">')
     expect(app).toContain('<Row title="Automatic sync">')
+  })
+
+  it('says in Settings when a connected cloud lets Noesis read every file, and that accounts hold no book files', () => {
+    const settings = readFileSync(resolve(process.cwd(), 'src/SettingsPage.tsx'), 'utf8')
+    const privacy = readFileSync(resolve(process.cwd(), 'public/privacy.html'), 'utf8')
+    expect(app).toMatch(/connection\.readsFolders\s*\?\s*'Can read all your files\./)
+    expect(settings).toContain('Book files are not kept here.')
+    expect(privacy).toContain('<strong>Not</strong> your book files.')
   })
 })

@@ -3474,7 +3474,18 @@ function App() {
               ? ''
               : !usable
                 ? 'Reconnect required'
-                : <span className="storage-connected"><CheckCircle2 size={13} aria-hidden="true" /> Connected</span>
+                : (
+                    <>
+                      <span className="storage-connected">
+                        <CheckCircle2 size={13} aria-hidden="true" /> Connected
+                      </span>
+                      <span className="storage-access">
+                        {provider.id !== 'dropbox' && connection.readsFolders
+                          ? 'Can read all your files. Changes only the Noesis folder.'
+                          : 'Can access only the Noesis folder.'}
+                      </span>
+                    </>
+                  )
           return (
             <Row key={provider.id} title={provider.label} detail={detail}>
               {connection && usable ? (

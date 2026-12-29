@@ -837,7 +837,7 @@ function PrivacySection({
           title="Account storage"
           detail={
             email
-              ? 'Library list, notes, highlights, rabbit holes, cards and settings. Private to your account, encrypted in transit, and not end-to-end encrypted. New book files are not uploaded here; older files may remain until moved.'
+              ? 'Library list, notes, highlights, rabbit holes, cards and settings. Private to your account, encrypted in transit, and not end-to-end encrypted. Book files are not kept here.'
               : 'Not signed in.'
           }
         />
