@@ -1509,6 +1509,23 @@
   margin: 0;
 }
 
+/* ---------- Panels that slide in or open over the page: the dialog's own surface ---------- */
+:root {
+  --nx-sheen: linear-gradient(transparent, transparent);
+}
+:root .brain-panel-head h2 {
+  font: var(--ll-type-title);
+  letter-spacing: 0;
+}
+/* A gallery goes under its name; other choices leave the name room to be read. */
+:root .fluent-reader-shell .settings-panel .setting-row-wide:has(.image-picker) {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root .fluent-reader-shell .settings-panel .setting-row-wide:has(.image-picker) .setting-control {
+  justify-self: stretch;
+  justify-content: flex-start;
+}
+
 /* ---------- Pages: flat surfaces, one corner, the sans for headings ---------- */
 :root:root .fluent-reader-shell .account-top-button {
   border-radius: 50%;
@@ -1740,9 +1757,14 @@
 :root.reduce-motion .bk-file svg {
   animation: none;
 }
+/* The system's own setting does what "Reduce motion" in Settings does (App.css). */
 @media (prefers-reduced-motion: reduce) {
-  :root .bk-file svg {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 @media (forced-colors: active) {
