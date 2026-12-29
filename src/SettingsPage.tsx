@@ -900,7 +900,7 @@ function AboutSection({ onIntro }: { onIntro?: () => void }) {
         </Row>
       ) : null}
       <Row title="Publisher" detail="Proairetos">
-        <a className="secondary-button" href="mailto:boleydavid7@gmail.com">
+        <a className="secondary-button" href="mailto:proairetosapp@gmail.com">
           Contact
         </a>
       </Row>
