@@ -1,0 +1,5 @@
+/*
+ * The app's shared surfaces, for Noesis Notes. Imported through this file, not from main.tsx: a stylesheet that both
+ * pages import is moved by the build into a common file that loads first, and workspace.css has to come last.
+ */
+@import '../workspace.css';

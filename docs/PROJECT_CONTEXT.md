@@ -310,7 +310,8 @@ and a Wrangler dry run. The live health endpoint is
   (`@supports (-webkit-touch-callout: none)` in `noesis.css`), since Safari zooms the page into smaller ones and the
   page then runs off the screen. On phones the Library's sort and Add books share a row and Search inside books sits
   under its field.
-- Shared surfaces (Dec 29; `workspace.css`, loaded last): one dialog (`lib/ask.ts` + `Dialog.tsx`; never
+- Shared surfaces (Dec 29; `workspace.css`, loaded last; Notes imports it through `notes/shared.css`, or the build would
+  move it ahead of the rest, on the live site only): one dialog (`lib/ask.ts` + `Dialog.tsx`; never
   `window.confirm`), one menu (`Menu.tsx`: a flyout, or a sheet from the bottom at 640px and below), one progress line
   (`.nx-progress`), one list row (`TaskRow` in `Home.tsx`), one book tile and book menu (`Books.tsx`). Controls take
   `--nx-control-radius`. When a class goes from the TSX its rules go from the CSS; 900 unused rules were removed.
