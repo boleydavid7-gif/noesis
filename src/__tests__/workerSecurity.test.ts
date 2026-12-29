@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker from '../worker'
 import { deleteAccount, sendReviewReminders } from '../workerAccount'
 import { handlePlus } from '../workerPlus'
-import { bookType, hmacHex, pictureType, readCapped, sameSecret } from '../workerSafe'
+import { addressKey, bookType, callerPlace, hmacHex, pictureType, readCapped, sameSecret } from '../workerSafe'
 import { publicAddress, webLink } from '../lib/safeUrl'
 import { toBase64Url } from '../lib/webauthn'
 
@@ -187,6 +187,45 @@ describe('who may call', () => {
   it("uses Cloudflare's limiter when it is there", async () => {
     const limit = vi.fn(async () => ({ success: false }))
     expect((await call('/api/config', {}, { API_LIMIT: { limit } })).status).toBe(429)
+  })
+
+  it('counts an IPv6 connection once, however many addresses it uses', async () => {
+    const from = (address?: string) =>
+      new Request('https://noesis.test/', address ? { headers: { 'cf-connecting-ip': address } } : {})
+    const same = ['2001:db8:0:1::1', '2001:DB8:0:1:ffff:1:2:3', '2001:0db8:0000:0001:0:0:0:9', '2001:db8:0:1::']
+    expect(new Set(same.map((address) => callerPlace(from(address)))).size).toBe(1)
+    expect(new Set(await Promise.all(same.map((address) => addressKey(from(address), env)))).size).toBe(1)
+    // Zeros left out before the fourth group, too.
+    expect(callerPlace(from('2001:db8::1'))).toBe(callerPlace(from('2001:db8::2')))
+    expect(callerPlace(from('::1'))).toBe('0:0:0:0::/64')
+    // Neighbors, and IPv4, stay apart.
+    expect(callerPlace(from('2001:db8:0:2::1'))).not.toBe(callerPlace(from(same[0])))
+    expect(callerPlace(from('::ffff:203.0.113.7'))).toBe('203.0.113.7')
+    expect(callerPlace(from('203.0.113.8'))).toBe('203.0.113.8')
+    expect(callerPlace(from())).toBe('unknown')
+
+    // Both of the Worker's own counters use it: Cloudflare's, and the one kept in the isolate.
+    const keys: string[] = []
+    const limit = async ({ key }: { key: string }) => (keys.push(key), { success: true })
+    const statuses: number[] = []
+    for (let n = 1; n <= 31; n += 1)
+      statuses.push(
+        (
+          await call(
+            '/api/passkey/begin',
+            {
+              method: 'POST',
+              body: '{}',
+              headers: { 'content-type': 'application/json', 'cf-connecting-ip': `2001:db8:77:1::${n.toString(16)}` },
+            },
+            { STRICT_LIMIT: { limit }, SUPABASE_SERVICE_ROLE_KEY: '' },
+          )
+        ).status,
+      )
+    expect(keys).toHaveLength(30)
+    expect(new Set(keys).size).toBe(1)
+    expect(statuses.slice(0, 30)).not.toContain(429)
+    expect(statuses[30]).toBe(429)
   })
 
   it('compares secrets whole', () => {

@@ -176,13 +176,33 @@ export async function hmacHex(secret: string, message: string): Promise<string> 
   return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/**
+ * Who a limit counts. An IPv6 connection has a whole /64 to itself and can use a new address for every request, so
+ * its first four groups are what count, however the address is shortened. IPv4 counts whole.
+ */
+export function callerPlace(request: Request): string {
+  const address = (request.headers.get('cf-connecting-ip') ?? '').trim().toLowerCase()
+  if (!address) return 'unknown'
+  if (!address.includes(':')) return address
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address)
+  if (v4) return v4[1]
+  const [head, tail] = address.split('::')
+  const groups = head ? head.split(':') : []
+  if (tail !== undefined) {
+    const end = tail ? tail.split(':') : []
+    while (groups.length + end.length < 8) groups.push('0')
+    groups.push(...end)
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`
+}
+
 /** The caller's address as a keyed hash, so the address itself is never stored. */
 export async function addressKey(request: Request, env: SafeEnv): Promise<string> {
   const secret = env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? ''
-  const address = request.headers.get('cf-connecting-ip') ?? 'unknown'
-  // An IPv6 home has a whole /64 to itself.
-  const place = address.includes(':') ? address.split(':').slice(0, 4).join(':') : address
-  return (await hmacHex(`noesis-address:${secret}`, place)).slice(0, 32)
+  return (await hmacHex(`noesis-address:${secret}`, callerPlace(request))).slice(0, 32)
 }
 
 // ---- How often --------------------------------------------------------------------------------------------------
@@ -193,7 +213,7 @@ const buckets = new Map<string, { count: number; resetAt: number }>()
 export function rateLimited(request: Request, route: string, limit: number, windowMs = 60_000): boolean {
   const now = Date.now()
   if (buckets.size > 5_000) for (const [key, bucket] of buckets) if (bucket.resetAt <= now) buckets.delete(key)
-  const key = `${route}:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`
+  const key = `${route}:${callerPlace(request)}`
   const bucket = buckets.get(key)
   if (!bucket || bucket.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs })
@@ -208,7 +228,7 @@ export async function overLimit(binding: LimitBinding | undefined, request: Requ
   if (!binding) return false
   try {
     const { success } = await binding.limit({
-      key: `${route}:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`,
+      key: `${route}:${callerPlace(request)}`,
     })
     return !success
   } catch {

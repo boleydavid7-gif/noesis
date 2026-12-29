@@ -1,12 +1,13 @@
 # Noesis security report
 
-December 28, 2026. Branch `security-hardening`. The database migration is live
-(applied December 28, 2026); the app and Worker changes are not until the remaining production steps are done.
+December 28, 2026, updated December 29. The database migration, the app and the Worker went live on December 28. Finding 19
+goes live with the version that contains this update.
 
 How to read the evidence: **Test** means an automated test in this repository. **Browser** means it was tried in
 Chromium against the production build served by `wrangler dev`, with a stand-in for Supabase. **Database** means the
 migrations were run on a real Postgres (PGlite) with stand-ins for Supabase's own tables. **Production, read only** means
-it was looked up in the live project without changing anything.
+it was looked up in the live project without changing anything. **Live** means it was tried on
+`https://noesis.proairetos.com` after the deploy.
 
 ## Results
 
@@ -14,7 +15,7 @@ it was looked up in the live project without changing anything.
 | ---------------- | ------------------------------------------------------------------- |
 | Type check       | Passes                                                              |
 | Lint             | No errors (warnings that were there before remain)                  |
-| Tests            | 548 pass, 73 files                                                  |
+| Tests            | 549 pass, 73 files                                                  |
 | Production build | Succeeds                                                            |
 | `npm audit`      | 0 known vulnerabilities; 15 before (2 critical, 9 high, 4 moderate) |
 
@@ -33,13 +34,24 @@ it was looked up in the live project without changing anything.
 | 9   | Medium   | Google and Microsoft were always asked for read access to every file, while the privacy page said otherwise.                                                | Only Noesis's own files by default. Reading everything is a separate, explained step for a library folder.                                                                                                                       | Test `oauthSecurity`                                                    |
 | 10  | Medium   | `/api/cloud-token` used the app's secrets for anyone.                                                                                                       | It needs an account, and exchanges only for Noesis's own address.                                                                                                                                                                | Test `workerSecurity`                                                   |
 | 11  | Medium   | Books could load remote trackers, and imports had no limits: a small archive could unpack without end.                                                      | Scripts, frames, forms and remote loads are removed and each page has its own policy. Archives are limited by files, declared size and actual size, and unsafe paths are refused. PDF scripting and `eval` are off.              | Test `unsafeContent`; Browser                                           |
-| 12  | Medium   | No security headers were sent (production still sends none).                                                                                                | Content-Security-Policy, HSTS, nosniff, referrer and permissions policies. Only Noesis and `https://proairetos.com` can frame it.                                                                                                | Test `headers`; Browser                                                 |
+| 12  | Medium   | No security headers were sent.                                                                                                                              | Content-Security-Policy, HSTS, nosniff, referrer and permissions policies. Only Noesis and `https://proairetos.com` can frame it.                                                                                                | Test `headers`; Browser                                                 |
 | 13  | Medium   | Account files had no delete policy, so deletions silently failed; browsers held every right on every table.                                                 | Rights cut to what the app uses, and an owner's delete policy added.                                                                                                                                                             | Database                                                                |
 | 14  | Medium   | There was no way to delete an account in the app.                                                                                                           | Delete my account: needs a recent sign-in, ends the subscription, then removes files and the account.                                                                                                                            | Test `workerSecurity`; Database                                         |
 | 15  | Medium   | A late or replayed Stripe event could change a plan wrongly.                                                                                                | Signature and age checked, then the subscription is read from Stripe again.                                                                                                                                                      | Test `workerSecurity`, `plus`                                           |
 | 16  | Medium   | Restoring a backup was not checked, and could replace what was there.                                                                                       | Checksums for every part; restoring only adds. A passphrase backup uses AES-256-GCM with PBKDF2 (600,000 rounds).                                                                                                                | Test `backupSafety`; Browser                                            |
 | 17  | Low      | Links in synced data and backups could be `javascript:`; catalog passwords could follow a link to another server.                                           | Web addresses only; the password goes only to the catalog's own server over HTTPS.                                                                                                                                               | Test `unsafeContent`                                                    |
-| 18  | Low      | Limits were kept per server instance only.                                                                                                                  | Cloudflare rate limiting, and limits kept in the database for sign-in and guests.                                                                                                                                                | Test; Database. Cloudflare's own limiter was not exercised live         |
+| 18  | Low      | Limits were kept per server instance only.                                                                                                                  | Cloudflare rate limiting, and limits kept in the database for sign-in and guests.                                                                                                                                                | Test; Database. Live: 60 of 80 quick requests from one address refused  |
+| 19  | Low      | Limits counted each IPv6 address, so one connection could get past them by changing address.                                                                | IPv6 is counted by its network (/64), however the address is written, in every limit.                                                                                                                                            | Test `workerSecurity`                                                   |
+
+## Checked on the live site
+
+- The headers are sent, and the privacy page is the new one.
+- Opening Noesis as a guest and importing a book sent nothing to Supabase.
+- A test EPUB with hidden scripts opened as text and ran nothing. A PDF and Noesis Notes opened.
+- Without sign-in, Noema (401), cloud storage (403) and account deletion (401) refuse. An unsigned Stripe message and a
+  private network address are refused (400).
+- Passkey sign-in asks for `noesis.proairetos.com` and requires user verification.
+- Users, notes and files were the same in number as before (294, 16 and 9).
 
 ## The six anonymous-account advisories
 
@@ -83,23 +95,22 @@ data without the recovery key). It should be its own project; nothing in the app
 11. Backups from the first version have no checksums, so only their format can be checked.
 12. Withdrawing Google access affects every device. Microsoft access can only be withdrawn on Microsoft's page.
 13. Only `https://proairetos.com` may embed Noesis, not `www.proairetos.com`.
-14. Not tried live: a real passkey on a phone, real Google, Microsoft and Dropbox consent screens, a real Stripe payment,
-    Cloudflare's limiter, and the iPhone and Android apps.
+14. Not tried live: a real passkey on a phone, real Google, Microsoft and Dropbox consent screens, a real Stripe payment, and the iPhone and Android apps.
 
 ## Production steps, in order
 
-**Do step 3 before merging.** A push to `main` can deploy.
+Steps 1 to 4 are done. A push to `main` deploys.
 
 1. **Database backup:** not taken before the migration, which changed permissions and added columns, not notes or files.
    Counts were the same before and after (294 users, 16 notes, 9 files).
 2. **Migration: done.** `supabase/migrations/20261228224401_security_hardening.sql`. Tried on the live database in a
    transaction that was rolled back: a guest reads only its own notes and cannot add one, an account sees nobody else's
-   and cannot write as someone else, and a signed-out caller is refused. Until the deploy, the old app cannot save guests'
-   notes online (they stay on the device) or add passkeys.
-3. **Check the Worker's secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GOOGLE_DRIVE_CLIENT_SECRET`,
+   and cannot write as someone else, and a signed-out caller is refused.
+3. **Worker's secrets: all present** (Cloudflare shows names, not values): `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GOOGLE_DRIVE_CLIENT_SECRET`,
    `ONEDRIVE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Without the first, Noema, passkeys and account
    deletion refuse.
-4. **Merge and deploy.** The rate limits are created from `wrangler.jsonc`.
+4. **Merge and deploy: done.** Both rate limits are in place. The version before it starts with `d5542232`, if a
+   rollback is ever needed; the migration can stay.
 5. **Supabase, Authentication:** minimum password length 10; turn on leaked-password protection (needs the Pro plan).
    Keep anonymous sign-ins on only if guests should be able to use Noema, and add a CAPTCHA if they are abused.
 6. **Google Cloud console:** list `drive.file` and `drive.readonly` on the consent screen. `drive.readonly` is a restricted
@@ -107,9 +118,12 @@ data without the recovery key). It should be its own project; nothing in the app
 7. **Microsoft Entra:** permissions `Files.ReadWrite.AppFolder`, `Files.Read` and `offline_access`; implicit grant off.
 8. **Gemini:** confirm that the key's project has paid billing, then update the last paragraph under "Noema and AI" in
    `public/privacy.html`.
-9. **Verify:** `curl -sI https://noesis.proairetos.com` shows the headers; open Noesis inside ProairetOS; add and use a
-   passkey; ask Noema; run Supabase's security advisor again.
-10. **Later, with your approval:** delete old guest accounts. 240 of 292 were more than 30 days old, but some own notes, so
+9. **Verify, signed in:** your books and notes are there; add and use a passkey; ask Noema; open a book from cloud storage;
+   open Noesis inside ProairetOS. What needs no account was checked, see above.
+10. **Cloudflare Web Analytics:** its script is blocked by the policy, so visitor statistics stop. Turn it off, or allow
+    `static.cloudflareinsights.com` in `public/_headers` and name it in the privacy page.
+11. **Tidy up, optional:** the Worker secrets `STRIPE_SERVICE_KEY` and `NOESIS_OWNER` are not used by the code.
+12. **Later, with your approval:** delete old guest accounts. 240 of 292 were more than 30 days old, but some own notes, so
     those should be kept until their owners have had time to open Noesis.
 
 People who connected Drive or OneDrive earlier stay connected with the wider permission until they reconnect.
